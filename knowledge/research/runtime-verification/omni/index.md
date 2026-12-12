@@ -101,6 +101,7 @@ observation date. Same-day rows without exact times have no claimed order.
 | 2026-12-12 JST, r6.1 GoogleSQL | Follow-up | Two servers agreed on all 252 plans before either restarted and after both restarted. In between, 72 plans differed, including the bound v4 join with S1. | [Staggered restarts](../ndv-index-choice-20261212.md#same-packages-across-staggered-restarts) |
 | 2026-12-12 JST, r6.1, both dialects | Follow-up | Replayed ten PHP option combinations per dialect. Statement hints overrode both settings in the captured message. | [PHP query options before transport](../omni-optimizer-controls-20261212.md#php-query-options-before-transport) |
 | 2026-12-13 JST, r6.1 GoogleSQL | Follow-up | Compared regular expression seeks at v2, grouping at v3 and v5, and MIN and back joins at v9. The ordered LIMIT control changed plan shape at identical scan counts. | [Literal and bound inputs](../omni-optimizer-patterns-20261213.md) |
+| 2026-12-13 JST, r6.1 GoogleSQL | Follow-up | API v5 reported v4 for a CTE join while the v5 statement hint held. A separate ordered join read 743 or 13,617 rows at v9 with the same plan. | [Effective versions and scan counts](../omni-optimizer-access-20261213.md) |
 
 ## Publication and source context
 
