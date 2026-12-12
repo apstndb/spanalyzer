@@ -1,0 +1,293 @@
+{
+  "runtime": {
+    "kind": "omni",
+    "version": "2026.r6.1",
+    "image_digest": "sha256:74127626211574f815c09b5cda709ad20edbf9806925ece768e3b7148e821f2c",
+    "source": "runtime_targets"
+  },
+  "docker_linux_arm64": {
+    "vcpus": 4,
+    "memory_bytes": 8309010432
+  },
+  "base": "bfd88aaafef16fd2c35303ddc1b1afe1b086a323",
+  "go": "1.26.12",
+  "python": "3.15.3",
+  "fixture": [
+    "CREATE TABLE Membership (Id INT64 NOT NULL, K INT64 NOT NULL) PRIMARY KEY (Id)",
+    "INSERT INTO Membership(Id,K) SELECT n, MOD(n * 4051, 16384) FROM UNNEST(GENERATE_ARRAY(0,16383)) n"
+  ],
+  "runs": {
+    "first": {
+      "package": "analyze_20261212_03_23_18UTC",
+      "analyze": {
+        "after": [
+          "analyze_20261212_03_23_18UTC",
+          "auto_20261212_03_22_41UTC"
+        ],
+        "error": "<nil>",
+        "finished": "2026-12-12T03:25:12.880927Z",
+        "prior": [],
+        "start": "2026-12-12T03:23:18.255296Z"
+      },
+      "array_first_profile_case_version_cached": [
+        [
+          "Id-array-8",
+          "8",
+          "-"
+        ],
+        [
+          "Id-array-8",
+          "7",
+          "-"
+        ],
+        [
+          "K-array-8",
+          "8",
+          "-"
+        ],
+        [
+          "K-array-8",
+          "7",
+          "-"
+        ],
+        [
+          "Id-array-256",
+          "8",
+          "true"
+        ],
+        [
+          "Id-array-256",
+          "7",
+          "true"
+        ],
+        [
+          "K-array-256",
+          "8",
+          "true"
+        ],
+        [
+          "K-array-256",
+          "7",
+          "true"
+        ],
+        [
+          "Id-array-2048",
+          "8",
+          "true"
+        ],
+        [
+          "Id-array-2048",
+          "7",
+          "true"
+        ],
+        [
+          "K-array-2048",
+          "8",
+          "true"
+        ],
+        [
+          "K-array-2048",
+          "7",
+          "true"
+        ],
+        [
+          "Id-array-8192",
+          "8",
+          "true"
+        ],
+        [
+          "Id-array-8192",
+          "7",
+          "true"
+        ],
+        [
+          "K-array-8192",
+          "8",
+          "true"
+        ],
+        [
+          "K-array-8192",
+          "7",
+          "true"
+        ]
+      ]
+    },
+    "repeat": {
+      "package": "analyze_20261212_03_29_34UTC",
+      "analyze": {
+        "after": [
+          "analyze_20261212_03_29_34UTC",
+          "auto_20261212_03_28_59UTC"
+        ],
+        "error": "<nil>",
+        "finished": "2026-12-12T03:31:58.620273Z",
+        "prior": [],
+        "start": "2026-12-12T03:29:34.182495Z"
+      },
+      "array_first_profile_case_version_cached": [
+        [
+          "K-array-8192",
+          "8",
+          "-"
+        ],
+        [
+          "K-array-8192",
+          "7",
+          "-"
+        ],
+        [
+          "Id-array-8192",
+          "8",
+          "-"
+        ],
+        [
+          "Id-array-8192",
+          "7",
+          "-"
+        ],
+        [
+          "K-array-2048",
+          "8",
+          "true"
+        ],
+        [
+          "K-array-2048",
+          "7",
+          "true"
+        ],
+        [
+          "Id-array-2048",
+          "8",
+          "true"
+        ],
+        [
+          "Id-array-2048",
+          "7",
+          "true"
+        ],
+        [
+          "K-array-256",
+          "8",
+          "true"
+        ],
+        [
+          "K-array-256",
+          "7",
+          "true"
+        ],
+        [
+          "Id-array-256",
+          "8",
+          "true"
+        ],
+        [
+          "Id-array-256",
+          "7",
+          "true"
+        ],
+        [
+          "K-array-8",
+          "8",
+          "true"
+        ],
+        [
+          "K-array-8",
+          "7",
+          "true"
+        ],
+        [
+          "Id-array-8",
+          "8",
+          "true"
+        ],
+        [
+          "Id-array-8",
+          "7",
+          "true"
+        ]
+      ]
+    }
+  },
+  "cases": {
+    "Id-literal-8": {
+      "count": 8,
+      "sum_id": 74844,
+      "normalized_plan_sha256": "40cc96f6f8b33c0563ba5162133abbcb8664a756df85b437fae194de5c71541e"
+    },
+    "Id-array-8": {
+      "count": 8,
+      "sum_id": 74844,
+      "normalized_plan_sha256": "112b816e8c4011acb644620517a87015a73cae3b0b35a6fee7aa746b1b05e572"
+    },
+    "K-literal-8": {
+      "count": 8,
+      "sum_id": 76980,
+      "normalized_plan_sha256": "dab62913c3278a15f30637d9b4c696f5a3c6fbd03ee916c92f46e91c7230d631"
+    },
+    "K-array-8": {
+      "count": 8,
+      "sum_id": 76980,
+      "normalized_plan_sha256": "4da786fcb9d786cdf08da364115ffe15e8651b970a51a843c39f2952aeeeb904"
+    },
+    "Id-literal-256": {
+      "count": 256,
+      "sum_id": 2101120,
+      "normalized_plan_sha256": "c418010367539cfe0bd6bf707407923b61c824f12522e7beef3b33cce845c63f"
+    },
+    "Id-array-256": {
+      "count": 256,
+      "sum_id": 2101120,
+      "normalized_plan_sha256": "112b816e8c4011acb644620517a87015a73cae3b0b35a6fee7aa746b1b05e572"
+    },
+    "K-literal-256": {
+      "count": 256,
+      "sum_id": 2114176,
+      "normalized_plan_sha256": "ef134706ee31e8801c324059e7d19aaae0bb914f1c7ceddb7beaee431e7af4c2"
+    },
+    "K-array-256": {
+      "count": 256,
+      "sum_id": 2114176,
+      "normalized_plan_sha256": "4da786fcb9d786cdf08da364115ffe15e8651b970a51a843c39f2952aeeeb904"
+    },
+    "Id-literal-2048": {
+      "count": 2048,
+      "sum_id": 16792576,
+      "normalized_plan_sha256": "a3357c3465bbf76d1babb25f37aad8c534fcf590bb9eb3c524d6fa537888fe40"
+    },
+    "Id-array-2048": {
+      "count": 2048,
+      "sum_id": 16792576,
+      "normalized_plan_sha256": "112b816e8c4011acb644620517a87015a73cae3b0b35a6fee7aa746b1b05e572"
+    },
+    "K-literal-2048": {
+      "count": 2048,
+      "sum_id": 16749568,
+      "normalized_plan_sha256": "0fe0ebdae283615ecb51fde2935f26365601e7e025f001c74b9a88c8af83887a"
+    },
+    "K-array-2048": {
+      "count": 2048,
+      "sum_id": 16749568,
+      "normalized_plan_sha256": "4da786fcb9d786cdf08da364115ffe15e8651b970a51a843c39f2952aeeeb904"
+    },
+    "Id-literal-8192": {
+      "count": 8192,
+      "sum_id": 67088384,
+      "normalized_plan_sha256": "97c11dee99565fe87442b108a60d2f3c48dccaebfc2f8cdb6bc4c83182f4c6f8"
+    },
+    "Id-array-8192": {
+      "count": 8192,
+      "sum_id": 67088384,
+      "normalized_plan_sha256": "112b816e8c4011acb644620517a87015a73cae3b0b35a6fee7aa746b1b05e572"
+    },
+    "K-literal-8192": {
+      "count": 8192,
+      "sum_id": 67096576,
+      "normalized_plan_sha256": "6fef50a33af89b9caab37e16117f3fe3d3aebbd00ccc5261710e5e9fc574c714"
+    },
+    "K-array-8192": {
+      "count": 8192,
+      "sum_id": 67096576,
+      "normalized_plan_sha256": "4da786fcb9d786cdf08da364115ffe15e8651b970a51a843c39f2952aeeeb904"
+    }
+  }
+}

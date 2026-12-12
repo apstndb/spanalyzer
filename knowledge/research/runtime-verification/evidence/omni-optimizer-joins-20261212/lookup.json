@@ -1,0 +1,722 @@
+{
+  "DDL": [
+    "CREATE TABLE Parents(P INT64 NOT NULL, PV INT64 NOT NULL) PRIMARY KEY(P)",
+    "CREATE TABLE Children(P INT64 NOT NULL, C INT64 NOT NULL, K INT64 NOT NULL, V INT64 NOT NULL, Pad STRING(512) NOT NULL) PRIMARY KEY(P,C), INTERLEAVE IN PARENT Parents ON DELETE CASCADE",
+    "CREATE INDEX ByPK ON Children(P,K), INTERLEAVE IN Parents",
+    "CREATE INDEX ByK ON Children(K)",
+    "CREATE TABLE Others(Q INT64 NOT NULL, OV INT64 NOT NULL) PRIMARY KEY(Q)",
+    "CREATE TABLE myTable(a INT64,b INT64,c INT64,d INT64) PRIMARY KEY (a,b,c)"
+  ],
+  "Phases": [
+    {
+      "Label": "full",
+      "Statements": [
+        "INSERT INTO Parents(P,PV) SELECT n,n*7 FROM UNNEST(GENERATE_ARRAY(0,239)) n",
+        "INSERT INTO Others(Q,OV) SELECT n+120,(n+120)*11 FROM UNNEST(GENERATE_ARRAY(0,239)) n",
+        "INSERT INTO Children(P,C,K,V,Pad) SELECT DIV(n,100),MOD(n,100),MOD(n,10),3*n,REPEAT('x',256) FROM UNNEST(GENERATE_ARRAY(0,3999)) n",
+        "INSERT INTO Children(P,C,K,V,Pad) SELECT DIV(n,100),MOD(n,100),MOD(n,10),3*n,REPEAT('x',256) FROM UNNEST(GENERATE_ARRAY(4000,7999)) n",
+        "INSERT INTO Children(P,C,K,V,Pad) SELECT DIV(n,100),MOD(n,100),MOD(n,10),3*n,REPEAT('x',256) FROM UNNEST(GENERATE_ARRAY(8000,11999)) n",
+        "INSERT INTO Children(P,C,K,V,Pad) SELECT DIV(n,100),MOD(n,100),MOD(n,10),3*n,REPEAT('x',256) FROM UNNEST(GENERATE_ARRAY(12000,15999)) n",
+        "INSERT INTO Children(P,C,K,V,Pad) SELECT DIV(n,100),MOD(n,100),MOD(n,10),3*n,REPEAT('x',256) FROM UNNEST(GENERATE_ARRAY(16000,19999)) n",
+        "INSERT INTO Children(P,C,K,V,Pad) SELECT DIV(n,100),MOD(n,100),MOD(n,10),3*n,REPEAT('x',256) FROM UNNEST(GENERATE_ARRAY(20000,23999)) n",
+        "INSERT INTO myTable(a,b,c,d) SELECT DIV(n,100),MOD(DIV(n,10),10),MOD(n,10),n FROM UNNEST(GENERATE_ARRAY(0,3999)) n"
+      ],
+      "Check": "SELECT (SELECT COUNT(*) FROM Parents),(SELECT COUNT(*) FROM Others),COUNT(*),COUNT(DISTINCT P),MIN(C),MAX(C),COUNT(DISTINCT K),SUM(V) FROM Children"
+    }
+  ],
+  "runtime": {
+    "kind": "omni",
+    "version": "2026.r6.1",
+    "image_digest": "sha256:74127626211574f815c09b5cda709ad20edbf9806925ece768e3b7148e821f2c",
+    "source": "runtime_targets"
+  },
+  "package": "analyze_20261212_04_45_56UTC",
+  "queries": {
+    "outer/all/any/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q", {}],
+    "outer/all/any/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q LIMIT 3", {}],
+    "outer/all/any/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q LIMIT 3 OFFSET 1", {}],
+    "outer/all/asc/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q ORDER BY COALESCE(p.P,o.Q)", {}],
+    "outer/all/asc/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q ORDER BY COALESCE(p.P,o.Q) LIMIT 3", {}],
+    "outer/all/asc/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q ORDER BY COALESCE(p.P,o.Q) LIMIT 3 OFFSET 1", {}],
+    "outer/all/desc/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q ORDER BY COALESCE(p.P,o.Q) DESC", {}],
+    "outer/all/desc/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q ORDER BY COALESCE(p.P,o.Q) DESC LIMIT 3", {}],
+    "outer/all/desc/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q ORDER BY COALESCE(p.P,o.Q) DESC LIMIT 3 OFFSET 1", {}],
+    "outer/all/left/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q ORDER BY p.P,o.Q", {}],
+    "outer/all/left/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q ORDER BY p.P,o.Q LIMIT 3", {}],
+    "outer/all/left/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q ORDER BY p.P,o.Q LIMIT 3 OFFSET 1", {}],
+    "outer/all/right/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q ORDER BY o.Q,p.P", {}],
+    "outer/all/right/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q ORDER BY o.Q,p.P LIMIT 3", {}],
+    "outer/all/right/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q ORDER BY o.Q,p.P LIMIT 3 OFFSET 1", {}],
+    "outer/merged/any/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE COALESCE(p.P,o.Q)<4", {}],
+    "outer/merged/any/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE COALESCE(p.P,o.Q)<4 LIMIT 3", {}],
+    "outer/merged/any/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE COALESCE(p.P,o.Q)<4 LIMIT 3 OFFSET 1", {}],
+    "outer/merged/asc/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE COALESCE(p.P,o.Q)<4 ORDER BY COALESCE(p.P,o.Q)", {}],
+    "outer/merged/asc/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE COALESCE(p.P,o.Q)<4 ORDER BY COALESCE(p.P,o.Q) LIMIT 3", {}],
+    "outer/merged/asc/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE COALESCE(p.P,o.Q)<4 ORDER BY COALESCE(p.P,o.Q) LIMIT 3 OFFSET 1", {}],
+    "outer/merged/desc/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE COALESCE(p.P,o.Q)<4 ORDER BY COALESCE(p.P,o.Q) DESC", {}],
+    "outer/merged/desc/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE COALESCE(p.P,o.Q)<4 ORDER BY COALESCE(p.P,o.Q) DESC LIMIT 3", {}],
+    "outer/merged/desc/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE COALESCE(p.P,o.Q)<4 ORDER BY COALESCE(p.P,o.Q) DESC LIMIT 3 OFFSET 1", {}],
+    "outer/merged/left/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE COALESCE(p.P,o.Q)<4 ORDER BY p.P,o.Q", {}],
+    "outer/merged/left/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE COALESCE(p.P,o.Q)<4 ORDER BY p.P,o.Q LIMIT 3", {}],
+    "outer/merged/left/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE COALESCE(p.P,o.Q)<4 ORDER BY p.P,o.Q LIMIT 3 OFFSET 1", {}],
+    "outer/merged/right/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE COALESCE(p.P,o.Q)<4 ORDER BY o.Q,p.P", {}],
+    "outer/merged/right/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE COALESCE(p.P,o.Q)<4 ORDER BY o.Q,p.P LIMIT 3", {}],
+    "outer/merged/right/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE COALESCE(p.P,o.Q)<4 ORDER BY o.Q,p.P LIMIT 3 OFFSET 1", {}],
+    "outer/left/any/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P<4", {}],
+    "outer/left/any/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P<4 LIMIT 3", {}],
+    "outer/left/any/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P<4 LIMIT 3 OFFSET 1", {}],
+    "outer/left/asc/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P<4 ORDER BY COALESCE(p.P,o.Q)", {}],
+    "outer/left/asc/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P<4 ORDER BY COALESCE(p.P,o.Q) LIMIT 3", {}],
+    "outer/left/asc/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P<4 ORDER BY COALESCE(p.P,o.Q) LIMIT 3 OFFSET 1", {}],
+    "outer/left/desc/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P<4 ORDER BY COALESCE(p.P,o.Q) DESC", {}],
+    "outer/left/desc/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P<4 ORDER BY COALESCE(p.P,o.Q) DESC LIMIT 3", {}],
+    "outer/left/desc/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P<4 ORDER BY COALESCE(p.P,o.Q) DESC LIMIT 3 OFFSET 1", {}],
+    "outer/left/left/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P<4 ORDER BY p.P,o.Q", {}],
+    "outer/left/left/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P<4 ORDER BY p.P,o.Q LIMIT 3", {}],
+    "outer/left/left/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P<4 ORDER BY p.P,o.Q LIMIT 3 OFFSET 1", {}],
+    "outer/left/right/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P<4 ORDER BY o.Q,p.P", {}],
+    "outer/left/right/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P<4 ORDER BY o.Q,p.P LIMIT 3", {}],
+    "outer/left/right/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P<4 ORDER BY o.Q,p.P LIMIT 3 OFFSET 1", {}],
+    "outer/right/any/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE o.Q<124", {}],
+    "outer/right/any/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE o.Q<124 LIMIT 3", {}],
+    "outer/right/any/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE o.Q<124 LIMIT 3 OFFSET 1", {}],
+    "outer/right/asc/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE o.Q<124 ORDER BY COALESCE(p.P,o.Q)", {}],
+    "outer/right/asc/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE o.Q<124 ORDER BY COALESCE(p.P,o.Q) LIMIT 3", {}],
+    "outer/right/asc/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE o.Q<124 ORDER BY COALESCE(p.P,o.Q) LIMIT 3 OFFSET 1", {}],
+    "outer/right/desc/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE o.Q<124 ORDER BY COALESCE(p.P,o.Q) DESC", {}],
+    "outer/right/desc/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE o.Q<124 ORDER BY COALESCE(p.P,o.Q) DESC LIMIT 3", {}],
+    "outer/right/desc/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE o.Q<124 ORDER BY COALESCE(p.P,o.Q) DESC LIMIT 3 OFFSET 1", {}],
+    "outer/right/left/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE o.Q<124 ORDER BY p.P,o.Q", {}],
+    "outer/right/left/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE o.Q<124 ORDER BY p.P,o.Q LIMIT 3", {}],
+    "outer/right/left/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE o.Q<124 ORDER BY p.P,o.Q LIMIT 3 OFFSET 1", {}],
+    "outer/right/right/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE o.Q<124 ORDER BY o.Q,p.P", {}],
+    "outer/right/right/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE o.Q<124 ORDER BY o.Q,p.P LIMIT 3", {}],
+    "outer/right/right/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE o.Q<124 ORDER BY o.Q,p.P LIMIT 3 OFFSET 1", {}],
+    "outer/both/any/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P>=120 AND o.Q<=124", {}],
+    "outer/both/any/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P>=120 AND o.Q<=124 LIMIT 3", {}],
+    "outer/both/any/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P>=120 AND o.Q<=124 LIMIT 3 OFFSET 1", {}],
+    "outer/both/asc/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P>=120 AND o.Q<=124 ORDER BY COALESCE(p.P,o.Q)", {}],
+    "outer/both/asc/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P>=120 AND o.Q<=124 ORDER BY COALESCE(p.P,o.Q) LIMIT 3", {}],
+    "outer/both/asc/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P>=120 AND o.Q<=124 ORDER BY COALESCE(p.P,o.Q) LIMIT 3 OFFSET 1", {}],
+    "outer/both/desc/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P>=120 AND o.Q<=124 ORDER BY COALESCE(p.P,o.Q) DESC", {}],
+    "outer/both/desc/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P>=120 AND o.Q<=124 ORDER BY COALESCE(p.P,o.Q) DESC LIMIT 3", {}],
+    "outer/both/desc/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P>=120 AND o.Q<=124 ORDER BY COALESCE(p.P,o.Q) DESC LIMIT 3 OFFSET 1", {}],
+    "outer/both/left/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P>=120 AND o.Q<=124 ORDER BY p.P,o.Q", {}],
+    "outer/both/left/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P>=120 AND o.Q<=124 ORDER BY p.P,o.Q LIMIT 3", {}],
+    "outer/both/left/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P>=120 AND o.Q<=124 ORDER BY p.P,o.Q LIMIT 3 OFFSET 1", {}],
+    "outer/both/right/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P>=120 AND o.Q<=124 ORDER BY o.Q,p.P", {}],
+    "outer/both/right/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P>=120 AND o.Q<=124 ORDER BY o.Q,p.P LIMIT 3", {}],
+    "outer/both/right/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P>=120 AND o.Q<=124 ORDER BY o.Q,p.P LIMIT 3 OFFSET 1", {}],
+    "outer/missing/any/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P IS NULL", {}],
+    "outer/missing/any/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P IS NULL LIMIT 3", {}],
+    "outer/missing/any/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P IS NULL LIMIT 3 OFFSET 1", {}],
+    "outer/missing/asc/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P IS NULL ORDER BY COALESCE(p.P,o.Q)", {}],
+    "outer/missing/asc/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P IS NULL ORDER BY COALESCE(p.P,o.Q) LIMIT 3", {}],
+    "outer/missing/asc/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P IS NULL ORDER BY COALESCE(p.P,o.Q) LIMIT 3 OFFSET 1", {}],
+    "outer/missing/desc/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P IS NULL ORDER BY COALESCE(p.P,o.Q) DESC", {}],
+    "outer/missing/desc/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P IS NULL ORDER BY COALESCE(p.P,o.Q) DESC LIMIT 3", {}],
+    "outer/missing/desc/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P IS NULL ORDER BY COALESCE(p.P,o.Q) DESC LIMIT 3 OFFSET 1", {}],
+    "outer/missing/left/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P IS NULL ORDER BY p.P,o.Q", {}],
+    "outer/missing/left/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P IS NULL ORDER BY p.P,o.Q LIMIT 3", {}],
+    "outer/missing/left/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P IS NULL ORDER BY p.P,o.Q LIMIT 3 OFFSET 1", {}],
+    "outer/missing/right/0/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P IS NULL ORDER BY o.Q,p.P", {}],
+    "outer/missing/right/3/0": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P IS NULL ORDER BY o.Q,p.P LIMIT 3", {}],
+    "outer/missing/right/3/1": ["SELECT p.P AS l_id,o.Q AS r_id FROM Parents p FULL OUTER JOIN Others o ON p.P=o.Q WHERE p.P IS NULL ORDER BY o.Q,p.P LIMIT 3 OFFSET 1", {}],
+    "pair/1/1/C/true": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) AND K<1 GROUP BY P", {"y": -239}],
+    "pair/1/1/C/false": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) AND K<1 GROUP BY P", {"y": -239}],
+    "pair/1/1/C/default": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) AND K<1 GROUP BY P", {"y": -239}],
+    "pair/1/1/K/true": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) AND K<1 GROUP BY P", {"y": -239}],
+    "pair/1/1/K/false": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) AND K<1 GROUP BY P", {"y": -239}],
+    "pair/1/1/K/default": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) AND K<1 GROUP BY P", {"y": -239}],
+    "pair/1/2/C/true": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) AND K<2 GROUP BY P", {"y": -239}],
+    "pair/1/2/C/false": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) AND K<2 GROUP BY P", {"y": -239}],
+    "pair/1/2/C/default": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) AND K<2 GROUP BY P", {"y": -239}],
+    "pair/1/2/K/true": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) AND K<2 GROUP BY P", {"y": -239}],
+    "pair/1/2/K/false": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) AND K<2 GROUP BY P", {"y": -239}],
+    "pair/1/2/K/default": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) AND K<2 GROUP BY P", {"y": -239}],
+    "pair/1/5/C/true": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) AND K<5 GROUP BY P", {"y": -239}],
+    "pair/1/5/C/false": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) AND K<5 GROUP BY P", {"y": -239}],
+    "pair/1/5/C/default": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) AND K<5 GROUP BY P", {"y": -239}],
+    "pair/1/5/K/true": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) AND K<5 GROUP BY P", {"y": -239}],
+    "pair/1/5/K/false": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) AND K<5 GROUP BY P", {"y": -239}],
+    "pair/1/5/K/default": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) AND K<5 GROUP BY P", {"y": -239}],
+    "pair/1/10/C/true": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) GROUP BY P", {"y": -239}],
+    "pair/1/10/C/false": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) GROUP BY P", {"y": -239}],
+    "pair/1/10/C/default": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) GROUP BY P", {"y": -239}],
+    "pair/1/10/K/true": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) GROUP BY P", {"y": -239}],
+    "pair/1/10/K/false": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) GROUP BY P", {"y": -239}],
+    "pair/1/10/K/default": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) GROUP BY P", {"y": -239}],
+    "pair/2/1/C/true": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) AND K<1 GROUP BY P", {"y": -238}],
+    "pair/2/1/C/false": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) AND K<1 GROUP BY P", {"y": -238}],
+    "pair/2/1/C/default": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) AND K<1 GROUP BY P", {"y": -238}],
+    "pair/2/1/K/true": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) AND K<1 GROUP BY P", {"y": -238}],
+    "pair/2/1/K/false": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) AND K<1 GROUP BY P", {"y": -238}],
+    "pair/2/1/K/default": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) AND K<1 GROUP BY P", {"y": -238}],
+    "pair/2/2/C/true": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) AND K<2 GROUP BY P", {"y": -238}],
+    "pair/2/2/C/false": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) AND K<2 GROUP BY P", {"y": -238}],
+    "pair/2/2/C/default": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) AND K<2 GROUP BY P", {"y": -238}],
+    "pair/2/2/K/true": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) AND K<2 GROUP BY P", {"y": -238}],
+    "pair/2/2/K/false": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) AND K<2 GROUP BY P", {"y": -238}],
+    "pair/2/2/K/default": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) AND K<2 GROUP BY P", {"y": -238}],
+    "pair/2/5/C/true": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) AND K<5 GROUP BY P", {"y": -238}],
+    "pair/2/5/C/false": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) AND K<5 GROUP BY P", {"y": -238}],
+    "pair/2/5/C/default": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) AND K<5 GROUP BY P", {"y": -238}],
+    "pair/2/5/K/true": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) AND K<5 GROUP BY P", {"y": -238}],
+    "pair/2/5/K/false": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) AND K<5 GROUP BY P", {"y": -238}],
+    "pair/2/5/K/default": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) AND K<5 GROUP BY P", {"y": -238}],
+    "pair/2/10/C/true": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) GROUP BY P", {"y": -238}],
+    "pair/2/10/C/false": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) GROUP BY P", {"y": -238}],
+    "pair/2/10/C/default": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) GROUP BY P", {"y": -238}],
+    "pair/2/10/K/true": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) GROUP BY P", {"y": -238}],
+    "pair/2/10/K/false": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) GROUP BY P", {"y": -238}],
+    "pair/2/10/K/default": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) GROUP BY P", {"y": -238}],
+    "pair/5/1/C/true": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) AND K<1 GROUP BY P", {"y": -235}],
+    "pair/5/1/C/false": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) AND K<1 GROUP BY P", {"y": -235}],
+    "pair/5/1/C/default": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) AND K<1 GROUP BY P", {"y": -235}],
+    "pair/5/1/K/true": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) AND K<1 GROUP BY P", {"y": -235}],
+    "pair/5/1/K/false": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) AND K<1 GROUP BY P", {"y": -235}],
+    "pair/5/1/K/default": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) AND K<1 GROUP BY P", {"y": -235}],
+    "pair/5/2/C/true": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) AND K<2 GROUP BY P", {"y": -235}],
+    "pair/5/2/C/false": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) AND K<2 GROUP BY P", {"y": -235}],
+    "pair/5/2/C/default": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) AND K<2 GROUP BY P", {"y": -235}],
+    "pair/5/2/K/true": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) AND K<2 GROUP BY P", {"y": -235}],
+    "pair/5/2/K/false": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) AND K<2 GROUP BY P", {"y": -235}],
+    "pair/5/2/K/default": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) AND K<2 GROUP BY P", {"y": -235}],
+    "pair/5/5/C/true": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) AND K<5 GROUP BY P", {"y": -235}],
+    "pair/5/5/C/false": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) AND K<5 GROUP BY P", {"y": -235}],
+    "pair/5/5/C/default": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) AND K<5 GROUP BY P", {"y": -235}],
+    "pair/5/5/K/true": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) AND K<5 GROUP BY P", {"y": -235}],
+    "pair/5/5/K/false": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) AND K<5 GROUP BY P", {"y": -235}],
+    "pair/5/5/K/default": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) AND K<5 GROUP BY P", {"y": -235}],
+    "pair/5/10/C/true": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) GROUP BY P", {"y": -235}],
+    "pair/5/10/C/false": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) GROUP BY P", {"y": -235}],
+    "pair/5/10/C/default": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) GROUP BY P", {"y": -235}],
+    "pair/5/10/K/true": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) GROUP BY P", {"y": -235}],
+    "pair/5/10/K/false": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) GROUP BY P", {"y": -235}],
+    "pair/5/10/K/default": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) GROUP BY P", {"y": -235}],
+    "pair/10/1/C/true": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) AND K<1 GROUP BY P", {"y": -230}],
+    "pair/10/1/C/false": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) AND K<1 GROUP BY P", {"y": -230}],
+    "pair/10/1/C/default": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) AND K<1 GROUP BY P", {"y": -230}],
+    "pair/10/1/K/true": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) AND K<1 GROUP BY P", {"y": -230}],
+    "pair/10/1/K/false": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) AND K<1 GROUP BY P", {"y": -230}],
+    "pair/10/1/K/default": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) AND K<1 GROUP BY P", {"y": -230}],
+    "pair/10/2/C/true": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) AND K<2 GROUP BY P", {"y": -230}],
+    "pair/10/2/C/false": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) AND K<2 GROUP BY P", {"y": -230}],
+    "pair/10/2/C/default": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) AND K<2 GROUP BY P", {"y": -230}],
+    "pair/10/2/K/true": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) AND K<2 GROUP BY P", {"y": -230}],
+    "pair/10/2/K/false": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) AND K<2 GROUP BY P", {"y": -230}],
+    "pair/10/2/K/default": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) AND K<2 GROUP BY P", {"y": -230}],
+    "pair/10/5/C/true": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) AND K<5 GROUP BY P", {"y": -230}],
+    "pair/10/5/C/false": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) AND K<5 GROUP BY P", {"y": -230}],
+    "pair/10/5/C/default": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) AND K<5 GROUP BY P", {"y": -230}],
+    "pair/10/5/K/true": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) AND K<5 GROUP BY P", {"y": -230}],
+    "pair/10/5/K/false": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) AND K<5 GROUP BY P", {"y": -230}],
+    "pair/10/5/K/default": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) AND K<5 GROUP BY P", {"y": -230}],
+    "pair/10/10/C/true": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) GROUP BY P", {"y": -230}],
+    "pair/10/10/C/false": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) GROUP BY P", {"y": -230}],
+    "pair/10/10/C/default": ["SELECT P,MIN(C) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) GROUP BY P", {"y": -230}],
+    "pair/10/10/K/true": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=true} WHERE P>=ABS(@y) GROUP BY P", {"y": -230}],
+    "pair/10/10/K/false": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK,GROUPBY_SCAN_OPTIMIZATION=false} WHERE P>=ABS(@y) GROUP BY P", {"y": -230}],
+    "pair/10/10/K/default": ["SELECT P,MIN(K) FROM Children@{FORCE_INDEX=ByPK} WHERE P>=ABS(@y) GROUP BY P", {"y": -230}],
+    "group/none/auto": ["SELECT a, b FROM myTable GROUP BY a, b", {}],
+    "group/none/true": ["SELECT a, b FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} GROUP BY a, b", {}],
+    "group/none/false": ["SELECT a, b FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=false} GROUP BY a, b", {}],
+    "group/MIN(c)/auto": ["SELECT a, b, MIN(c) FROM myTable GROUP BY a, b", {}],
+    "group/MIN(c)/true": ["SELECT a, b, MIN(c) FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} GROUP BY a, b", {}],
+    "group/MIN(c)/false": ["SELECT a, b, MIN(c) FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=false} GROUP BY a, b", {}],
+    "group/MAX(c)/auto": ["SELECT a, b, MAX(c) FROM myTable GROUP BY a, b", {}],
+    "group/MAX(c)/true": ["SELECT a, b, MAX(c) FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} GROUP BY a, b", {}],
+    "group/MAX(c)/false": ["SELECT a, b, MAX(c) FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=false} GROUP BY a, b", {}],
+    "group/COUNT(*)/auto": ["SELECT a, b, COUNT(*) FROM myTable GROUP BY a, b", {}],
+    "group/COUNT(*)/true": ["SELECT a, b, COUNT(*) FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} GROUP BY a, b", {}],
+    "group/COUNT(*)/false": ["SELECT a, b, COUNT(*) FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=false} GROUP BY a, b", {}],
+    "group/SUM(d)/auto": ["SELECT a, b, SUM(d) FROM myTable GROUP BY a, b", {}],
+    "group/SUM(d)/true": ["SELECT a, b, SUM(d) FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} GROUP BY a, b", {}],
+    "group/SUM(d)/false": ["SELECT a, b, SUM(d) FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=false} GROUP BY a, b", {}],
+    "algo/inner/id/1": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<1) p JOIN Others o ON p.P=o.Q", {}],
+    "algo/inner/id/130": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<130) p JOIN Others o ON p.P=o.Q", {}],
+    "algo/inner/id/240": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<240) p JOIN Others o ON p.P=o.Q", {}],
+    "algo/inner/plus/1": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<1) p JOIN Others o ON p.P+120=o.Q", {}],
+    "algo/inner/plus/130": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<130) p JOIN Others o ON p.P+120=o.Q", {}],
+    "algo/inner/plus/240": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<240) p JOIN Others o ON p.P+120=o.Q", {}],
+    "algo/inner/both/1": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<1) p JOIN Others o ON p.P+120=o.Q+0", {}],
+    "algo/inner/both/130": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<130) p JOIN Others o ON p.P+120=o.Q+0", {}],
+    "algo/inner/both/240": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<240) p JOIN Others o ON p.P+120=o.Q+0", {}],
+    "algo/inner/nonkey/1": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<1) p JOIN Others o ON p.PV=o.OV", {}],
+    "algo/inner/nonkey/130": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<130) p JOIN Others o ON p.PV=o.OV", {}],
+    "algo/inner/nonkey/240": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<240) p JOIN Others o ON p.PV=o.OV", {}],
+    "algo/left/id/1": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<1) p LEFT JOIN Others o ON p.P=o.Q", {}],
+    "algo/left/id/130": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<130) p LEFT JOIN Others o ON p.P=o.Q", {}],
+    "algo/left/id/240": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<240) p LEFT JOIN Others o ON p.P=o.Q", {}],
+    "algo/left/plus/1": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<1) p LEFT JOIN Others o ON p.P+120=o.Q", {}],
+    "algo/left/plus/130": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<130) p LEFT JOIN Others o ON p.P+120=o.Q", {}],
+    "algo/left/plus/240": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<240) p LEFT JOIN Others o ON p.P+120=o.Q", {}],
+    "algo/left/both/1": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<1) p LEFT JOIN Others o ON p.P+120=o.Q+0", {}],
+    "algo/left/both/130": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<130) p LEFT JOIN Others o ON p.P+120=o.Q+0", {}],
+    "algo/left/both/240": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<240) p LEFT JOIN Others o ON p.P+120=o.Q+0", {}],
+    "algo/left/nonkey/1": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<1) p LEFT JOIN Others o ON p.PV=o.OV", {}],
+    "algo/left/nonkey/130": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<130) p LEFT JOIN Others o ON p.PV=o.OV", {}],
+    "algo/left/nonkey/240": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<240) p LEFT JOIN Others o ON p.PV=o.OV", {}],
+    "algo/full/id/1": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<1) p FULL OUTER JOIN Others o ON p.P=o.Q", {}],
+    "algo/full/id/130": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<130) p FULL OUTER JOIN Others o ON p.P=o.Q", {}],
+    "algo/full/id/240": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<240) p FULL OUTER JOIN Others o ON p.P=o.Q", {}],
+    "algo/full/plus/1": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<1) p FULL OUTER JOIN Others o ON p.P+120=o.Q", {}],
+    "algo/full/plus/130": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<130) p FULL OUTER JOIN Others o ON p.P+120=o.Q", {}],
+    "algo/full/plus/240": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<240) p FULL OUTER JOIN Others o ON p.P+120=o.Q", {}],
+    "algo/full/both/1": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<1) p FULL OUTER JOIN Others o ON p.P+120=o.Q+0", {}],
+    "algo/full/both/130": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<130) p FULL OUTER JOIN Others o ON p.P+120=o.Q+0", {}],
+    "algo/full/both/240": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<240) p FULL OUTER JOIN Others o ON p.P+120=o.Q+0", {}],
+    "algo/full/nonkey/1": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<1) p FULL OUTER JOIN Others o ON p.PV=o.OV", {}],
+    "algo/full/nonkey/130": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<130) p FULL OUTER JOIN Others o ON p.PV=o.OV", {}],
+    "algo/full/nonkey/240": ["SELECT COUNT(*),COALESCE(SUM(p.P),0),COALESCE(SUM(o.Q),0) FROM (SELECT * FROM Parents WHERE P<240) p FULL OUTER JOIN Others o ON p.PV=o.OV", {}],
+    "fan/left/any/1/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children c ON o.Q=c.P LIMIT 1", {}],
+    "fan/left/any/3/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children c ON o.Q=c.P LIMIT 3", {}],
+    "fan/left/any/3/98": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children c ON o.Q=c.P LIMIT 3 OFFSET 98", {}],
+    "fan/left/any/101/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children c ON o.Q=c.P LIMIT 101", {}],
+    "fan/left/any/1/12000": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children c ON o.Q=c.P LIMIT 1 OFFSET 12000", {}],
+    "fan/left/l/1/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children c ON o.Q=c.P ORDER BY o.Q,c.P,c.C LIMIT 1", {}],
+    "fan/left/l/3/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children c ON o.Q=c.P ORDER BY o.Q,c.P,c.C LIMIT 3", {}],
+    "fan/left/l/3/98": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children c ON o.Q=c.P ORDER BY o.Q,c.P,c.C LIMIT 3 OFFSET 98", {}],
+    "fan/left/l/101/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children c ON o.Q=c.P ORDER BY o.Q,c.P,c.C LIMIT 101", {}],
+    "fan/left/l/1/12000": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children c ON o.Q=c.P ORDER BY o.Q,c.P,c.C LIMIT 1 OFFSET 12000", {}],
+    "fan/left/p/1/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children c ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 1", {}],
+    "fan/left/p/3/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children c ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 3", {}],
+    "fan/left/p/3/98": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children c ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 3 OFFSET 98", {}],
+    "fan/left/p/101/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children c ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 101", {}],
+    "fan/left/p/1/12000": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children c ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 1 OFFSET 12000", {}],
+    "fan/right/any/1/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Children c FULL OUTER JOIN Others o ON o.Q=c.P LIMIT 1", {}],
+    "fan/right/any/3/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Children c FULL OUTER JOIN Others o ON o.Q=c.P LIMIT 3", {}],
+    "fan/right/any/3/98": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Children c FULL OUTER JOIN Others o ON o.Q=c.P LIMIT 3 OFFSET 98", {}],
+    "fan/right/any/101/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Children c FULL OUTER JOIN Others o ON o.Q=c.P LIMIT 101", {}],
+    "fan/right/any/1/12000": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Children c FULL OUTER JOIN Others o ON o.Q=c.P LIMIT 1 OFFSET 12000", {}],
+    "fan/right/l/1/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Children c FULL OUTER JOIN Others o ON o.Q=c.P ORDER BY o.Q,c.P,c.C LIMIT 1", {}],
+    "fan/right/l/3/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Children c FULL OUTER JOIN Others o ON o.Q=c.P ORDER BY o.Q,c.P,c.C LIMIT 3", {}],
+    "fan/right/l/3/98": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Children c FULL OUTER JOIN Others o ON o.Q=c.P ORDER BY o.Q,c.P,c.C LIMIT 3 OFFSET 98", {}],
+    "fan/right/l/101/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Children c FULL OUTER JOIN Others o ON o.Q=c.P ORDER BY o.Q,c.P,c.C LIMIT 101", {}],
+    "fan/right/l/1/12000": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Children c FULL OUTER JOIN Others o ON o.Q=c.P ORDER BY o.Q,c.P,c.C LIMIT 1 OFFSET 12000", {}],
+    "fan/right/p/1/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Children c FULL OUTER JOIN Others o ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 1", {}],
+    "fan/right/p/3/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Children c FULL OUTER JOIN Others o ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 3", {}],
+    "fan/right/p/3/98": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Children c FULL OUTER JOIN Others o ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 3 OFFSET 98", {}],
+    "fan/right/p/101/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Children c FULL OUTER JOIN Others o ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 101", {}],
+    "fan/right/p/1/12000": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Children c FULL OUTER JOIN Others o ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 1 OFFSET 12000", {}],
+    "prefix/1/1/a": ["SELECT a FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE a<1 AND b<1 GROUP BY a", {}],
+    "prefix/1/1/ab": ["SELECT a,b FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE a<1 AND b<1 GROUP BY a,b", {}],
+    "prefix/1/1/abc": ["SELECT a,b,c FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE a<1 AND b<1 GROUP BY a,b,c", {}],
+    "prefix/1/1/abmin": ["SELECT a,b,MIN(c) FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE a<1 AND b<1 GROUP BY a,b", {}],
+    "prefix/1/4/a": ["SELECT a FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE a<1 AND b<4 GROUP BY a", {}],
+    "prefix/1/4/ab": ["SELECT a,b FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE a<1 AND b<4 GROUP BY a,b", {}],
+    "prefix/1/4/abc": ["SELECT a,b,c FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE a<1 AND b<4 GROUP BY a,b,c", {}],
+    "prefix/1/4/abmin": ["SELECT a,b,MIN(c) FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE a<1 AND b<4 GROUP BY a,b", {}],
+    "prefix/1/10/a": ["SELECT a FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE a<1 GROUP BY a", {}],
+    "prefix/1/10/ab": ["SELECT a,b FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE a<1 GROUP BY a,b", {}],
+    "prefix/1/10/abc": ["SELECT a,b,c FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE a<1 GROUP BY a,b,c", {}],
+    "prefix/1/10/abmin": ["SELECT a,b,MIN(c) FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE a<1 GROUP BY a,b", {}],
+    "prefix/3/1/a": ["SELECT a FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE a<3 AND b<1 GROUP BY a", {}],
+    "prefix/3/1/ab": ["SELECT a,b FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE a<3 AND b<1 GROUP BY a,b", {}],
+    "prefix/3/1/abc": ["SELECT a,b,c FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE a<3 AND b<1 GROUP BY a,b,c", {}],
+    "prefix/3/1/abmin": ["SELECT a,b,MIN(c) FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE a<3 AND b<1 GROUP BY a,b", {}],
+    "prefix/3/4/a": ["SELECT a FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE a<3 AND b<4 GROUP BY a", {}],
+    "prefix/3/4/ab": ["SELECT a,b FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE a<3 AND b<4 GROUP BY a,b", {}],
+    "prefix/3/4/abc": ["SELECT a,b,c FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE a<3 AND b<4 GROUP BY a,b,c", {}],
+    "prefix/3/4/abmin": ["SELECT a,b,MIN(c) FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE a<3 AND b<4 GROUP BY a,b", {}],
+    "prefix/3/10/a": ["SELECT a FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE a<3 GROUP BY a", {}],
+    "prefix/3/10/ab": ["SELECT a,b FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE a<3 GROUP BY a,b", {}],
+    "prefix/3/10/abc": ["SELECT a,b,c FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE a<3 GROUP BY a,b,c", {}],
+    "prefix/3/10/abmin": ["SELECT a,b,MIN(c) FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE a<3 GROUP BY a,b", {}],
+    "prefix/40/1/a": ["SELECT a FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE b<1 GROUP BY a", {}],
+    "prefix/40/1/ab": ["SELECT a,b FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE b<1 GROUP BY a,b", {}],
+    "prefix/40/1/abc": ["SELECT a,b,c FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE b<1 GROUP BY a,b,c", {}],
+    "prefix/40/1/abmin": ["SELECT a,b,MIN(c) FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE b<1 GROUP BY a,b", {}],
+    "prefix/40/4/a": ["SELECT a FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE b<4 GROUP BY a", {}],
+    "prefix/40/4/ab": ["SELECT a,b FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE b<4 GROUP BY a,b", {}],
+    "prefix/40/4/abc": ["SELECT a,b,c FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE b<4 GROUP BY a,b,c", {}],
+    "prefix/40/4/abmin": ["SELECT a,b,MIN(c) FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} WHERE b<4 GROUP BY a,b", {}],
+    "prefix/40/10/a": ["SELECT a FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} GROUP BY a", {}],
+    "prefix/40/10/ab": ["SELECT a,b FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} GROUP BY a,b", {}],
+    "prefix/40/10/abc": ["SELECT a,b,c FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} GROUP BY a,b,c", {}],
+    "prefix/40/10/abmin": ["SELECT a,b,MIN(c) FROM myTable@{GROUPBY_SCAN_OPTIMIZATION=true} GROUP BY a,b", {}],
+    "cap/_BASE_TABLE/1/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children@{FORCE_INDEX=_BASE_TABLE} c ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 1", {}],
+    "cap/_BASE_TABLE/3/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children@{FORCE_INDEX=_BASE_TABLE} c ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 3", {}],
+    "cap/_BASE_TABLE/10/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children@{FORCE_INDEX=_BASE_TABLE} c ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 10", {}],
+    "cap/_BASE_TABLE/1/2": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children@{FORCE_INDEX=_BASE_TABLE} c ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 1 OFFSET 2", {}],
+    "cap/_BASE_TABLE/1/98": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children@{FORCE_INDEX=_BASE_TABLE} c ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 1 OFFSET 98", {}],
+    "cap/_BASE_TABLE/1/99": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children@{FORCE_INDEX=_BASE_TABLE} c ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 1 OFFSET 99", {}],
+    "cap/_BASE_TABLE/1/100": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children@{FORCE_INDEX=_BASE_TABLE} c ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 1 OFFSET 100", {}],
+    "cap/_BASE_TABLE/99/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children@{FORCE_INDEX=_BASE_TABLE} c ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 99", {}],
+    "cap/_BASE_TABLE/100/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children@{FORCE_INDEX=_BASE_TABLE} c ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 100", {}],
+    "cap/_BASE_TABLE/101/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children@{FORCE_INDEX=_BASE_TABLE} c ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 101", {}],
+    "cap/_BASE_TABLE/3/119": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children@{FORCE_INDEX=_BASE_TABLE} c ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 3 OFFSET 119", {}],
+    "cap/_BASE_TABLE/3/120": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children@{FORCE_INDEX=_BASE_TABLE} c ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 3 OFFSET 120", {}],
+    "cap/auto/1/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children c ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 1", {}],
+    "cap/auto/3/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children c ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 3", {}],
+    "cap/auto/10/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children c ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 10", {}],
+    "cap/auto/1/2": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children c ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 1 OFFSET 2", {}],
+    "cap/auto/1/98": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children c ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 1 OFFSET 98", {}],
+    "cap/auto/1/99": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children c ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 1 OFFSET 99", {}],
+    "cap/auto/1/100": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children c ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 1 OFFSET 100", {}],
+    "cap/auto/99/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children c ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 99", {}],
+    "cap/auto/100/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children c ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 100", {}],
+    "cap/auto/101/0": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children c ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 101", {}],
+    "cap/auto/3/119": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children c ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 3 OFFSET 119", {}],
+    "cap/auto/3/120": ["SELECT o.Q AS l_id,c.P AS p_id,c.C AS c_id FROM Others o FULL OUTER JOIN Children c ON o.Q=c.P ORDER BY c.P,c.C,o.Q LIMIT 3 OFFSET 120", {}]
+  },
+  "blocks": {
+    "1": {
+      "count": 180,
+      "start": "2026-12-12T04:48:11.331283Z"
+    },
+    "2": {
+      "count": 288,
+      "start": "2026-12-12T04:48:20.293793Z"
+    },
+    "3": {
+      "count": 90,
+      "start": "2026-12-12T04:48:26.845143Z"
+    },
+    "4": {
+      "count": 216,
+      "start": "2026-12-12T04:48:29.443113Z"
+    },
+    "5": {
+      "count": 198,
+      "start": "2026-12-12T04:49:13.639541Z"
+    },
+    "6": {
+      "count": 96,
+      "start": "2026-12-12T04:50:03.735178Z"
+    }
+  },
+  "paths": {
+    "1": "Serialize Result > Union All > Union Input > Distributed Outer Apply > Create Batch > Compute Struct > Distributed Union > Distributed Union > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Compute > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "2": "Serialize Result > Union All > Union Input > Distributed Union > Distributed Outer Apply > Create Batch > Distributed Union > Compute Struct > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Compute > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "3": "Serialize Result > Limit > Union All > Union Input > Distributed Outer Apply > Create Batch > Compute Struct > Limit > Distributed Union > Limit > Distributed Union > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Compute > Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "4": "Serialize Result > Limit > Union All > Union Input > Distributed Union > Limit > Distributed Outer Apply > Create Batch > Compute Struct > Limit > Distributed Union > Scan > Cross Apply > KeyRangeAccumulator > Scan > Limit > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Compute > Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Scan > Semi Apply > KeyRangeAccumulator > Scan > Limit > Distributed Union > Filter Scan > Scan",
+    "5": "Serialize Result > Sort > Compute > Union All > Union Input > Distributed Outer Apply > Create Batch > Compute Struct > Distributed Union > Distributed Union > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Compute > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "6": "Serialize Result > Sort > Compute > Union All > Union Input > Distributed Union > Distributed Outer Apply > Create Batch > Distributed Union > Compute Struct > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Compute > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "7": "Serialize Result > Sort Limit > Compute > Union All > Union Input > Distributed Outer Apply > Create Batch > Compute Struct > Distributed Union > Distributed Union > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Compute > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "8": "Serialize Result > Sort Limit > Compute > Union All > Union Input > Distributed Union > Distributed Outer Apply > Create Batch > Distributed Union > Compute Struct > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Compute > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "9": "Serialize Result > Sort > Union All > Union Input > Distributed Outer Apply > Create Batch > Compute Struct > Distributed Union > Distributed Union > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Compute > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "10": "Serialize Result > Sort > Union All > Union Input > Distributed Union > Distributed Outer Apply > Create Batch > Distributed Union > Compute Struct > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Compute > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "11": "Serialize Result > Sort Limit > Union All > Union Input > Sort Limit > Distributed Outer Apply > Create Batch > Compute Struct > Distributed Union > Limit With Ties > Distributed Union > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Compute > Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "12": "Serialize Result > Sort Limit > Union All > Union Input > Distributed Union > Sort Limit > Distributed Outer Apply > Create Batch > Compute Struct > Limit With Ties > Distributed Union > Scan > Cross Apply > KeyRangeAccumulator > Scan > Limit > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Compute > Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Scan > Semi Apply > KeyRangeAccumulator > Scan > Limit > Distributed Union > Filter Scan > Scan",
+    "13": "Serialize Result > Sort Limit > Union All > Union Input > Distributed Union > Sort Limit > Distributed Outer Apply > Create Batch > Distributed Union > Compute Struct > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Compute > Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "14": "Serialize Result > Sort Limit > Union All > Union Input > Distributed Union > Sort Limit > Distributed Outer Apply > Create Batch > Distributed Union > Compute Struct > Scan > Cross Apply > KeyRangeAccumulator > Scan > Limit > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Compute > Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Scan > Semi Apply > KeyRangeAccumulator > Scan > Limit > Distributed Union > Filter Scan > Scan",
+    "15": "Serialize Result > Union All > Union Input > Distributed Outer Apply > Create Batch > Compute Struct > Distributed Union > Distributed Union > Filter Scan > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Filter > Compute > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "16": "Serialize Result > Union All > Union Input > Distributed Union > Distributed Outer Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Cross Apply > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Compute > Filter Scan > Scan > Semi Apply > Scan > Distributed Union > Filter Scan > Scan",
+    "17": "Serialize Result > Limit > Union All > Union Input > Distributed Outer Apply > Create Batch > Compute Struct > Limit > Distributed Union > Limit > Distributed Union > Filter Scan > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Filter > Compute > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "18": "Serialize Result > Limit > Union All > Union Input > Distributed Union > Limit > Distributed Outer Apply > Create Batch > Compute Struct > Limit > Distributed Union > Filter Scan > Scan > Cross Apply > Scan > Limit > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Compute > Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Semi Apply > Scan > Limit > Distributed Union > Filter Scan > Scan",
+    "19": "Serialize Result > Sort > Compute > Union All > Union Input > Distributed Outer Apply > Create Batch > Compute Struct > Distributed Union > Distributed Union > Filter Scan > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Filter > Compute > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "20": "Serialize Result > Sort > Compute > Union All > Union Input > Distributed Union > Distributed Outer Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Cross Apply > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Compute > Filter Scan > Scan > Semi Apply > Scan > Distributed Union > Filter Scan > Scan",
+    "21": "Serialize Result > Sort Limit > Compute > Union All > Union Input > Distributed Outer Apply > Create Batch > Compute Struct > Distributed Union > Distributed Union > Filter Scan > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Filter > Compute > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "22": "Serialize Result > Sort Limit > Compute > Union All > Union Input > Distributed Union > Distributed Outer Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Cross Apply > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Compute > Filter Scan > Scan > Semi Apply > Scan > Distributed Union > Filter Scan > Scan",
+    "23": "Serialize Result > Sort > Union All > Union Input > Distributed Outer Apply > Create Batch > Compute Struct > Distributed Union > Distributed Union > Filter Scan > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Filter > Compute > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "24": "Serialize Result > Sort > Union All > Union Input > Distributed Union > Distributed Outer Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Cross Apply > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Compute > Filter Scan > Scan > Semi Apply > Scan > Distributed Union > Filter Scan > Scan",
+    "25": "Serialize Result > Sort Limit > Union All > Union Input > Sort Limit > Distributed Outer Apply > Create Batch > Compute Struct > Distributed Union > Limit With Ties > Distributed Union > Filter Scan > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Filter > Compute > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "26": "Serialize Result > Sort Limit > Union All > Union Input > Distributed Union > Sort Limit > Distributed Outer Apply > Create Batch > Compute Struct > Limit With Ties > Distributed Union > Filter Scan > Scan > Cross Apply > Scan > Limit > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Compute > Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Semi Apply > Scan > Limit > Distributed Union > Filter Scan > Scan",
+    "27": "Serialize Result > Sort Limit > Union All > Union Input > Distributed Union > Sort Limit > Distributed Outer Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Filter > Compute > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "28": "Serialize Result > Sort Limit > Union All > Union Input > Distributed Union > Sort Limit > Distributed Outer Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Cross Apply > Scan > Limit > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Compute > Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Semi Apply > Scan > Limit > Distributed Union > Filter Scan > Scan",
+    "29": "Serialize Result > Distributed Outer Apply > Create Batch > Compute Struct > Distributed Union > Distributed Union > Filter Scan > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "30": "Distributed Union > Serialize Result > Distributed Outer Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Cross Apply > Scan > Distributed Union > Filter Scan > Scan",
+    "31": "Serialize Result > Limit > Distributed Outer Apply > Create Batch > Compute Struct > Limit > Distributed Union > Limit > Distributed Union > Filter Scan > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "32": "Limit > Distributed Union > Serialize Result > Limit > Distributed Outer Apply > Create Batch > Compute Struct > Limit > Distributed Union > Filter Scan > Scan > Cross Apply > Scan > Limit > Distributed Union > Filter Scan > Scan",
+    "33": "Serialize Result > Limit > Distributed Outer Apply > Create Batch > Compute Struct > Distributed Union > Limit > Distributed Union > Filter Scan > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "34": "Serialize Result > Distributed Outer Apply > Create Batch > Compute Struct > Sort > Distributed Union > Distributed Union > Filter Scan > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "35": "Distributed Union > Serialize Result > Distributed Outer Apply > Create Batch > Compute Struct > Sort > Distributed Union > Filter Scan > Scan > Cross Apply > Scan > Distributed Union > Filter Scan > Scan",
+    "36": "Serialize Result > Limit > Distributed Outer Apply > Create Batch > Compute Struct > Distributed Union > Sort Limit > Distributed Union > Filter Scan > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "37": "Limit > Distributed Union > Serialize Result > Limit > Distributed Outer Apply > Create Batch > Compute Struct > Sort Limit > Distributed Union > Filter Scan > Scan > Cross Apply > Scan > Limit > Distributed Union > Filter Scan > Scan",
+    "38": "Serialize Result > Sort > Distributed Outer Apply > Create Batch > Compute Struct > Distributed Union > Distributed Union > Filter Scan > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "39": "Distributed Union > Serialize Result > Sort > Distributed Outer Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Cross Apply > Scan > Distributed Union > Filter Scan > Scan",
+    "40": "Serialize Result > Sort Limit > Distributed Outer Apply > Create Batch > Compute Struct > Distributed Union > Limit With Ties > Distributed Union > Filter Scan > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "41": "Limit > Distributed Union > Serialize Result > Sort Limit > Distributed Outer Apply > Create Batch > Compute Struct > Limit With Ties > Distributed Union > Filter Scan > Scan > Cross Apply > Scan > Limit > Distributed Union > Filter Scan > Scan",
+    "42": "Limit > Distributed Union > Serialize Result > Sort Limit > Distributed Outer Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "43": "Limit > Distributed Union > Serialize Result > Sort Limit > Distributed Outer Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Cross Apply > Scan > Limit > Distributed Union > Filter Scan > Scan",
+    "44": "Serialize Result > Sort > Compute > Distributed Outer Apply > Create Batch > Compute Struct > Distributed Union > Distributed Union > Filter Scan > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "45": "Distributed Union > Serialize Result > Sort > Compute > Distributed Outer Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Cross Apply > Scan > Distributed Union > Filter Scan > Scan",
+    "46": "Limit > Distributed Union > Serialize Result > Sort Limit > Compute > Distributed Outer Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "47": "Limit > Distributed Union > Serialize Result > Sort Limit > Compute > Distributed Outer Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Cross Apply > Scan > Distributed Union > Filter Scan > Scan",
+    "48": "Serialize Result > Sort Limit > Compute > Distributed Outer Apply > Create Batch > Compute Struct > Distributed Union > Distributed Union > Filter Scan > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "49": "Distributed Union > Distributed Cross Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Serialize Result > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "50": "Distributed Union > Distributed Cross Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Serialize Result > Cross Apply > Scan > Distributed Union > Filter Scan > Scan",
+    "51": "Limit > Distributed Union > Limit > Distributed Cross Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Serialize Result > Limit > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "52": "Limit > Distributed Union > Limit > Distributed Cross Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Serialize Result > Limit > Cross Apply > Scan > Distributed Union > Filter Scan > Scan",
+    "53": "Limit > Distributed Union > Limit > Distributed Cross Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Serialize Result > MiniBatchKeyOrder > Minor Sort Limit > RowCount > Cross Apply > RowCount > KeyRangeAccumulator > Minor Sort > MiniBatchAssign > Scan > Distributed Union > Filter Scan > Scan",
+    "54": "Limit > Distributed Union > Limit > Distributed Cross Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Serialize Result > MiniBatchKeyOrder > Minor Sort Limit > RowCount > Cross Apply > RowCount > Minor Sort > MiniBatchAssign > Scan > Limit > Distributed Union > Filter Scan > Scan",
+    "55": "Distributed Union > Serialize Result > Sort > Distributed Cross Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "56": "Distributed Union > Serialize Result > Distributed Cross Apply > Create Batch > Compute Struct > Sort > Distributed Union > Filter Scan > Scan > Cross Apply > Scan > Distributed Union > Filter Scan > Scan",
+    "57": "Serialize Result > Sort Limit > Distributed Union > Sort Limit > Distributed Cross Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Sort Limit > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "58": "Limit > Distributed Union > Serialize Result > Sort Limit > Distributed Cross Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Sort Limit > Cross Apply > Scan > Limit > Distributed Union > Filter Scan > Scan",
+    "59": "Limit > Distributed Union > Limit > Distributed Cross Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Serialize Result > Sort Limit > MiniBatchKeyOrder > Minor Sort Limit > RowCount > Cross Apply > RowCount > KeyRangeAccumulator > Minor Sort > MiniBatchAssign > Scan > Distributed Union > Filter Scan > Scan",
+    "60": "Limit > Distributed Union > Limit > Distributed Cross Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Serialize Result > Sort Limit > MiniBatchKeyOrder > Minor Sort Limit > RowCount > Cross Apply > RowCount > Minor Sort > MiniBatchAssign > Scan > Limit > Distributed Union > Filter Scan > Scan",
+    "61": "Distributed Union > Serialize Result > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "62": "Limit > Distributed Union > Serialize Result > Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "63": "Limit > Distributed Union > Serialize Result > Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Scan > Semi Apply > KeyRangeAccumulator > Scan > Limit > Distributed Union > Filter Scan > Scan",
+    "64": "Distributed Union > Serialize Result > Sort > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Compute > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "65": "Serialize Result > Sort Limit > Distributed Union > Sort Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Compute > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "66": "Limit > Distributed Union > Serialize Result > Sort Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Compute > Scan > Semi Apply > KeyRangeAccumulator > Scan > Limit > Distributed Union > Filter Scan > Scan",
+    "67": "Distributed Union > Serialize Result > Aggregate > Distributed Union > Filter Scan > Scan",
+    "68": "Serialize Result > Aggregate > Distributed Union > Aggregate > Distributed Union > Scan",
+    "69": "Serialize Result > Aggregate > Distributed Union > Aggregate > Distributed Cross Apply > Create Batch > RowToDataBlock > Distributed Union > Filter Scan > Scan > Aggregate > Cross Apply > KeyRangeAccumulator > DataBlockToRow > Scan > Distributed Union > Filter Scan > Scan",
+    "70": "Serialize Result > Aggregate > Distributed Union > Aggregate > Distributed Cross Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Aggregate > Cross Apply > Scan > Distributed Union > Filter Scan > Scan",
+    "71": "Serialize Result > Aggregate > Hash Join > BloomFilterBuild > Distributed Union > Distributed Union > Filter Scan > Scan > Distributed Union > Distributed Union > Filter Scan > Scan",
+    "72": "Serialize Result > Aggregate > Distributed Union > Aggregate > Distributed Cross Apply > Create Batch > RowToDataBlock > Distributed Union > Filter Scan > Scan > Aggregate > Cross Apply > DataBlockToRow > Scan > Distributed Union > Filter Scan > Scan",
+    "73": "Serialize Result > Aggregate > Distributed Union > Aggregate > Distributed Outer Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "74": "Serialize Result > Aggregate > Distributed Union > Aggregate > Distributed Outer Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Cross Apply > Scan > Distributed Union > Filter Scan > Scan",
+    "75": "Serialize Result > Aggregate > Union All > Union Input > Hash Join > BloomFilterBuild > Distributed Union > Distributed Union > Filter Scan > Scan > Distributed Union > Distributed Union > Filter Scan > Scan > Union Input > Hash Join > BloomFilterBuild > Distributed Union > Distributed Union > Compute > Scan > Distributed Union > Distributed Union > Filter Scan > Scan",
+    "76": "Serialize Result > Aggregate > Union All > Union Input > Distributed Outer Apply > Create Batch > Compute Struct > Distributed Union > Distributed Union > Filter Scan > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Anti Semi Apply > Create Batch > Compute Struct > Distributed Union > Distributed Union > Compute > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "77": "Serialize Result > Aggregate > Union All > Union Input > Distributed Union > Distributed Outer Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Compute > Scan > Semi Apply > Scan > Distributed Union > Filter Scan > Scan",
+    "78": "Serialize Result > Aggregate > Hash Join > Distributed Union > Distributed Union > Filter Scan > Scan > Distributed Union > Distributed Union > Scan",
+    "79": "Serialize Result > Aggregate > Union All > Union Input > Distributed Outer Apply > Create Batch > Compute Struct > Distributed Union > Distributed Union > Filter Scan > Scan > Cross Apply > Scan > Distributed Union > Filter Scan > Scan > Union Input > Hash Join > BloomFilterBuild > Distributed Union > Distributed Union > Compute > Scan > Distributed Union > Distributed Union > Filter Scan > Scan",
+    "80": "Serialize Result > Aggregate > Union All > Union Input > Distributed Union > Distributed Outer Apply > Create Batch > Distributed Union > Compute Struct > Filter Scan > Scan > Cross Apply > Scan > Distributed Union > Filter Scan > Scan > Union Input > Hash Join > BloomFilterBuild > Distributed Union > Distributed Union > Compute > Scan > Distributed Union > Distributed Union > Filter Scan > Scan",
+    "81": "Serialize Result > Limit > Union All > Union Input > Distributed Union > Distributed Union > Outer Apply > Scan > Distributed Union > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Compute > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "82": "Serialize Result > Limit > Union All > Union Input > Hash Join > BloomFilterBuild > Distributed Union > Limit > Distributed Union > Scan > Distributed Union > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Compute > Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "83": "Serialize Result > Limit > Union All > Union Input > Distributed Union > Limit > Distributed Union > Outer Apply > Scan > Distributed Union > Limit > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Compute > Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Scan > Semi Apply > KeyRangeAccumulator > Scan > Limit > Distributed Union > Filter Scan > Scan",
+    "84": "Serialize Result > Limit > Union All > Union Input > Hash Join > BloomFilterBuild > Distributed Union > Limit > Distributed Union > Scan > Distributed Union > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Compute > Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Scan > Semi Apply > KeyRangeAccumulator > Scan > Limit > Distributed Union > Filter Scan > Scan",
+    "85": "Serialize Result > Limit > Hash Join > Distributed Union > Distributed Union > Scan > Distributed Union > Distributed Union > Scan",
+    "86": "Serialize Result > Limit > Union All > Union Input > Distributed Outer Apply > Create Batch > Compute Struct > Limit > Distributed Union > Limit > Distributed Union > Scan > Cross Apply > KeyRangeAccumulator > Scan > Limit > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Compute > Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Scan > Semi Apply > KeyRangeAccumulator > Scan > Limit > Distributed Union > Filter Scan > Scan",
+    "87": "Serialize Result > Limit > Union All > Union Input > Distributed Outer Apply > Create Batch > Compute Struct > Distributed Union > Distributed Union > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Compute > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "88": "Serialize Result > Sort Limit > Union All > Union Input > Sort Limit > Distributed Outer Apply > Create Batch > Compute Struct > Distributed Union > Limit With Ties > Distributed Union > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Compute > Sort Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "89": "Serialize Result > Sort Limit > Union All > Union Input > Distributed Union > Sort Limit > Distributed Outer Apply > Create Batch > Compute Struct > Limit With Ties > Distributed Union > Scan > Cross Apply > KeyRangeAccumulator > Scan > Limit > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Compute > Sort Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Scan > Semi Apply > KeyRangeAccumulator > Scan > Limit > Distributed Union > Filter Scan > Scan",
+    "90": "Serialize Result > Sort Limit > Hash Join > Distributed Union > Distributed Union > Scan > Distributed Union > Distributed Union > Scan",
+    "91": "Serialize Result > Sort Limit > Union All > Union Input > Distributed Union > Sort Limit > Distributed Outer Apply > Create Batch > Compute Struct > Limit With Ties > Distributed Union > Scan > Cross Apply > KeyRangeAccumulator > Scan > Minor Sort Limit > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Compute > Sort Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Scan > Semi Apply > KeyRangeAccumulator > Scan > Limit > Distributed Union > Filter Scan > Scan",
+    "92": "Serialize Result > Sort Limit > Union All > Union Input > Sort Limit > Distributed Outer Apply > Create Batch > Compute Struct > Distributed Union > Limit With Ties > Distributed Union > Scan > Cross Apply > KeyRangeAccumulator > Scan > Limit > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Compute > Sort Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Scan > Semi Apply > KeyRangeAccumulator > Scan > Limit > Distributed Union > Filter Scan > Scan",
+    "93": "Serialize Result > Sort Limit > Union All > Union Input > Distributed Union > Sort Limit > Distributed Outer Apply > Create Batch > Distributed Union > Compute Struct > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Compute > Sort Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "94": "Serialize Result > Sort Limit > Union All > Union Input > Distributed Union > Sort Limit > Distributed Outer Apply > Create Batch > Distributed Union > Compute Struct > Scan > Cross Apply > KeyRangeAccumulator > Scan > Limit > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Compute > Sort Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Scan > Semi Apply > KeyRangeAccumulator > Scan > Limit > Distributed Union > Filter Scan > Scan",
+    "95": "Serialize Result > Sort Limit > Union All > Union Input > Sort Limit > Distributed Outer Apply > Create Batch > Compute Struct > Distributed Union > Distributed Union > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Compute > Sort Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "96": "Serialize Result > Sort Limit > Union All > Union Input > Distributed Union > Sort Limit > Distributed Outer Apply > Create Batch > Distributed Union > Compute Struct > Scan > Cross Apply > KeyRangeAccumulator > Scan > Minor Sort Limit > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Compute > Sort Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Scan > Semi Apply > KeyRangeAccumulator > Scan > Limit > Distributed Union > Filter Scan > Scan",
+    "97": "Serialize Result > Sort Limit > Union All > Union Input > Sort Limit > Distributed Outer Apply > Create Batch > Compute Struct > Distributed Union > Distributed Union > Scan > Cross Apply > KeyRangeAccumulator > Scan > Limit > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Compute > Sort Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Scan > Semi Apply > KeyRangeAccumulator > Scan > Limit > Distributed Union > Filter Scan > Scan",
+    "98": "Serialize Result > Limit > Union All > Union Input > Distributed Union > Distributed Outer Apply > Create Batch > Distributed Union > Compute Struct > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Compute > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "99": "Serialize Result > Sort Limit > Union All > Union Input > Sort Limit > Distributed Outer Apply > Create Batch > Compute Struct > Distributed Union > Minor Sort Limit With Ties > Distributed Union > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Compute > Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan",
+    "100": "Serialize Result > Sort Limit > Union All > Union Input > Sort Limit > Distributed Outer Apply > Create Batch > Compute Struct > Distributed Union > Minor Sort Limit With Ties > Distributed Union > Scan > Cross Apply > KeyRangeAccumulator > Scan > Limit > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Compute > Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Scan > Semi Apply > KeyRangeAccumulator > Scan > Limit > Distributed Union > Filter Scan > Scan",
+    "101": "Serialize Result > Aggregate > Distributed Union > Aggregate > Distributed Union > Filter Scan > Scan",
+    "102": "Distributed Union > Distributed Union > Serialize Result > Filter Scan > Scan",
+    "103": "Distributed Union > Distributed Union > Serialize Result > Scan",
+    "104": "Serialize Result > Sort Limit > Union All > Union Input > Sort Limit > Distributed Outer Apply > Create Batch > Compute Struct > Distributed Union > Distributed Union > Scan > Cross Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan > Union Input > Distributed Union > Compute > Limit > Distributed Anti Semi Apply > Create Batch > Distributed Union > Compute Struct > Scan > Semi Apply > KeyRangeAccumulator > Scan > Distributed Union > Filter Scan > Scan"
+  },
+  "examples": {
+    "group/none/auto/v2": {
+      "projected": [
+        "a",
+        "b"
+      ],
+      "plan_sha256": "907f01e05119457f6b43ac553421f00c890531b379018a6d74cf16585995886f"
+    },
+    "group/none/auto/v3": {
+      "projected": [
+        "a",
+        "b"
+      ],
+      "plan_sha256": "907f01e05119457f6b43ac553421f00c890531b379018a6d74cf16585995886f"
+    },
+    "group/none/true/v2": {
+      "projected": [
+        "a",
+        "b"
+      ],
+      "plan_sha256": "e9a4501899712df1fb4bd059331a1014920889c74aee55134882506eb73844da"
+    },
+    "group/none/true/v3": {
+      "projected": [
+        "a",
+        "b"
+      ],
+      "plan_sha256": "e9a4501899712df1fb4bd059331a1014920889c74aee55134882506eb73844da"
+    },
+    "group/MIN(c)/true/v2": {
+      "projected": [
+        "a",
+        "b",
+        "c"
+      ],
+      "plan_sha256": "1f2ebe980c4a13149cf32ffe3989619be83ed98ae24c110653f5d86a0d188fb6"
+    },
+    "group/MIN(c)/true/v3": {
+      "projected": [
+        "a",
+        "b",
+        "c"
+      ],
+      "plan_sha256": "1f2ebe980c4a13149cf32ffe3989619be83ed98ae24c110653f5d86a0d188fb6"
+    },
+    "cap/_BASE_TABLE/3/0/v6": {
+      "map_parent": [
+        15,
+        "Cross Apply"
+      ],
+      "map_path": [
+        [
+          20,
+          "Limit"
+        ],
+        [
+          21,
+          "Distributed Union"
+        ],
+        [
+          22,
+          "Filter Scan"
+        ],
+        [
+          23,
+          "Scan"
+        ]
+      ],
+      "map_executions": 240,
+      "lookup_reads": 360,
+      "output_multiset": [
+        [
+          "240",
+          null,
+          null
+        ],
+        [
+          "241",
+          null,
+          null
+        ],
+        [
+          "242",
+          null,
+          null
+        ]
+      ]
+    },
+    "cap/_BASE_TABLE/3/0/v5": {
+      "map_parent": [
+        15,
+        "Cross Apply"
+      ],
+      "map_path": [
+        [
+          20,
+          "Distributed Union"
+        ],
+        [
+          21,
+          "Filter Scan"
+        ],
+        [
+          22,
+          "Scan"
+        ]
+      ],
+      "map_executions": 240,
+      "lookup_reads": 12000,
+      "output_multiset": [
+        [
+          "240",
+          null,
+          null
+        ],
+        [
+          "241",
+          null,
+          null
+        ],
+        [
+          "242",
+          null,
+          null
+        ]
+      ]
+    },
+    "cap/_BASE_TABLE/1/2/v6": {
+      "map_parent": [
+        15,
+        "Cross Apply"
+      ],
+      "map_path": [
+        [
+          20,
+          "Limit"
+        ],
+        [
+          21,
+          "Distributed Union"
+        ],
+        [
+          22,
+          "Filter Scan"
+        ],
+        [
+          23,
+          "Scan"
+        ]
+      ],
+      "map_executions": 240,
+      "lookup_reads": 360,
+      "output_multiset": [
+        [
+          "242",
+          null,
+          null
+        ]
+      ]
+    },
+    "cap/_BASE_TABLE/1/2/v5": {
+      "map_parent": [
+        15,
+        "Cross Apply"
+      ],
+      "map_path": [
+        [
+          20,
+          "Distributed Union"
+        ],
+        [
+          21,
+          "Filter Scan"
+        ],
+        [
+          22,
+          "Scan"
+        ]
+      ],
+      "map_executions": 240,
+      "lookup_reads": 12000,
+      "output_multiset": [
+        [
+          "242",
+          null,
+          null
+        ]
+      ]
+    },
+    "prefix/40/1/ab/v2": {
+      "condition": [
+        "Filter Scan",
+        "Residual Condition",
+        "($b < 1)"
+      ],
+      "seekable_key_size": "0"
+    },
+    "prefix/40/1/ab/v3": {
+      "condition": [
+        "Filter Scan",
+        "Residual Condition",
+        "($b < 1)"
+      ],
+      "seekable_key_size": "0"
+    },
+    "prefix/40/1/ab/v9": {
+      "condition": [
+        "Scan",
+        "Seek Condition",
+        "($b < 1)"
+      ],
+      "seekable_key_size": "2"
+    }
+  },
+  "protocol": "Commit each seed statement separately. Run ANALYZE once after loading all tables. Retain the new manual package with ALTER STATISTICS <name> SET OPTIONS (allow_gc=false). Request the recorded version and that package in QueryOptions. Run PLAN then PROFILE in the same read-only transaction per pair. Bind numbers as INT64. Each query maps to SQL and bindings. The package name belongs to this run only.",
+  "layout": "Read the CSV by block and case name. Expand versions separated by slashes, counting repeated versions separately. Execute block 6 in order 6,5,6,5 per SQL setting. Each path label resolves to a relational node sequence in plan order, not a tree. Targets, per_scan and seeks use scan order. A dash indicates an absent metric, including scans without execution statistics. cap_bound is the constant bound of the local Limit on the first Cross Apply map in forced cap cases. Blank means not measured. A dash in cap_bound means the Map child was a Distributed Union without this Limit.",
+  "verification": "Normalized PLAN and PROFILE matched after dropping executionStats for each pair. Check returned row multisets against the fixture. For unordered LIMIT check only size and membership with multiplicity. Sorted pages use ascending nulls first unless explicitly descending. Result order itself was not retained. The bytes-read counter was zero for both versions of the unrestricted v2/v3 GROUP BY a,b example. It cannot establish physical projection.",
+  "seed_check": [
+    "240",
+    "240",
+    "24000",
+    "240",
+    "0",
+    "99",
+    "10",
+    "863964000"
+  ]
+}

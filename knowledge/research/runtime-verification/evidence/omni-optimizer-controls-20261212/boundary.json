@@ -1,0 +1,546 @@
+{
+  "runtime": {
+    "kind": "omni",
+    "version": "2026.r6.1",
+    "image_digest": "sha256:74127626211574f815c09b5cda709ad20edbf9806925ece768e3b7148e821f2c",
+    "source": "runtime_targets"
+  },
+  "starts": [
+    {
+      "started": "2026-12-12T08:20:12.337128543Z",
+      "ready": "2026-12-12T08:20:23.278+00:00"
+    },
+    {
+      "started": "2026-12-12T08:23:48.21670959Z",
+      "ready": "2026-12-12T08:24:01.620+00:00"
+    },
+    {
+      "started": "2026-12-12T08:25:49.761302781Z",
+      "ready": "2026-12-12T08:26:02.888+00:00"
+    }
+  ],
+  "databases": {
+    "gsql": {
+      "created": "2026-12-12T08:20:25.888701Z",
+      "S1": "analyze_20261212_08_20_59UTC",
+      "S2": "analyze_20261212_08_22_51UTC",
+      "S3": "analyze_20261212_08_23_02UTC",
+      "S5": "analyze_20261212_08_24_36UTC",
+      "S6": "analyze_20261212_08_24_46UTC",
+      "S4": "analyze_20261212_08_24_12UTC",
+      "S7": "analyze_20261212_08_24_58UTC"
+    },
+    "pg": {
+      "created": "2026-12-12T08:20:24.412809Z",
+      "S1": "analyze_20261212_08_20_59UTC",
+      "S2": "analyze_20261212_08_22_46UTC",
+      "S3": "analyze_20261212_08_22_56UTC",
+      "S5": "analyze_20261212_08_24_36UTC",
+      "S6": "analyze_20261212_08_24_46UTC",
+      "S4": "analyze_20261212_08_24_12UTC",
+      "S7": "analyze_20261212_08_24_58UTC"
+    }
+  },
+  "preparation": "Use the tables, indexes, checks and row distributions in rules.json and replan.json. On one server, build S1 through S3, retaining each. Measure pre3. Stop and start that container preserving data. Measure post3. Build S4 through S7 and restore S3 data. Measure pre7, stop and start again, then measure post7. Run both dialects concurrently. All phases checked the same creation times, DDL, retained names and both live row formulas.",
+  "package_order": {
+    "pre3": "123",
+    "post3": "321",
+    "pre7": "5612347",
+    "post7": "7432165"
+  },
+  "windows_utc": {
+    "gsql/pre3": [
+      "2026-12-12T08:23:12.962+00:00",
+      "2026-12-12T08:23:24.468+00:00"
+    ],
+    "pg/pre3": [
+      "2026-12-12T08:23:12.962+00:00",
+      "2026-12-12T08:23:25.628+00:00"
+    ],
+    "gsql/post3": [
+      "2026-12-12T08:24:01.796+00:00",
+      "2026-12-12T08:24:10.640+00:00"
+    ],
+    "pg/post3": [
+      "2026-12-12T08:24:01.827+00:00",
+      "2026-12-12T08:24:11.799+00:00"
+    ],
+    "gsql/pre7": [
+      "2026-12-12T08:25:09.391+00:00",
+      "2026-12-12T08:25:27.206+00:00"
+    ],
+    "pg/pre7": [
+      "2026-12-12T08:25:09.392+00:00",
+      "2026-12-12T08:25:29.420+00:00"
+    ],
+    "gsql/post7": [
+      "2026-12-12T08:26:03.048+00:00",
+      "2026-12-12T08:26:18.388+00:00"
+    ],
+    "pg/post7": [
+      "2026-12-12T08:26:03.080+00:00",
+      "2026-12-12T08:26:20.165+00:00"
+    ]
+  },
+  "query_order": {
+    "alpha-bound": [
+      1,
+      4
+    ],
+    "bravo-bound": [
+      1,
+      4
+    ],
+    "union-alpha": [
+      1
+    ],
+    "payload-alpha": [
+      1,
+      4
+    ],
+    "twin-alpha": [
+      5,
+      9
+    ],
+    "union-bravo": [
+      1
+    ],
+    "payload-bravo": [
+      1,
+      4
+    ],
+    "twin-bravo": [
+      5,
+      9
+    ]
+  },
+  "queries": {
+    "gsql/alpha-bound": {
+      "sql": "SELECT id FROM alpha WHERE a=@p1 AND b=@p2",
+      "int64": [
+        1,
+        1
+      ]
+    },
+    "gsql/bravo-bound": {
+      "sql": "SELECT id FROM bravo WHERE a=@p1 AND b=@p2",
+      "int64": [
+        1,
+        1
+      ]
+    },
+    "gsql/union-alpha": {
+      "sql": "SELECT id FROM alpha WHERE a=@p1 AND b=@p2 UNION ALL SELECT id FROM bravo WHERE a=@p1 AND b=@p2",
+      "int64": [
+        1,
+        1
+      ]
+    },
+    "gsql/payload-alpha": {
+      "sql": "SELECT id,LENGTH(payload) FROM alpha WHERE a=@p1 AND b=@p2 UNION ALL SELECT id,LENGTH(payload) FROM bravo WHERE a=@p1 AND b=@p2",
+      "int64": [
+        1,
+        1
+      ]
+    },
+    "gsql/twin-alpha": {
+      "sql": "SELECT COUNT(*) FROM alpha x JOIN bravo y ON x.a=y.a AND x.b=y.b WHERE x.id BETWEEN @p1 AND @p2",
+      "int64": [
+        1,
+        10
+      ]
+    },
+    "gsql/union-bravo": {
+      "sql": "SELECT id FROM bravo WHERE a=@p1 AND b=@p2 UNION ALL SELECT id FROM alpha WHERE a=@p1 AND b=@p2",
+      "int64": [
+        1,
+        1
+      ]
+    },
+    "gsql/payload-bravo": {
+      "sql": "SELECT id,LENGTH(payload) FROM bravo WHERE a=@p1 AND b=@p2 UNION ALL SELECT id,LENGTH(payload) FROM alpha WHERE a=@p1 AND b=@p2",
+      "int64": [
+        1,
+        1
+      ]
+    },
+    "gsql/twin-bravo": {
+      "sql": "SELECT COUNT(*) FROM bravo x JOIN alpha y ON x.a=y.a AND x.b=y.b WHERE x.id BETWEEN @p1 AND @p2",
+      "int64": [
+        1,
+        10
+      ]
+    },
+    "pg/alpha-bound": {
+      "sql": "SELECT id FROM alpha WHERE a=$1 AND b=$2",
+      "int64": [
+        1,
+        1
+      ]
+    },
+    "pg/bravo-bound": {
+      "sql": "SELECT id FROM bravo WHERE a=$1 AND b=$2",
+      "int64": [
+        1,
+        1
+      ]
+    },
+    "pg/union-alpha": {
+      "sql": "SELECT id FROM alpha WHERE a=$1 AND b=$2 UNION ALL SELECT id FROM bravo WHERE a=$1 AND b=$2",
+      "int64": [
+        1,
+        1
+      ]
+    },
+    "pg/payload-alpha": {
+      "sql": "SELECT id,LENGTH(payload) FROM alpha WHERE a=$1 AND b=$2 UNION ALL SELECT id,LENGTH(payload) FROM bravo WHERE a=$1 AND b=$2",
+      "int64": [
+        1,
+        1
+      ]
+    },
+    "pg/twin-alpha": {
+      "sql": "SELECT COUNT(*) FROM alpha x JOIN bravo y ON x.a=y.a AND x.b=y.b WHERE x.id BETWEEN $1 AND $2",
+      "int64": [
+        1,
+        10
+      ]
+    },
+    "pg/union-bravo": {
+      "sql": "SELECT id FROM bravo WHERE a=$1 AND b=$2 UNION ALL SELECT id FROM alpha WHERE a=$1 AND b=$2",
+      "int64": [
+        1,
+        1
+      ]
+    },
+    "pg/payload-bravo": {
+      "sql": "SELECT id,LENGTH(payload) FROM bravo WHERE a=$1 AND b=$2 UNION ALL SELECT id,LENGTH(payload) FROM alpha WHERE a=$1 AND b=$2",
+      "int64": [
+        1,
+        1
+      ]
+    },
+    "pg/twin-bravo": {
+      "sql": "SELECT COUNT(*) FROM bravo x JOIN alpha y ON x.a=y.a AND x.b=y.b WHERE x.id BETWEEN $1 AND $2",
+      "int64": [
+        1,
+        10
+      ]
+    }
+  },
+  "expected_multisets": {
+    "alpha-bound": [
+      [
+        1
+      ],
+      [
+        1001
+      ],
+      [
+        2001
+      ],
+      [
+        3001
+      ],
+      [
+        4001
+      ]
+    ],
+    "bravo-bound": [
+      [
+        1
+      ],
+      [
+        1001
+      ],
+      [
+        2001
+      ],
+      [
+        3001
+      ],
+      [
+        4001
+      ]
+    ],
+    "union-alpha": [
+      [
+        1
+      ],
+      [
+        1001
+      ],
+      [
+        2001
+      ],
+      [
+        3001
+      ],
+      [
+        4001
+      ],
+      [
+        1
+      ],
+      [
+        1001
+      ],
+      [
+        2001
+      ],
+      [
+        3001
+      ],
+      [
+        4001
+      ]
+    ],
+    "payload-alpha": [
+      [
+        1,
+        128
+      ],
+      [
+        1001,
+        128
+      ],
+      [
+        2001,
+        128
+      ],
+      [
+        3001,
+        128
+      ],
+      [
+        4001,
+        128
+      ],
+      [
+        1,
+        128
+      ],
+      [
+        1001,
+        128
+      ],
+      [
+        2001,
+        128
+      ],
+      [
+        3001,
+        128
+      ],
+      [
+        4001,
+        128
+      ]
+    ],
+    "twin-alpha": [
+      [
+        50
+      ]
+    ],
+    "union-bravo": [
+      [
+        1
+      ],
+      [
+        1001
+      ],
+      [
+        2001
+      ],
+      [
+        3001
+      ],
+      [
+        4001
+      ],
+      [
+        1
+      ],
+      [
+        1001
+      ],
+      [
+        2001
+      ],
+      [
+        3001
+      ],
+      [
+        4001
+      ]
+    ],
+    "payload-bravo": [
+      [
+        1,
+        128
+      ],
+      [
+        1001,
+        128
+      ],
+      [
+        2001,
+        128
+      ],
+      [
+        3001,
+        128
+      ],
+      [
+        4001,
+        128
+      ],
+      [
+        1,
+        128
+      ],
+      [
+        1001,
+        128
+      ],
+      [
+        2001,
+        128
+      ],
+      [
+        3001,
+        128
+      ],
+      [
+        4001,
+        128
+      ]
+    ],
+    "twin-bravo": [
+      [
+        50
+      ]
+    ]
+  },
+  "replay": "Run queries in query_order for each explicit package, with the indicated optimizer versions and INT64 parameters p1 and p2. Use ExecuteSql in PROFILE, PLAN, PROFILE order with separate single-use strong read-only transactions. Each group matched planNodes excluding executionStats, both PROFILE versions and package names matched the requests, and the two result multisets and scan counts agreed.",
+  "groups": 560,
+  "changes_in_adjacent_phases": {
+    "gsql": [
+      20,
+      0,
+      40
+    ],
+    "pg": [
+      22,
+      0,
+      38
+    ]
+  },
+  "legend": "Each nonempty CSV cell refers to [total scanned rows, ordered scan targets with row counts]. Empty means package not built. Compare only shared packages between phases (42, 42 and 98 cases per dialect).",
+  "patterns": {
+    "R1": [
+      10,
+      "alphabya(10)"
+    ],
+    "R2": [
+      5000,
+      "alphabyb(5000)"
+    ],
+    "R3": [
+      10,
+      "bravobya(10)"
+    ],
+    "R4": [
+      5000,
+      "bravobyb(5000)"
+    ],
+    "R5": [
+      20000,
+      "alpha(10000)+bravo(10000)"
+    ],
+    "R6": [
+      30,
+      "alphabya(10)+alpha(5)+bravobya(10)+bravo(5)"
+    ],
+    "R7": [
+      10010,
+      "alphabyb(5000)+alpha(5)+bravobyb(5000)+bravo(5)"
+    ],
+    "R8": [
+      5020,
+      "alphabya(10)+alpha(5)+bravobyb(5000)+bravo(5)"
+    ],
+    "R9": [
+      5020,
+      "alphabyb(5000)+alpha(5)+bravobya(10)+bravo(5)"
+    ],
+    "R10": [
+      20000,
+      "bravo(10000)+alpha(10000)"
+    ],
+    "R11": [
+      30,
+      "bravobya(10)+bravo(5)+alphabya(10)+alpha(5)"
+    ],
+    "R12": [
+      10010,
+      "bravobyb(5000)+bravo(5)+alphabyb(5000)+alpha(5)"
+    ],
+    "R13": [
+      5020,
+      "bravobyb(5000)+bravo(5)+alphabya(10)+alpha(5)"
+    ],
+    "R14": [
+      5020,
+      "bravobya(10)+bravo(5)+alphabyb(5000)+alpha(5)"
+    ],
+    "R15": [
+      110,
+      "alpha(10)+bravobya(100)"
+    ],
+    "R16": [
+      50010,
+      "alpha(10)+bravobyb(50000)"
+    ],
+    "R17": [
+      110,
+      "bravo(10)+alphabya(100)"
+    ],
+    "R18": [
+      50010,
+      "bravo(10)+alphabyb(50000)"
+    ],
+    "R19": [
+      20,
+      "alphabya(10)+bravobya(10)"
+    ],
+    "R20": [
+      10000,
+      "alphabyb(5000)+bravobyb(5000)"
+    ],
+    "R21": [
+      5010,
+      "alphabya(10)+bravobyb(5000)"
+    ],
+    "R22": [
+      5010,
+      "alphabyb(5000)+bravobya(10)"
+    ],
+    "R23": [
+      20,
+      "bravobya(10)+alphabya(10)"
+    ],
+    "R24": [
+      10000,
+      "bravobyb(5000)+alphabyb(5000)"
+    ],
+    "R25": [
+      5010,
+      "bravobyb(5000)+alphabya(10)"
+    ],
+    "R26": [
+      5010,
+      "bravobya(10)+alphabyb(5000)"
+    ]
+  }
+}

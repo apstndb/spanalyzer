@@ -1,0 +1,319 @@
+{
+  "base": "bfd88aa",
+  "location": "Paths relative to runtime-verification/evidence with one-based line numbers.",
+  "version_9_default": {
+    "2026-10-05T00:20:01.496244Z": [
+      "cross-engine-20261005/managed-readonly.jsonl",
+      51
+    ],
+    "2026-09-24T16:38:32.54852Z": [
+      "managed-recheck-20260925/row-queryability.jsonl",
+      50
+    ],
+    "2026-09-29T03:20:45.066774Z": [
+      "managed-recheck-20260929/readonly.jsonl",
+      50
+    ],
+    "2026-10-04T15:36:03.091082Z": [
+      "managed-recheck-20261005/readonly.jsonl",
+      51
+    ],
+    "2026-10-07T14:37:33.177405Z": [
+      "managed-recheck-20261007/readonly.jsonl",
+      57
+    ],
+    "2026-10-09T03:03:58.823184Z": [
+      "managed-recheck-20261009/readonly.jsonl",
+      57
+    ],
+    "2026-10-11T03:11:22.526437Z": [
+      "managed-recheck-20261011/readonly.jsonl",
+      57
+    ],
+    "2026-10-23T14:29:31.367075Z": [
+      "managed-recheck-20261023/readonly.jsonl",
+      57
+    ],
+    "2026-10-29T00:34:44.591966Z": [
+      "managed-recheck-20261029/readonly.jsonl",
+      57
+    ]
+  },
+  "automatic_names": {
+    "auto_20260915_09_43_08UTC": {
+      "samples": 3,
+      "first": "2026-09-18T02:54:26.286565+00:00",
+      "last": "2026-09-18T02:54:32.146094+00:00",
+      "max_hours": 65.19,
+      "lines": {
+        "queues-20260918/plan.jsonl": [
+          14,
+          15,
+          16
+        ]
+      }
+    },
+    "auto_20260921_01_58_24UTC": {
+      "samples": 8,
+      "first": "2026-09-22T13:17:24.612588+00:00",
+      "last": "2026-09-22T13:17:28.495735+00:00",
+      "max_hours": 35.32,
+      "lines": {
+        "release-notes-20260922/managed.jsonl": [
+          4,
+          6,
+          8,
+          10,
+          12,
+          14,
+          16,
+          18
+        ]
+      }
+    },
+    "auto_20260923_21_05_24UTC": {
+      "samples": 2,
+      "first": "2026-09-24T16:37:30.602273+00:00",
+      "last": "2026-09-24T16:38:32.748644+00:00",
+      "max_hours": 19.55,
+      "lines": {
+        "managed-recheck-20260925/queryability-followup.jsonl": [
+          50
+        ],
+        "managed-recheck-20260925/row-queryability.jsonl": [
+          51
+        ]
+      }
+    },
+    "auto_20260926_18_12_38UTC": {
+      "samples": 9,
+      "first": "2026-09-29T03:20:45.281495+00:00",
+      "last": "2026-09-29T03:24:47.944344+00:00",
+      "max_hours": 57.2,
+      "lines": {
+        "managed-recheck-20260929/google-features.jsonl": [
+          4,
+          6,
+          8,
+          10,
+          12,
+          14,
+          16,
+          18
+        ],
+        "managed-recheck-20260929/readonly.jsonl": [
+          51
+        ]
+      }
+    },
+    "auto_20261002_14_05_17UTC": {
+      "samples": 18,
+      "first": "2026-10-04T15:36:03.317863+00:00",
+      "last": "2026-10-05T00:20:40.521316+00:00",
+      "max_hours": 58.26,
+      "lines": {
+        "cross-engine-20261005/managed-google-features.jsonl": [
+          4,
+          6,
+          8,
+          10,
+          12,
+          14,
+          16,
+          18
+        ],
+        "cross-engine-20261005/managed-readonly.jsonl": [
+          52
+        ],
+        "managed-recheck-20261005/google-features.jsonl": [
+          4,
+          6,
+          8,
+          10,
+          12,
+          14,
+          16,
+          18
+        ],
+        "managed-recheck-20261005/readonly.jsonl": [
+          52
+        ]
+      }
+    },
+    "auto_20261005_12_13_44UTC": {
+      "samples": 9,
+      "first": "2026-10-07T14:37:35.147665+00:00",
+      "last": "2026-10-07T14:38:07.140015+00:00",
+      "max_hours": 50.41,
+      "lines": {
+        "managed-recheck-20261007/google-features.jsonl": [
+          4,
+          6,
+          8,
+          10,
+          12,
+          14,
+          16,
+          18
+        ],
+        "managed-recheck-20261007/readonly.jsonl": [
+          58
+        ]
+      }
+    },
+    "auto_20261008_07_07_46UTC": {
+      "samples": 22,
+      "first": "2026-10-09T03:03:59.047807+00:00",
+      "last": "2026-10-11T03:14:27.817150+00:00",
+      "max_hours": 68.11,
+      "lines": {
+        "managed-recheck-20261009/google-features.jsonl": [
+          4,
+          6,
+          8,
+          10,
+          12,
+          14,
+          16,
+          18
+        ],
+        "managed-recheck-20261009/readonly.jsonl": [
+          58
+        ],
+        "managed-recheck-20261011/distinctness.jsonl": [
+          60,
+          61,
+          62,
+          63
+        ],
+        "managed-recheck-20261011/google-features.jsonl": [
+          4,
+          6,
+          8,
+          10,
+          12,
+          14,
+          16,
+          18
+        ],
+        "managed-recheck-20261011/readonly.jsonl": [
+          58
+        ]
+      }
+    },
+    "auto_20261023_14_26_09UTC": {
+      "samples": 13,
+      "first": "2026-10-23T14:29:31.431639+00:00",
+      "last": "2026-10-23T14:32:51.647578+00:00",
+      "max_hours": 0.11,
+      "lines": {
+        "managed-recheck-20261023/distinctness.jsonl": [
+          60,
+          61,
+          62,
+          63
+        ],
+        "managed-recheck-20261023/google-features.jsonl": [
+          4,
+          6,
+          8,
+          10,
+          12,
+          14,
+          16,
+          18
+        ],
+        "managed-recheck-20261023/readonly.jsonl": [
+          58
+        ]
+      }
+    },
+    "auto_20261026_18_32_11UTC": {
+      "samples": 13,
+      "first": "2026-10-29T00:31:38.645690+00:00",
+      "last": "2026-10-29T00:35:05.242454+00:00",
+      "max_hours": 54.05,
+      "lines": {
+        "managed-recheck-20261029/distinctness.jsonl": [
+          60,
+          61,
+          62,
+          63
+        ],
+        "managed-recheck-20261029/google-features.jsonl": [
+          4,
+          6,
+          8,
+          10,
+          12,
+          14,
+          16,
+          18
+        ],
+        "managed-recheck-20261029/readonly.jsonl": [
+          58
+        ]
+      }
+    },
+    "auto_20261105_02_25_40UTC": {
+      "samples": 7,
+      "first": "2026-11-05T02:33:49.397018+00:00",
+      "last": "2026-11-05T02:33:50.087795+00:00",
+      "max_hours": 0.14,
+      "lines": {
+        "managed-recheck-20261105/google.jsonl": [
+          55,
+          56,
+          57,
+          58,
+          60,
+          61,
+          62
+        ]
+      }
+    },
+    "auto_20261107_19_16_53UTC": {
+      "samples": 4,
+      "first": "2026-11-07T19:23:07.686745+00:00",
+      "last": "2026-11-07T19:23:08.330051+00:00",
+      "max_hours": 0.1,
+      "lines": {
+        "managed-recheck-20261108/google.jsonl": [
+          54,
+          58,
+          60,
+          61
+        ]
+      }
+    },
+    "auto_20261111_19_51_17UTC": {
+      "samples": 5,
+      "first": "2026-11-11T19:59:10.589593+00:00",
+      "last": "2026-11-11T19:59:11.197950+00:00",
+      "max_hours": 0.13,
+      "lines": {
+        "managed-recheck-20261112/google.jsonl": [
+          54,
+          55,
+          56,
+          60,
+          61
+        ]
+      }
+    },
+    "auto_20261111_20_20_20UTC": {
+      "samples": 4,
+      "first": "2026-11-11T20:24:13.059088+00:00",
+      "last": "2026-11-11T20:24:14.113324+00:00",
+      "max_hours": 0.07,
+      "lines": {
+        "managed-recheck-20261112/pg.jsonl": [
+          19,
+          23,
+          25,
+          26
+        ]
+      }
+    }
+  }
+}

@@ -505,6 +505,30 @@
       "document_kind": "concept"
     },
     {
+      "entry_id": "research/runtime-verification/omni-large-in-20261212",
+      "path": "knowledge/research/runtime-verification/omni-large-in-20261212.md",
+      "parent_entry_id": "research/runtime-verification/index",
+      "document_kind": "concept"
+    },
+    {
+      "entry_id": "research/runtime-verification/omni-optimizer-controls-20261212",
+      "path": "knowledge/research/runtime-verification/omni-optimizer-controls-20261212.md",
+      "parent_entry_id": "research/runtime-verification/index",
+      "document_kind": "concept"
+    },
+    {
+      "entry_id": "research/runtime-verification/omni-optimizer-joins-20261212",
+      "path": "knowledge/research/runtime-verification/omni-optimizer-joins-20261212.md",
+      "parent_entry_id": "research/runtime-verification/index",
+      "document_kind": "concept"
+    },
+    {
+      "entry_id": "research/runtime-verification/omni-optimizer-patterns-20261213",
+      "path": "knowledge/research/runtime-verification/omni-optimizer-patterns-20261213.md",
+      "parent_entry_id": "research/runtime-verification/index",
+      "document_kind": "concept"
+    },
+    {
       "entry_id": "research/runtime-verification/omni-optimizer-statistics-matrix-20261212",
       "path": "knowledge/research/runtime-verification/omni-optimizer-statistics-matrix-20261212.md",
       "parent_entry_id": "research/runtime-verification/index",
@@ -519,6 +543,12 @@
     {
       "entry_id": "research/runtime-verification/omni-r6-integration-20261202",
       "path": "knowledge/research/runtime-verification/omni-r6-integration-20261202.md",
+      "parent_entry_id": "research/runtime-verification/index",
+      "document_kind": "concept"
+    },
+    {
+      "entry_id": "research/runtime-verification/omni-statistics-lifecycle-20261212",
+      "path": "knowledge/research/runtime-verification/omni-statistics-lifecycle-20261212.md",
       "parent_entry_id": "research/runtime-verification/index",
       "document_kind": "concept"
     },

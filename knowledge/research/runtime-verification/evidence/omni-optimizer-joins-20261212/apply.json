@@ -1,0 +1,753 @@
+{
+  "runtime": {
+    "kind": "omni",
+    "version": "2026.r6.1",
+    "image_digest": "sha256:74127626211574f815c09b5cda709ad20edbf9806925ece768e3b7148e821f2c",
+    "source": "runtime_targets"
+  },
+  "databases": {
+    "pg": {
+      "package": "analyze_20261212_07_27_13UTC",
+      "ddl": [
+        "CREATE TABLE driving (id bigint NOT NULL, g bigint NOT NULL, n bigint NOT NULL, label varchar(40) NOT NULL, pad varchar(2048) NOT NULL, PRIMARY KEY(id))",
+        "CREATE TABLE detailrows (id bigint NOT NULL, g bigint NOT NULL, n bigint NOT NULL, label varchar(40) NOT NULL, pad varchar(2048) NOT NULL, PRIMARY KEY(id))"
+      ]
+    },
+    "gsql": {
+      "package": "analyze_20261212_07_27_13UTC",
+      "ddl": [
+        "CREATE TABLE driving (id INT64 NOT NULL, g INT64 NOT NULL, n INT64 NOT NULL, label STRING(40) NOT NULL, pad STRING(2048) NOT NULL) PRIMARY KEY(id)",
+        "CREATE TABLE detailrows (id INT64 NOT NULL, g INT64 NOT NULL, n INT64 NOT NULL, label STRING(40) NOT NULL, pad STRING(2048) NOT NULL) PRIMARY KEY(id)"
+      ]
+    }
+  },
+  "seed": {
+    "id": "i starting at 0",
+    "g": "i % 16",
+    "n": "i % 3",
+    "label": "tag followed by decimal i",
+    "pad": "two decimal digits of i % 13, zero padded, followed by 2046 lowercase x characters",
+    "row_counts": {
+      "driving": 64,
+      "detailrows": 1024
+    }
+  },
+  "sequences": {
+    "matrix": [
+      8,
+      9,
+      9,
+      8
+    ],
+    "hints": [
+      8,
+      9,
+      9,
+      8
+    ],
+    "extra": [
+      9,
+      8,
+      8,
+      9
+    ]
+  },
+  "template": "{statement}SELECT {projection} FROM driving l JOIN {join}detailrows r ON l.g=r.id{predicate}{tail}",
+  "projection": {
+    "key": "l.g,r.label",
+    "id": "l.id,l.g,r.label",
+    "wide": "l.id,l.g,l.n,l.label,l.pad,r.label",
+    "pad": "l.pad,l.g,r.label",
+    "num": "l.n,l.g,r.label",
+    "derived": "l.g,LENGTH(l.pad)+r.id,r.label",
+    "joined": "l.g,l.pad||r.label"
+  },
+  "predicate": {
+    "none": "",
+    "num": " AND l.n=r.n",
+    "pad": " AND l.pad=r.pad",
+    "pair": " AND l.pad=r.pad AND l.n=r.n",
+    "expr": " AND LENGTH(l.pad)=LENGTH(r.pad)",
+    "mixed": " AND l.n+r.n<4"
+  },
+  "join": {
+    "auto": "",
+    "apply": "FORCE_JOIN_ORDER=TRUE, JOIN_METHOD=APPLY_JOIN",
+    "single": "FORCE_JOIN_ORDER=TRUE, JOIN_METHOD=APPLY_JOIN, BATCH_MODE=FALSE",
+    "hash": "FORCE_JOIN_ORDER=TRUE, JOIN_METHOD=HASH_JOIN"
+  },
+  "tail": {
+    "all": "",
+    "asc": " ORDER BY l.id",
+    "desc": " ORDER BY l.id DESC",
+    "sort": " ORDER BY l.id",
+    "first": " ORDER BY l.id LIMIT 7",
+    "limit": " LIMIT 7"
+  },
+  "extra_order": {
+    "natural": "l.id",
+    "reverse": "l.id DESC",
+    "right": "r.id,l.id",
+    "padorder": "l.pad,l.id",
+    "calc": "l.id+1",
+    "nonsort": ""
+  },
+  "examples": {
+    "natural/all/9": [
+      {
+        "name": "Distributed Cross Apply",
+        "index": 1,
+        "links": [
+          {
+            "childIndex": 2
+          },
+          {
+            "childIndex": 17,
+            "type": "Map"
+          },
+          {
+            "childIndex": 49,
+            "type": "Split Range"
+          },
+          {
+            "childIndex": 52,
+            "type": "Batch",
+            "variable": "batched___row_id'"
+          }
+        ],
+        "metadata": {
+          "subquery_cluster_node": "17",
+          "execution_method": "Row",
+          "order_preserving": "true"
+        }
+      },
+      {
+        "name": "Create Batch",
+        "index": 2,
+        "links": [
+          {
+            "childIndex": 3
+          },
+          {
+            "childIndex": 11,
+            "variable": "v2.Batch.g"
+          },
+          {
+            "childIndex": 12,
+            "variable": "v2.Batch.id"
+          },
+          {
+            "childIndex": 13,
+            "variable": "v2.Batch.label"
+          },
+          {
+            "childIndex": 14,
+            "variable": "v2.Batch.n"
+          },
+          {
+            "childIndex": 15,
+            "variable": "v2.Batch.pad"
+          },
+          {
+            "childIndex": 16,
+            "variable": "v2.Batch.__row_id"
+          }
+        ],
+        "metadata": {
+          "execution_method": "Batch"
+        }
+      },
+      {
+        "name": "Scan",
+        "index": 21,
+        "links": [
+          {
+            "childIndex": 22,
+            "variable": "batched_g"
+          },
+          {
+            "childIndex": 23,
+            "variable": "batched_id"
+          },
+          {
+            "childIndex": 24,
+            "variable": "batched_label"
+          },
+          {
+            "childIndex": 25,
+            "variable": "batched_n"
+          },
+          {
+            "childIndex": 26,
+            "variable": "batched_pad"
+          },
+          {
+            "childIndex": 27,
+            "variable": "batched___row_id"
+          }
+        ],
+        "metadata": {
+          "execution_method": "Batch",
+          "scan_method": "Batch",
+          "scan_type": "BatchScan",
+          "scan_target": "$v2"
+        }
+      }
+    ],
+    "natural/all/8": [
+      {
+        "name": "Distributed Cross Apply",
+        "index": 1,
+        "links": [
+          {
+            "childIndex": 2
+          },
+          {
+            "childIndex": 17,
+            "type": "Map"
+          },
+          {
+            "childIndex": 49,
+            "type": "Split Range"
+          },
+          {
+            "childIndex": 52,
+            "type": "Batch",
+            "variable": "batched___row_id'"
+          }
+        ],
+        "metadata": {
+          "execution_method": "Row",
+          "subquery_cluster_node": "17",
+          "order_preserving": "true"
+        }
+      },
+      {
+        "name": "Create Batch",
+        "index": 2,
+        "links": [
+          {
+            "childIndex": 3
+          },
+          {
+            "childIndex": 11,
+            "variable": "v2.Batch.g"
+          },
+          {
+            "childIndex": 12,
+            "variable": "v2.Batch.id"
+          },
+          {
+            "childIndex": 13,
+            "variable": "v2.Batch.label"
+          },
+          {
+            "childIndex": 14,
+            "variable": "v2.Batch.n"
+          },
+          {
+            "childIndex": 15,
+            "variable": "v2.Batch.pad"
+          },
+          {
+            "childIndex": 16,
+            "variable": "v2.Batch.__row_id"
+          }
+        ],
+        "metadata": {
+          "execution_method": "Batch"
+        }
+      },
+      {
+        "name": "Scan",
+        "index": 21,
+        "links": [
+          {
+            "childIndex": 22,
+            "variable": "batched_g"
+          },
+          {
+            "childIndex": 23,
+            "variable": "batched_id"
+          },
+          {
+            "childIndex": 24,
+            "variable": "batched_label"
+          },
+          {
+            "childIndex": 25,
+            "variable": "batched_n"
+          },
+          {
+            "childIndex": 26,
+            "variable": "batched_pad"
+          },
+          {
+            "childIndex": 27,
+            "variable": "batched___row_id"
+          }
+        ],
+        "metadata": {
+          "execution_method": "Batch",
+          "scan_method": "Batch",
+          "scan_type": "BatchScan",
+          "scan_target": "$v2"
+        }
+      }
+    ],
+    "reverse/all/9": [
+      {
+        "name": "Sort",
+        "index": 2,
+        "links": [
+          {
+            "childIndex": 3
+          },
+          {
+            "childIndex": 50,
+            "type": "Key",
+            "variable": "sort_id'"
+          },
+          {
+            "childIndex": 51,
+            "type": "Value",
+            "variable": "sort_g'"
+          },
+          {
+            "childIndex": 52,
+            "type": "Value",
+            "variable": "sort_label'"
+          },
+          {
+            "childIndex": 53,
+            "type": "Value",
+            "variable": "sort_label_1'"
+          },
+          {
+            "childIndex": 54,
+            "type": "Value",
+            "variable": "sort_n'"
+          },
+          {
+            "childIndex": 55,
+            "type": "Value",
+            "variable": "sort_pad'"
+          }
+        ],
+        "metadata": {
+          "execution_method": "Row"
+        }
+      },
+      {
+        "name": "Distributed Cross Apply",
+        "index": 4,
+        "links": [
+          {
+            "childIndex": 5
+          },
+          {
+            "childIndex": 16,
+            "type": "Map"
+          },
+          {
+            "childIndex": 34,
+            "type": "Split Range"
+          },
+          {
+            "childIndex": 37,
+            "type": "Batch",
+            "variable": "restored_id'"
+          },
+          {
+            "childIndex": 38,
+            "type": "Batch",
+            "variable": "restored_label'"
+          },
+          {
+            "childIndex": 39,
+            "type": "Batch",
+            "variable": "restored_n'"
+          },
+          {
+            "childIndex": 40,
+            "type": "Batch",
+            "variable": "restored_pad'"
+          },
+          {
+            "childIndex": 41,
+            "type": "Batch",
+            "variable": "g'"
+          },
+          {
+            "childIndex": 42,
+            "type": "Batch",
+            "variable": "batched___row_id'"
+          },
+          {
+            "childIndex": 43,
+            "type": "Map",
+            "variable": "label_1'"
+          }
+        ],
+        "metadata": {
+          "subquery_cluster_node": "16",
+          "execution_method": "Batch"
+        }
+      },
+      {
+        "name": "Create Batch",
+        "index": 5,
+        "links": [
+          {
+            "childIndex": 6
+          },
+          {
+            "childIndex": 14,
+            "variable": "v5.Batch.g"
+          },
+          {
+            "childIndex": 15,
+            "variable": "v5.Batch.__row_id"
+          }
+        ],
+        "metadata": {
+          "execution_method": "Batch"
+        }
+      },
+      {
+        "name": "Scan",
+        "index": 20,
+        "links": [
+          {
+            "childIndex": 21,
+            "variable": "batched_g"
+          },
+          {
+            "childIndex": 22,
+            "variable": "batched___row_id"
+          }
+        ],
+        "metadata": {
+          "execution_method": "Batch",
+          "scan_method": "Batch",
+          "scan_type": "BatchScan",
+          "scan_target": "$v5"
+        }
+      }
+    ],
+    "reverse/all/8": [
+      {
+        "name": "Sort",
+        "index": 2,
+        "links": [
+          {
+            "childIndex": 3
+          },
+          {
+            "childIndex": 44,
+            "type": "Key",
+            "variable": "sort_batched_id"
+          },
+          {
+            "childIndex": 45,
+            "type": "Value",
+            "variable": "sort_batched_g"
+          },
+          {
+            "childIndex": 46,
+            "type": "Value",
+            "variable": "sort_batched_label"
+          },
+          {
+            "childIndex": 47,
+            "type": "Value",
+            "variable": "sort_batched_n"
+          },
+          {
+            "childIndex": 48,
+            "type": "Value",
+            "variable": "sort_batched_pad"
+          },
+          {
+            "childIndex": 49,
+            "type": "Value",
+            "variable": "sort_label_1"
+          }
+        ],
+        "metadata": {
+          "execution_method": "Row"
+        }
+      },
+      {
+        "name": "Distributed Cross Apply",
+        "index": 3,
+        "links": [
+          {
+            "childIndex": 4
+          },
+          {
+            "childIndex": 18,
+            "type": "Map"
+          },
+          {
+            "childIndex": 41,
+            "type": "Split Range"
+          }
+        ],
+        "metadata": {
+          "subquery_cluster_node": "18",
+          "execution_method": "Row"
+        }
+      },
+      {
+        "name": "Create Batch",
+        "index": 4,
+        "links": [
+          {
+            "childIndex": 5
+          },
+          {
+            "childIndex": 13,
+            "variable": "v2.Batch.g"
+          },
+          {
+            "childIndex": 14,
+            "variable": "v2.Batch.id"
+          },
+          {
+            "childIndex": 15,
+            "variable": "v2.Batch.label"
+          },
+          {
+            "childIndex": 16,
+            "variable": "v2.Batch.n"
+          },
+          {
+            "childIndex": 17,
+            "variable": "v2.Batch.pad"
+          }
+        ],
+        "metadata": {
+          "execution_method": "Batch"
+        }
+      },
+      {
+        "name": "Scan",
+        "index": 21,
+        "links": [
+          {
+            "childIndex": 22,
+            "variable": "batched_g"
+          },
+          {
+            "childIndex": 23,
+            "variable": "batched_id"
+          },
+          {
+            "childIndex": 24,
+            "variable": "batched_label"
+          },
+          {
+            "childIndex": 25,
+            "variable": "batched_n"
+          },
+          {
+            "childIndex": 26,
+            "variable": "batched_pad"
+          }
+        ],
+        "metadata": {
+          "execution_method": "Batch",
+          "scan_method": "Batch",
+          "scan_type": "BatchScan",
+          "scan_target": "$v2"
+        }
+      }
+    ],
+    "nonsort/all/9": [
+      {
+        "name": "Distributed Cross Apply",
+        "index": 3,
+        "links": [
+          {
+            "childIndex": 4
+          },
+          {
+            "childIndex": 15,
+            "type": "Map"
+          },
+          {
+            "childIndex": 33,
+            "type": "Split Range"
+          },
+          {
+            "childIndex": 36,
+            "type": "Batch",
+            "variable": "restored_id'"
+          },
+          {
+            "childIndex": 37,
+            "type": "Batch",
+            "variable": "restored_label'"
+          },
+          {
+            "childIndex": 38,
+            "type": "Batch",
+            "variable": "restored_n'"
+          },
+          {
+            "childIndex": 39,
+            "type": "Batch",
+            "variable": "restored_pad'"
+          },
+          {
+            "childIndex": 40,
+            "type": "Batch",
+            "variable": "g'"
+          },
+          {
+            "childIndex": 41,
+            "type": "Batch",
+            "variable": "batched___row_id'"
+          },
+          {
+            "childIndex": 42,
+            "type": "Map",
+            "variable": "label_1'"
+          }
+        ],
+        "metadata": {
+          "subquery_cluster_node": "15",
+          "execution_method": "Batch"
+        }
+      },
+      {
+        "name": "Create Batch",
+        "index": 4,
+        "links": [
+          {
+            "childIndex": 5
+          },
+          {
+            "childIndex": 13,
+            "variable": "v5.Batch.g"
+          },
+          {
+            "childIndex": 14,
+            "variable": "v5.Batch.__row_id"
+          }
+        ],
+        "metadata": {
+          "execution_method": "Batch"
+        }
+      },
+      {
+        "name": "Scan",
+        "index": 19,
+        "links": [
+          {
+            "childIndex": 20,
+            "variable": "batched_g"
+          },
+          {
+            "childIndex": 21,
+            "variable": "batched___row_id"
+          }
+        ],
+        "metadata": {
+          "execution_method": "Batch",
+          "scan_method": "Batch",
+          "scan_type": "BatchScan",
+          "scan_target": "$v5"
+        }
+      }
+    ],
+    "nonsort/all/8": [
+      {
+        "name": "Distributed Cross Apply",
+        "index": 1,
+        "links": [
+          {
+            "childIndex": 2
+          },
+          {
+            "childIndex": 16,
+            "type": "Map"
+          },
+          {
+            "childIndex": 46,
+            "type": "Split Range"
+          }
+        ],
+        "metadata": {
+          "subquery_cluster_node": "16",
+          "execution_method": "Row"
+        }
+      },
+      {
+        "name": "Create Batch",
+        "index": 2,
+        "links": [
+          {
+            "childIndex": 3
+          },
+          {
+            "childIndex": 11,
+            "variable": "v2.Batch.g"
+          },
+          {
+            "childIndex": 12,
+            "variable": "v2.Batch.id"
+          },
+          {
+            "childIndex": 13,
+            "variable": "v2.Batch.label"
+          },
+          {
+            "childIndex": 14,
+            "variable": "v2.Batch.n"
+          },
+          {
+            "childIndex": 15,
+            "variable": "v2.Batch.pad"
+          }
+        ],
+        "metadata": {
+          "execution_method": "Batch"
+        }
+      },
+      {
+        "name": "Scan",
+        "index": 20,
+        "links": [
+          {
+            "childIndex": 21,
+            "variable": "batched_g"
+          },
+          {
+            "childIndex": 22,
+            "variable": "batched_id"
+          },
+          {
+            "childIndex": 23,
+            "variable": "batched_label"
+          },
+          {
+            "childIndex": 24,
+            "variable": "batched_n"
+          },
+          {
+            "childIndex": 25,
+            "variable": "batched_pad"
+          }
+        ],
+        "metadata": {
+          "execution_method": "Batch",
+          "scan_method": "Batch",
+          "scan_type": "BatchScan",
+          "scan_target": "$v2"
+        }
+      }
+    ]
+  }
+}

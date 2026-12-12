@@ -1,0 +1,74 @@
+{
+  "runtime": {
+    "kind": "omni",
+    "version": "2026.r6.1",
+    "image_digest": "sha256:74127626211574f815c09b5cda709ad20edbf9806925ece768e3b7148e821f2c",
+    "source": "runtime_targets"
+  },
+  "server": {
+    "started": "2026-12-12T08:03:11.442856425Z",
+    "ready": "2026-12-12T08:03:18.941+00:00"
+  },
+  "reference": "replan.json",
+  "origin_utc": "2026-12-12T08:07:07.882+00:00",
+  "targets_s": [
+    0,
+    65,
+    145,
+    270,
+    405,
+    615
+  ],
+  "databases": {
+    "gsql": {
+      "created": "2026-12-12T08:03:25.677184Z",
+      "manual": {
+        "S1": "analyze_20261212_08_03_59UTC",
+        "S2": "analyze_20261212_08_06_04UTC",
+        "S3": "analyze_20261212_08_06_15UTC",
+        "S4": "analyze_20261212_08_06_25UTC",
+        "S5": "analyze_20261212_08_06_36UTC",
+        "S6": "analyze_20261212_08_06_46UTC",
+        "S7": "analyze_20261212_08_06_57UTC"
+      },
+      "completed": {
+        "S1": "2026-12-12T08:05:58.965171Z",
+        "S2": "2026-12-12T08:06:09.036855Z",
+        "S3": "2026-12-12T08:06:19.600246Z",
+        "S4": "2026-12-12T08:06:30.562300Z",
+        "S5": "2026-12-12T08:06:41.182328Z",
+        "S6": "2026-12-12T08:06:51.424235Z",
+        "S7": "2026-12-12T08:07:02.072178Z"
+      }
+    },
+    "pg": {
+      "created": "2026-12-12T08:03:25.186833Z",
+      "manual": {
+        "S1": "analyze_20261212_08_03_59UTC",
+        "S2": "analyze_20261212_08_06_00UTC",
+        "S3": "analyze_20261212_08_06_10UTC",
+        "S4": "analyze_20261212_08_06_25UTC",
+        "S5": "analyze_20261212_08_06_36UTC",
+        "S6": "analyze_20261212_08_06_46UTC",
+        "S7": "analyze_20261212_08_06_57UTC"
+      },
+      "completed": {
+        "S1": "2026-12-12T08:05:54.665397Z",
+        "S2": "2026-12-12T08:06:04.848678Z",
+        "S3": "2026-12-12T08:06:15.409836Z",
+        "S4": "2026-12-12T08:06:30.556704Z",
+        "S5": "2026-12-12T08:06:41.184226Z",
+        "S6": "2026-12-12T08:06:51.430592Z",
+        "S7": "2026-12-12T08:07:02.174996Z"
+      }
+    }
+  },
+  "procedure": [
+    "Use replan.json DDL, checks, seed and original query parameters. Build S1 through S7 anew, disable garbage collection after each ANALYZE and restore both tables to S3. Do not restart, write rows or change settings after the reset. Check the original container start at each pass.",
+    "At each scheduled offset after the reset open one multiplexed session per dialect. Run the fixed SQL then the alias variant. Prefix each pass with DDL, catalog and full seed checks. Each observation uses PROFILE, PLAN, PROFILE with QueryOptions and separate single-use strong reads. Compare both results as multisets with replan.json and compare planNodes after removing executionStats.",
+    "Test S5, S6, S1, S2, S3, S4, S7 and omitted, reversing on odd passes starting from zero. For each package the order is union-alpha v1, payload-alpha v1, payload-alpha v4, twin-alpha v5, twin-alpha v9. Lists in age.csv follow this query order.",
+    "Alias variant: alias id in both union projections or the count in the join as sample followed by scheduled_s, e.g. sample270. The explicit and omitted package controls share SQL in each variant.",
+    "first_s and last_s span all requests in that variant, relative to the S7 DDL operation endTime. NC means the first PROFILE reported query_plan_creation_time and no query_plan_cached field, the second reported query_plan_cached=true. CC means both reported query_plan_cached=true. A cached response in the alias variant can follow the same SQL with another package setting.",
+    "Count an explicit match if all ordered scan targets and per-scan counts equal the corresponding column in replan.csv. The statistics packages are separate builds. Each PROFILE must report the requested version and any explicitly requested package. [empty] is an empty string. The final column lists the explicit packages for CC in execution order, once per combination. A dash means none."
+  ]
+}

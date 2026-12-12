@@ -1,0 +1,36 @@
+{
+  "$schema": "schemas/runtime-targets.v0alpha1.schema.json",
+  "schema_version": "v0alpha1",
+  "targets": [
+    {
+      "kind": "emulator",
+      "image_family": "gcr.io/cloud-spanner-emulator/emulator",
+      "tag": "1.5.59",
+      "platforms": [
+        {
+          "platform": "linux/amd64",
+          "digest": "sha256:f9212d99a52ee9bf39b6e4b397eab09b90d87327dca7a985110801456b40dc9d"
+        },
+        {
+          "platform": "linux/arm64",
+          "digest": "sha256:969af6a9349948fbfb4a826c18e160e258a4005f7c759f8e7f2dcec369cccba8"
+        }
+      ]
+    },
+    {
+      "kind": "omni",
+      "image_family": "us-docker.pkg.dev/spanner-omni/images/spanner-omni",
+      "tag": "2026.r6.1",
+      "platforms": [
+        {
+          "platform": "linux/amd64",
+          "digest": "sha256:1601e600f0b2a26262dabf0df772858ab63368dc655bfda2fb4edc7067dfdb15"
+        },
+        {
+          "platform": "linux/arm64",
+          "digest": "sha256:74127626211574f815c09b5cda709ad20edbf9806925ece768e3b7148e821f2c"
+        }
+      ]
+    }
+  ]
+}

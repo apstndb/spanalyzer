@@ -1,0 +1,73 @@
+{
+  "omni": {
+    "kind": "omni",
+    "version": "2026.r6.1",
+    "image_digest": "sha256:74127626211574f815c09b5cda709ad20edbf9806925ece768e3b7148e821f2c",
+    "source": "runtime_targets"
+  },
+  "client": "google/cloud-spanner",
+  "version": "v1.106.0",
+  "revision": "0a82643c879b34a0db78e842a76d469a6e1d4aa0",
+  "driver": "PHP 8.6.0. Grpc::executeStreamingSql with injected Stub. Intercept send and serialize args[2][queryOptions]. Replay via Python ExecuteSql using strong single-use read-only transactions.",
+  "ddl": {
+    "gsql": "CREATE TABLE tiny(id INT64 NOT NULL) PRIMARY KEY(id)",
+    "pg": "CREATE TABLE tiny(id bigint NOT NULL PRIMARY KEY)"
+  },
+  "seed": "Insert id=1 once. Run ANALYZE twice retaining each generated package with allow_gc=false. P first, Q second.",
+  "sql": "SELECT COUNT(*) AS n FROM tiny",
+  "env": [
+    "SPANNER_OPTIMIZER_VERSION",
+    "SPANNER_OPTIMIZER_STATISTICS_PACKAGE"
+  ],
+  "keys": [
+    "optimizerVersion",
+    "optimizerStatisticsPackage"
+  ],
+  "client_options": [
+    "4",
+    "P"
+  ],
+  "fields": [
+    "case",
+    "env_version",
+    "env_package",
+    "query_version",
+    "query_package",
+    "php_version",
+    "php_package",
+    "profile_version",
+    "profile_package",
+    "rows_scanned",
+    "count"
+  ],
+  "packages": {
+    "pg": {
+      "P": "analyze_20261212_09_34_32UTC",
+      "Q": "analyze_20261212_09_36_25UTC"
+    },
+    "gsql": {
+      "P": "analyze_20261212_09_34_32UTC",
+      "Q": "analyze_20261212_09_36_29UTC"
+    }
+  },
+  "hint_only_for_last_row": {
+    "pg": "/*@OPTIMIZER_VERSION=8,OPTIMIZER_STATISTICS_PACKAGE={Q}*/",
+    "gsql": "@{OPTIMIZER_VERSION=8,OPTIMIZER_STATISTICS_PACKAGE={Q}}"
+  },
+  "normalized_plan_profile_matches": {
+    "pg": 10,
+    "gsql": 10
+  },
+  "cases": [
+    ["client", null, null, null, null, "4", "P", "4", "P", "1", "1"],
+    ["env-version", "6", null, null, null, "6", "P", "6", "P", "1", "1"],
+    ["env-package", null, "Q", null, null, "4", "Q", "4", "Q", "1", "1"],
+    ["env-both", "6", "Q", null, null, "6", "Q", "6", "Q", "1", "1"],
+    ["query-version", "6", "Q", "7", null, "7", "Q", "7", "Q", "1", "1"],
+    ["query-package", "6", "Q", null, "P", "6", "P", "6", "P", "1", "1"],
+    ["query-both", "6", "Q", "7", "P", "7", "P", "7", "P", "1", "1"],
+    ["invalid-shadowed", "bad", "missing", "8", "Q", "8", "Q", "8", "Q", "1", "1"],
+    ["unset", null, null, null, null, "4", "P", "4", "P", "1", "1"],
+    ["hint", "6", "Q", "7", "P", "7", "P", "8", "Q", "1", "1"]
+  ]
+}

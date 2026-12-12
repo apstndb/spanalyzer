@@ -1,0 +1,834 @@
+{
+  "runtime": {
+    "kind": "omni",
+    "version": "2026.r6.1",
+    "image_digest": "sha256:74127626211574f815c09b5cda709ad20edbf9806925ece768e3b7148e821f2c",
+    "source": "runtime_targets"
+  },
+  "error": "Hint {scan_method=batch} is not supported on the right side of apply join, residual condition of merge join and hash join.",
+  "path_fields": [
+    "side",
+    "target",
+    "scan_method",
+    "scanned_rows"
+  ],
+  "paths": {
+    "p0": [
+      [
+        "input",
+        "choice",
+        "Row",
+        10
+      ],
+      [
+        "map",
+        "choicebya",
+        "Row",
+        100
+      ]
+    ],
+    "p1": [
+      [
+        "input",
+        "choice",
+        "Batch",
+        10
+      ],
+      [
+        "map",
+        "choicebya",
+        "Row",
+        100
+      ]
+    ],
+    "p2": [
+      [
+        "input",
+        "choicebya",
+        "Automatic",
+        10000
+      ],
+      [
+        "map",
+        "choicebya",
+        "Row",
+        100
+      ]
+    ],
+    "p3": [
+      [
+        "input",
+        "choicebya",
+        "Batch",
+        10000
+      ],
+      [
+        "map",
+        "choicebya",
+        "Row",
+        100
+      ]
+    ],
+    "p4": [
+      [
+        "input",
+        "choicebya",
+        "Row",
+        10000
+      ],
+      [
+        "map",
+        "choicebya",
+        "Row",
+        100
+      ]
+    ],
+    "p5": [
+      [
+        "Build",
+        "choicebya",
+        "Automatic",
+        10000
+      ],
+      [
+        "Probe",
+        "choice",
+        "Row",
+        10
+      ]
+    ],
+    "p6": [
+      [
+        "Build",
+        "choicebya",
+        "Batch",
+        10000
+      ],
+      [
+        "Probe",
+        "choice",
+        "Batch",
+        10
+      ]
+    ],
+    "p7": [
+      [
+        "Build",
+        "choicebya",
+        "Batch",
+        10000
+      ],
+      [
+        "Probe",
+        "choice",
+        "Row",
+        10
+      ]
+    ],
+    "p8": [
+      [
+        "Build",
+        "choicebya",
+        "Automatic",
+        10000
+      ],
+      [
+        "Probe",
+        "choice",
+        "Batch",
+        10
+      ]
+    ],
+    "p9": [
+      [
+        "Build",
+        "choicebya",
+        "Row",
+        10000
+      ],
+      [
+        "Probe",
+        "choice",
+        "Row",
+        10
+      ]
+    ],
+    "p10": [
+      [
+        "input",
+        "choice",
+        "Row",
+        10
+      ],
+      [
+        "map",
+        "choicebyb",
+        "Row",
+        50000
+      ]
+    ],
+    "p11": [
+      [
+        "input",
+        "choice",
+        "Batch",
+        10
+      ],
+      [
+        "map",
+        "choicebyb",
+        "Row",
+        50000
+      ]
+    ],
+    "p12": [
+      [
+        "input",
+        "choicebya",
+        "Automatic",
+        10000
+      ],
+      [
+        "map",
+        "choicebyb",
+        "Row",
+        50000
+      ]
+    ],
+    "p13": [
+      [
+        "input",
+        "choicebya",
+        "Batch",
+        10000
+      ],
+      [
+        "map",
+        "choicebyb",
+        "Row",
+        50000
+      ]
+    ],
+    "p14": [
+      [
+        "input",
+        "choicebya",
+        "Row",
+        10000
+      ],
+      [
+        "map",
+        "choicebyb",
+        "Row",
+        50000
+      ]
+    ],
+    "p15": [
+      [
+        "input",
+        "matched",
+        "Row",
+        10
+      ],
+      [
+        "map",
+        "matchedbyb",
+        "Row",
+        100
+      ]
+    ],
+    "p16": [
+      [
+        "input",
+        "matched",
+        "Row",
+        10
+      ],
+      [
+        "map",
+        "matchedbya",
+        "Row",
+        100
+      ]
+    ],
+    "p17": [
+      [
+        "input",
+        "matched",
+        "Batch",
+        10
+      ],
+      [
+        "map",
+        "matchedbyb",
+        "Row",
+        100
+      ]
+    ],
+    "p18": [
+      [
+        "input",
+        "matched",
+        "Batch",
+        10
+      ],
+      [
+        "map",
+        "matchedbya",
+        "Row",
+        100
+      ]
+    ],
+    "p19": [
+      [
+        "input",
+        "matchedbya",
+        "Automatic",
+        10000
+      ],
+      [
+        "map",
+        "matchedbyb",
+        "Row",
+        100
+      ]
+    ],
+    "p20": [
+      [
+        "input",
+        "matchedbya",
+        "Automatic",
+        10000
+      ],
+      [
+        "map",
+        "matchedbya",
+        "Row",
+        100
+      ]
+    ],
+    "p21": [
+      [
+        "input",
+        "matchedbya",
+        "Batch",
+        10000
+      ],
+      [
+        "map",
+        "matchedbyb",
+        "Row",
+        100
+      ]
+    ],
+    "p22": [
+      [
+        "input",
+        "matchedbya",
+        "Batch",
+        10000
+      ],
+      [
+        "map",
+        "matchedbya",
+        "Row",
+        100
+      ]
+    ],
+    "p23": [
+      [
+        "input",
+        "matchedbya",
+        "Row",
+        10000
+      ],
+      [
+        "map",
+        "matchedbyb",
+        "Row",
+        100
+      ]
+    ],
+    "p24": [
+      [
+        "input",
+        "matchedbya",
+        "Row",
+        10000
+      ],
+      [
+        "map",
+        "matchedbya",
+        "Row",
+        100
+      ]
+    ],
+    "p25": [
+      [
+        "Build",
+        "matchedbya",
+        "Automatic",
+        10000
+      ],
+      [
+        "Probe",
+        "matched",
+        "Row",
+        10
+      ]
+    ],
+    "p26": [
+      [
+        "Build",
+        "matchedbya",
+        "Batch",
+        10000
+      ],
+      [
+        "Probe",
+        "matched",
+        "Batch",
+        10
+      ]
+    ],
+    "p27": [
+      [
+        "Build",
+        "matchedbya",
+        "Batch",
+        10000
+      ],
+      [
+        "Probe",
+        "matched",
+        "Row",
+        10
+      ]
+    ],
+    "p28": [
+      [
+        "Build",
+        "matchedbya",
+        "Automatic",
+        10000
+      ],
+      [
+        "Probe",
+        "matched",
+        "Batch",
+        10
+      ]
+    ],
+    "p29": [
+      [
+        "Build",
+        "matchedbya",
+        "Row",
+        10000
+      ],
+      [
+        "Probe",
+        "matched",
+        "Row",
+        10
+      ]
+    ],
+    "p30": [
+      [
+        "Build",
+        "choice",
+        "Row",
+        10
+      ],
+      [
+        "Probe",
+        "choicebya",
+        "Automatic",
+        10000
+      ]
+    ],
+    "p31": [
+      [
+        "Build",
+        "choice",
+        "Batch",
+        10
+      ],
+      [
+        "Probe",
+        "choicebya",
+        "Batch",
+        10000
+      ]
+    ],
+    "p32": [
+      [
+        "Build",
+        "choice",
+        "Row",
+        10
+      ],
+      [
+        "Probe",
+        "choicebya",
+        "Batch",
+        10000
+      ]
+    ],
+    "p33": [
+      [
+        "Build",
+        "choice",
+        "Batch",
+        10
+      ],
+      [
+        "Probe",
+        "choicebya",
+        "Automatic",
+        10000
+      ]
+    ],
+    "p34": [
+      [
+        "Build",
+        "matched",
+        "Row",
+        10
+      ],
+      [
+        "Probe",
+        "matchedbya",
+        "Automatic",
+        10000
+      ]
+    ],
+    "p35": [
+      [
+        "Build",
+        "matched",
+        "Batch",
+        10
+      ],
+      [
+        "Probe",
+        "matchedbya",
+        "Batch",
+        10000
+      ]
+    ],
+    "p36": [
+      [
+        "Build",
+        "matched",
+        "Row",
+        10
+      ],
+      [
+        "Probe",
+        "matchedbya",
+        "Batch",
+        10000
+      ]
+    ],
+    "p37": [
+      [
+        "Build",
+        "matched",
+        "Batch",
+        10
+      ],
+      [
+        "Probe",
+        "matchedbya",
+        "Automatic",
+        10000
+      ]
+    ]
+  },
+  "dialects": {
+    "gsql": {
+      "packages": {
+        "S1": "analyze_20261212_06_26_29UTC",
+        "S2": "analyze_20261212_06_28_35UTC"
+      },
+      "ddl": [
+        [
+          "CREATE TABLE Choice(Id INT64 NOT NULL,A INT64 NOT NULL,B INT64 NOT NULL,Payload STRING(1000) NOT NULL) PRIMARY KEY(Id)",
+          "CREATE INDEX ChoiceByA ON Choice(A) STORING(B)",
+          "CREATE INDEX ChoiceByB ON Choice(B) STORING(A)",
+          "CREATE TABLE Matched(Id INT64 NOT NULL,A INT64 NOT NULL,B INT64 NOT NULL,Payload STRING(1000) NOT NULL) PRIMARY KEY(Id)",
+          "CREATE INDEX MatchedByA ON Matched(A) STORING(B)",
+          "CREATE INDEX MatchedByB ON Matched(B) STORING(A)"
+        ],
+        [
+          "ANALYZE"
+        ],
+        [
+          "ALTER STATISTICS analyze_20261212_06_26_29UTC SET OPTIONS (allow_gc=false)"
+        ],
+        [
+          "ANALYZE"
+        ],
+        [
+          "ALTER STATISTICS analyze_20261212_06_28_35UTC SET OPTIONS (allow_gc=false)"
+        ]
+      ],
+      "checks": {
+        "S1-Choice": [
+          "SELECT COUNT(*),COUNT(DISTINCT A),COUNT(DISTINCT B),MIN(A),MAX(A),MIN(B),MAX(B),SUM(CASE WHEN A=1 THEN 1 ELSE 0 END),SUM(CASE WHEN B=1 THEN 1 ELSE 0 END),SUM(CASE WHEN A=1 AND B=1 THEN 1 ELSE 0 END) FROM Choice",
+          [
+            [
+              "10000",
+              "2",
+              "1000",
+              "1",
+              "1000",
+              "1",
+              "1000",
+              "5000",
+              "10",
+              "5"
+            ]
+          ]
+        ],
+        "S1-Matched": [
+          "SELECT COUNT(*),COUNT(DISTINCT A),COUNT(DISTINCT B),MIN(A),MAX(A),MIN(B),MAX(B),SUM(CASE WHEN A=1 THEN 1 ELSE 0 END),SUM(CASE WHEN B=1 THEN 1 ELSE 0 END),SUM(CASE WHEN A=1 AND B=1 THEN 1 ELSE 0 END) FROM Matched",
+          [
+            [
+              "10000",
+              "2",
+              "1000",
+              "1",
+              "1000",
+              "1",
+              "1000",
+              "10",
+              "10",
+              "1"
+            ]
+          ]
+        ],
+        "S2-Choice": [
+          "SELECT COUNT(*),COUNT(DISTINCT A),COUNT(DISTINCT B),MIN(A),MAX(A),MIN(B),MAX(B),SUM(CASE WHEN A=1 THEN 1 ELSE 0 END),SUM(CASE WHEN B=1 THEN 1 ELSE 0 END),SUM(CASE WHEN A=1 AND B=1 THEN 1 ELSE 0 END) FROM Choice",
+          [
+            [
+              "10000",
+              "1000",
+              "2",
+              "1",
+              "1000",
+              "1",
+              "1000",
+              "10",
+              "5000",
+              "5"
+            ]
+          ]
+        ],
+        "S2-Matched": [
+          "SELECT COUNT(*),COUNT(DISTINCT A),COUNT(DISTINCT B),MIN(A),MAX(A),MIN(B),MAX(B),SUM(CASE WHEN A=1 THEN 1 ELSE 0 END),SUM(CASE WHEN B=1 THEN 1 ELSE 0 END),SUM(CASE WHEN A=1 AND B=1 THEN 1 ELSE 0 END) FROM Matched",
+          [
+            [
+              "10000",
+              "1000",
+              "2",
+              "1",
+              "1000",
+              "1",
+              "1000",
+              "10",
+              "10",
+              "1"
+            ]
+          ]
+        ]
+      },
+      "examples": {
+        "matrix literal ": "@{AUTO_PARAMETER='AUTO'} SELECT COUNT(*) FROM Matched@{SCAN_METHOD=BATCH} c JOIN Matched d ON c.A=d.A AND c.B=d.B WHERE d.Id BETWEEN 1 AND 10",
+        "matrix literal APPLY_JOIN": "@{AUTO_PARAMETER='AUTO'} SELECT COUNT(*) FROM Matched@{SCAN_METHOD=BATCH} c JOIN @{JOIN_METHOD=APPLY_JOIN} Matched d ON c.A=d.A AND c.B=d.B WHERE d.Id BETWEEN 1 AND 10",
+        "matrix literal HASH_JOIN": "@{AUTO_PARAMETER='AUTO'} SELECT COUNT(*) FROM Matched@{SCAN_METHOD=BATCH} c JOIN @{JOIN_METHOD=HASH_JOIN} Matched d ON c.A=d.A AND c.B=d.B WHERE d.Id BETWEEN 1 AND 10",
+        "fixed literal c/d/APPLY_JOIN": "@{AUTO_PARAMETER='AUTO'} SELECT COUNT(*) FROM Matched@{SCAN_METHOD=BATCH} c JOIN @{FORCE_JOIN_ORDER=TRUE, JOIN_METHOD=APPLY_JOIN} Matched d ON c.A=d.A AND c.B=d.B WHERE d.Id BETWEEN 1 AND 10",
+        "fixed literal d/c/APPLY_JOIN": "@{AUTO_PARAMETER='AUTO'} SELECT COUNT(*) FROM Matched d JOIN @{FORCE_JOIN_ORDER=TRUE, JOIN_METHOD=APPLY_JOIN} Matched@{SCAN_METHOD=BATCH} c ON c.A=d.A AND c.B=d.B WHERE d.Id BETWEEN 1 AND 10",
+        "fixed literal c/d/HASH_JOIN": "@{AUTO_PARAMETER='AUTO'} SELECT COUNT(*) FROM Matched@{SCAN_METHOD=BATCH} c JOIN @{FORCE_JOIN_ORDER=TRUE, JOIN_METHOD=HASH_JOIN} Matched d ON c.A=d.A AND c.B=d.B WHERE d.Id BETWEEN 1 AND 10",
+        "fixed literal d/c/HASH_JOIN": "@{AUTO_PARAMETER='AUTO'} SELECT COUNT(*) FROM Matched d JOIN @{FORCE_JOIN_ORDER=TRUE, JOIN_METHOD=HASH_JOIN} Matched@{SCAN_METHOD=BATCH} c ON c.A=d.A AND c.B=d.B WHERE d.Id BETWEEN 1 AND 10",
+        "flags ON/literal ": "@{AUTO_PARAMETER='ON'} SELECT COUNT(*) FROM Matched@{SCAN_METHOD=BATCH} c JOIN Matched d ON c.A=d.A AND c.B=d.B WHERE d.Id BETWEEN 1 AND 10",
+        "flags OFF/literal ": "@{AUTO_PARAMETER='OFF'} SELECT COUNT(*) FROM Matched@{SCAN_METHOD=BATCH} c JOIN Matched d ON c.A=d.A AND c.B=d.B WHERE d.Id BETWEEN 1 AND 10",
+        "flags AUTO/literal ": "@{AUTO_PARAMETER='AUTO'} SELECT COUNT(*) FROM Matched@{SCAN_METHOD=BATCH} c JOIN Matched d ON c.A=d.A AND c.B=d.B WHERE d.Id BETWEEN 1 AND 10"
+      },
+      "S1_predicates": [
+        [
+          9,
+          "Seek Condition",
+          "BETWEEN($Id, 1, 10)"
+        ],
+        [
+          30,
+          "Residual Condition",
+          "($A = $batched_A_1')"
+        ],
+        [
+          31,
+          "Seek Condition",
+          "($B = $batched_B_1')"
+        ]
+      ],
+      "S2_predicates": [
+        [
+          20,
+          "Residual Condition",
+          "($B_1 = $batched_B)"
+        ],
+        [
+          21,
+          "Seek Condition",
+          "($A_1 = $batched_A) AND BETWEEN($Id, 1, 10)"
+        ]
+      ]
+    },
+    "pg": {
+      "packages": {
+        "S1": "analyze_20261212_06_26_29UTC",
+        "S2": "analyze_20261212_06_28_31UTC"
+      },
+      "ddl": [
+        [
+          "CREATE TABLE Choice(Id bigint NOT NULL,A bigint NOT NULL,B bigint NOT NULL,Payload varchar(1000) NOT NULL, PRIMARY KEY(Id))",
+          "CREATE INDEX ChoiceByA ON Choice(A) INCLUDE(B)",
+          "CREATE INDEX ChoiceByB ON Choice(B) INCLUDE(A)",
+          "CREATE TABLE Matched(Id bigint NOT NULL,A bigint NOT NULL,B bigint NOT NULL,Payload varchar(1000) NOT NULL, PRIMARY KEY(Id))",
+          "CREATE INDEX MatchedByA ON Matched(A) INCLUDE(B)",
+          "CREATE INDEX MatchedByB ON Matched(B) INCLUDE(A)"
+        ],
+        [
+          "ANALYZE"
+        ],
+        [
+          "ALTER STATISTICS spanner.\"analyze_20261212_06_26_29UTC\" SET OPTIONS (allow_gc=false)"
+        ],
+        [
+          "ANALYZE"
+        ],
+        [
+          "ALTER STATISTICS spanner.\"analyze_20261212_06_28_31UTC\" SET OPTIONS (allow_gc=false)"
+        ]
+      ],
+      "checks": {
+        "S1-Choice": [
+          "SELECT COUNT(*),COUNT(DISTINCT A),COUNT(DISTINCT B),MIN(A),MAX(A),MIN(B),MAX(B),SUM(CASE WHEN A=1 THEN 1 ELSE 0 END),SUM(CASE WHEN B=1 THEN 1 ELSE 0 END),SUM(CASE WHEN A=1 AND B=1 THEN 1 ELSE 0 END) FROM Choice",
+          [
+            [
+              "10000",
+              "2",
+              "1000",
+              "1",
+              "1000",
+              "1",
+              "1000",
+              "5000",
+              "10",
+              "5"
+            ]
+          ]
+        ],
+        "S1-Matched": [
+          "SELECT COUNT(*),COUNT(DISTINCT A),COUNT(DISTINCT B),MIN(A),MAX(A),MIN(B),MAX(B),SUM(CASE WHEN A=1 THEN 1 ELSE 0 END),SUM(CASE WHEN B=1 THEN 1 ELSE 0 END),SUM(CASE WHEN A=1 AND B=1 THEN 1 ELSE 0 END) FROM Matched",
+          [
+            [
+              "10000",
+              "2",
+              "1000",
+              "1",
+              "1000",
+              "1",
+              "1000",
+              "10",
+              "10",
+              "1"
+            ]
+          ]
+        ],
+        "S2-Choice": [
+          "SELECT COUNT(*),COUNT(DISTINCT A),COUNT(DISTINCT B),MIN(A),MAX(A),MIN(B),MAX(B),SUM(CASE WHEN A=1 THEN 1 ELSE 0 END),SUM(CASE WHEN B=1 THEN 1 ELSE 0 END),SUM(CASE WHEN A=1 AND B=1 THEN 1 ELSE 0 END) FROM Choice",
+          [
+            [
+              "10000",
+              "1000",
+              "2",
+              "1",
+              "1000",
+              "1",
+              "1000",
+              "10",
+              "5000",
+              "5"
+            ]
+          ]
+        ],
+        "S2-Matched": [
+          "SELECT COUNT(*),COUNT(DISTINCT A),COUNT(DISTINCT B),MIN(A),MAX(A),MIN(B),MAX(B),SUM(CASE WHEN A=1 THEN 1 ELSE 0 END),SUM(CASE WHEN B=1 THEN 1 ELSE 0 END),SUM(CASE WHEN A=1 AND B=1 THEN 1 ELSE 0 END) FROM Matched",
+          [
+            [
+              "10000",
+              "1000",
+              "2",
+              "1",
+              "1000",
+              "1",
+              "1000",
+              "10",
+              "10",
+              "1"
+            ]
+          ]
+        ]
+      },
+      "examples": {
+        "matrix literal ": "/*@AUTO_PARAMETER=AUTO*/ SELECT COUNT(*) FROM Matched /*@SCAN_METHOD=BATCH*/ c JOIN Matched d ON c.A=d.A AND c.B=d.B WHERE d.Id BETWEEN 1 AND 10",
+        "matrix literal APPLY_JOIN": "/*@AUTO_PARAMETER=AUTO*/ SELECT COUNT(*) FROM Matched /*@SCAN_METHOD=BATCH*/ c JOIN /*@JOIN_METHOD=APPLY_JOIN*/ Matched d ON c.A=d.A AND c.B=d.B WHERE d.Id BETWEEN 1 AND 10",
+        "matrix literal HASH_JOIN": "/*@AUTO_PARAMETER=AUTO*/ SELECT COUNT(*) FROM Matched /*@SCAN_METHOD=BATCH*/ c JOIN /*@JOIN_METHOD=HASH_JOIN*/ Matched d ON c.A=d.A AND c.B=d.B WHERE d.Id BETWEEN 1 AND 10",
+        "fixed literal c/d/APPLY_JOIN": "/*@AUTO_PARAMETER=AUTO*/ SELECT COUNT(*) FROM Matched /*@SCAN_METHOD=BATCH*/ c JOIN /*@FORCE_JOIN_ORDER=TRUE, JOIN_METHOD=APPLY_JOIN*/ Matched d ON c.A=d.A AND c.B=d.B WHERE d.Id BETWEEN 1 AND 10",
+        "fixed literal d/c/APPLY_JOIN": "/*@AUTO_PARAMETER=AUTO*/ SELECT COUNT(*) FROM Matched d JOIN /*@FORCE_JOIN_ORDER=TRUE, JOIN_METHOD=APPLY_JOIN*/ Matched /*@SCAN_METHOD=BATCH*/ c ON c.A=d.A AND c.B=d.B WHERE d.Id BETWEEN 1 AND 10",
+        "fixed literal c/d/HASH_JOIN": "/*@AUTO_PARAMETER=AUTO*/ SELECT COUNT(*) FROM Matched /*@SCAN_METHOD=BATCH*/ c JOIN /*@FORCE_JOIN_ORDER=TRUE, JOIN_METHOD=HASH_JOIN*/ Matched d ON c.A=d.A AND c.B=d.B WHERE d.Id BETWEEN 1 AND 10",
+        "fixed literal d/c/HASH_JOIN": "/*@AUTO_PARAMETER=AUTO*/ SELECT COUNT(*) FROM Matched d JOIN /*@FORCE_JOIN_ORDER=TRUE, JOIN_METHOD=HASH_JOIN*/ Matched /*@SCAN_METHOD=BATCH*/ c ON c.A=d.A AND c.B=d.B WHERE d.Id BETWEEN 1 AND 10",
+        "flags ON/literal ": "/*@AUTO_PARAMETER=\"ON\"*/ SELECT COUNT(*) FROM Matched /*@SCAN_METHOD=BATCH*/ c JOIN Matched d ON c.A=d.A AND c.B=d.B WHERE d.Id BETWEEN 1 AND 10",
+        "flags OFF/literal ": "/*@AUTO_PARAMETER=\"OFF\"*/ SELECT COUNT(*) FROM Matched /*@SCAN_METHOD=BATCH*/ c JOIN Matched d ON c.A=d.A AND c.B=d.B WHERE d.Id BETWEEN 1 AND 10",
+        "flags AUTO/literal ": "/*@AUTO_PARAMETER=\"AUTO\"*/ SELECT COUNT(*) FROM Matched /*@SCAN_METHOD=BATCH*/ c JOIN Matched d ON c.A=d.A AND c.B=d.B WHERE d.Id BETWEEN 1 AND 10"
+      },
+      "S1_predicates": [
+        [
+          9,
+          "Seek Condition",
+          "(($id >= 1) AND ($id <= 10))"
+        ],
+        [
+          33,
+          "Residual Condition",
+          "($a = $batched_a_1')"
+        ],
+        [
+          34,
+          "Seek Condition",
+          "($b = $batched_b_1')"
+        ]
+      ],
+      "S2_predicates": [
+        [
+          9,
+          "Seek Condition",
+          "(($id >= 1) AND ($id <= 10))"
+        ],
+        [
+          33,
+          "Residual Condition",
+          "($b = $batched_b_1')"
+        ],
+        [
+          34,
+          "Seek Condition",
+          "($a = $batched_a_1')"
+        ]
+      ]
+    }
+  }
+}

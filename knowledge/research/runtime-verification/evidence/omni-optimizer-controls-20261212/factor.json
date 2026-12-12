@@ -1,0 +1,348 @@
+{
+  "runtime": {
+    "kind": "omni",
+    "version": "2026.r6.1",
+    "image_digest": "sha256:74127626211574f815c09b5cda709ad20edbf9806925ece768e3b7148e821f2c",
+    "source": "runtime_targets"
+  },
+  "starts": [
+    {
+      "started": "2026-12-12T08:34:12.203015635Z",
+      "ready": "2026-12-12T08:34:22.874+00:00"
+    },
+    {
+      "started": "2026-12-12T08:39:29.174275704Z",
+      "ready": "2026-12-12T08:39:41.986+00:00"
+    }
+  ],
+  "databases": {
+    "gsql": {
+      "created": "2026-12-12T08:34:24.949772Z",
+      "ddl": [
+        "CREATE TABLE choice (\n  id INT64 NOT NULL,\n  a INT64 NOT NULL,\n  b INT64 NOT NULL,\n  payload STRING(256) NOT NULL,\n) PRIMARY KEY(id)",
+        "CREATE INDEX by_a ON choice(a) STORING (b)",
+        "CREATE INDEX by_b ON choice(b) STORING (a)"
+      ],
+      "packages": {
+        "lc": "analyze_20261212_08_34_57UTC",
+        "cl": "analyze_20261212_08_37_01UTC",
+        "lr": "analyze_20261212_08_37_11UTC",
+        "rl": "analyze_20261212_08_37_22UTC",
+        "hc": "analyze_20261212_08_37_32UTC",
+        "ch": "analyze_20261212_08_37_42UTC",
+        "hr": "analyze_20261212_08_37_53UTC",
+        "rh": "analyze_20261212_08_38_03UTC",
+        "rc": "analyze_20261212_08_38_14UTC",
+        "cr": "analyze_20261212_08_38_25UTC"
+      },
+      "windows": {
+        "before": [
+          "2026-12-12T08:38:35.833+00:00",
+          "2026-12-12T08:39:04.460+00:00"
+        ],
+        "after": [
+          "2026-12-12T08:39:42.121+00:00",
+          "2026-12-12T08:40:09.144+00:00"
+        ]
+      },
+      "sql": {
+        "bound1": [
+          "SELECT id FROM choice WHERE a=@p1 AND b=@p2",
+          [
+            1,
+            1
+          ]
+        ],
+        "off1": [
+          "@{AUTO_PARAMETER='OFF'} SELECT id FROM choice WHERE a=1 AND b=1",
+          []
+        ],
+        "bound1000": [
+          "SELECT id FROM choice WHERE a=@p1 AND b=@p2",
+          [
+            1000,
+            1000
+          ]
+        ],
+        "off1000": [
+          "@{AUTO_PARAMETER='OFF'} SELECT id FROM choice WHERE a=1000 AND b=1000",
+          []
+        ],
+        "join": [
+          "SELECT COUNT(*) FROM choice x JOIN choice y ON x.a=y.a AND x.b=y.b WHERE x.id BETWEEN @p1 AND @p2",
+          [
+            1,
+            10
+          ]
+        ]
+      }
+    },
+    "pg": {
+      "created": "2026-12-12T08:34:25.168858Z",
+      "ddl": [
+        "CREATE TABLE choice (\n  id bigint NOT NULL,\n  a bigint NOT NULL,\n  b bigint NOT NULL,\n  payload character varying(256) NOT NULL,\n  PRIMARY KEY(id)\n)",
+        "CREATE INDEX by_a ON choice (a) INCLUDE (b)",
+        "CREATE INDEX by_b ON choice (b) INCLUDE (a)"
+      ],
+      "packages": {
+        "lc": "analyze_20261212_08_34_58UTC",
+        "cl": "analyze_20261212_08_36_56UTC",
+        "lr": "analyze_20261212_08_37_06UTC",
+        "rl": "analyze_20261212_08_37_17UTC",
+        "hc": "analyze_20261212_08_37_27UTC",
+        "ch": "analyze_20261212_08_37_38UTC",
+        "hr": "analyze_20261212_08_37_48UTC",
+        "rh": "analyze_20261212_08_37_59UTC",
+        "rc": "analyze_20261212_08_38_09UTC",
+        "cr": "analyze_20261212_08_38_20UTC"
+      },
+      "windows": {
+        "before": [
+          "2026-12-12T08:38:35.833+00:00",
+          "2026-12-12T08:39:08.876+00:00"
+        ],
+        "after": [
+          "2026-12-12T08:39:42.151+00:00",
+          "2026-12-12T08:40:13.772+00:00"
+        ]
+      },
+      "sql": {
+        "bound1": [
+          "SELECT id FROM choice WHERE a=$1 AND b=$2",
+          [
+            1,
+            1
+          ]
+        ],
+        "off1": [
+          "/*@AUTO_PARAMETER=OFF*/ SELECT id FROM choice WHERE a=1 AND b=1",
+          []
+        ],
+        "bound1000": [
+          "SELECT id FROM choice WHERE a=$1 AND b=$2",
+          [
+            1000,
+            1000
+          ]
+        ],
+        "off1000": [
+          "/*@AUTO_PARAMETER=OFF*/ SELECT id FROM choice WHERE a=1000 AND b=1000",
+          []
+        ],
+        "join": [
+          "SELECT COUNT(*) FROM choice x JOIN choice y ON x.a=y.a AND x.b=y.b WHERE x.id BETWEEN $1 AND $2",
+          [
+            1,
+            10
+          ]
+        ]
+      }
+    }
+  },
+  "stages": [
+    "lc",
+    "cl",
+    "lr",
+    "rl",
+    "hc",
+    "ch",
+    "hr",
+    "rh",
+    "rc",
+    "cr"
+  ],
+  "seed": [
+    "Build in stages order. Each pair names distributions for a then b. For id 1 through 10000 let z=id-1 for a and z=(37*(id-1))%10000 for b. Set payload to 128 lowercase x characters.",
+    "l has value 1 for z < 10 and 1000 otherwise. h has value 1 for z < 5000 and 1000 otherwise.",
+    "r has value 1 for z < 10, then 1000 for 10 <= z < 5010, then 2+(z-5010)%998. c exchanges 1 and 1000 in r.",
+    "Use the Mutation API in ascending batches of 2500. Insert at the first stage, then update a and b on every row. After each stage run ANALYZE and retain the new analyze_* package with ALLOW_GC=false.",
+    "After cr update all rows once more to a=1+MOD(id-1,1000) and b=CASE WHEN id<=5000 THEN 1 ELSE 1000 END. No new ANALYZE. Check all rows before each pass."
+  ],
+  "check_sql": "SELECT COUNT(*),COUNT(DISTINCT a),MIN(a),MAX(a),SUM(CASE WHEN a=1 THEN 1 ELSE 0 END),SUM(CASE WHEN a=1000 THEN 1 ELSE 0 END),COUNT(DISTINCT b),MIN(b),MAX(b),SUM(CASE WHEN b=1 THEN 1 ELSE 0 END),SUM(CASE WHEN b=1000 THEN 1 ELSE 0 END),SUM(CASE WHEN a=1 AND b=1 THEN 1 ELSE 0 END) FROM choice",
+  "build_and_live_checks": {
+    "lc": [
+      10000,
+      2,
+      1,
+      1000,
+      10,
+      9990,
+      1000,
+      1,
+      1000,
+      5000,
+      10,
+      9
+    ],
+    "cl": [
+      10000,
+      1000,
+      1,
+      1000,
+      5000,
+      10,
+      2,
+      1,
+      1000,
+      10,
+      9990,
+      5
+    ],
+    "lr": [
+      10000,
+      2,
+      1,
+      1000,
+      10,
+      9990,
+      1000,
+      1,
+      1000,
+      10,
+      5000,
+      1
+    ],
+    "rl": [
+      10000,
+      1000,
+      1,
+      1000,
+      10,
+      5000,
+      2,
+      1,
+      1000,
+      10,
+      9990,
+      1
+    ],
+    "hc": [
+      10000,
+      2,
+      1,
+      1000,
+      5000,
+      5000,
+      1000,
+      1,
+      1000,
+      5000,
+      10,
+      2566
+    ],
+    "ch": [
+      10000,
+      1000,
+      1,
+      1000,
+      5000,
+      10,
+      2,
+      1,
+      1000,
+      5000,
+      5000,
+      2558
+    ],
+    "hr": [
+      10000,
+      2,
+      1,
+      1000,
+      5000,
+      5000,
+      1000,
+      1,
+      1000,
+      10,
+      5000,
+      6
+    ],
+    "rh": [
+      10000,
+      1000,
+      1,
+      1000,
+      10,
+      5000,
+      2,
+      1,
+      1000,
+      5000,
+      5000,
+      10
+    ],
+    "rc": [
+      10000,
+      1000,
+      1,
+      1000,
+      10,
+      5000,
+      1000,
+      1,
+      1000,
+      5000,
+      10,
+      9
+    ],
+    "cr": [
+      10000,
+      1000,
+      1,
+      1000,
+      5000,
+      10,
+      1000,
+      1,
+      1000,
+      10,
+      5000,
+      5
+    ],
+    "live": [
+      10000,
+      1000,
+      1,
+      1000,
+      10,
+      10,
+      2,
+      1,
+      1000,
+      5000,
+      5000,
+      5
+    ]
+  },
+  "procedure": [
+    "Each SQL entry is [SQL, INT64 binds in p1,p2 order]. Use separate multiplexed sessions per dialect and server start. Before restart use the ten stages forward then backward. Stop and start the same container. After restart run backward then forward. Both databases share one server.",
+    "Within each package use SQL in listed order, each at versions 4, 5 and 9. Specify package name and version using QueryOptions in ExecuteSql on single-use strong read-only transactions. For each run request PROFILE then PLAN then PROFILE.",
+    "CSV cells show ordered scan targets and rows. Each cell combines two groups with matching scan results. Each group matched planNodes excluding executionStats, version and package in both PROFILEs and the expected result multiset."
+  ],
+  "expected": {
+    "bound1 and off1": [
+      1,
+      1001,
+      2001,
+      3001,
+      4001
+    ],
+    "bound1000 and off1000": [
+      6000,
+      7000,
+      8000,
+      9000,
+      10000
+    ],
+    "join": [
+      50
+    ]
+  },
+  "groups": 1200,
+  "changes_over_restart_of_150": {
+    "gsql": 19,
+    "pg": 19
+  },
+  "cross_dialect_differences_of_300": 0
+}

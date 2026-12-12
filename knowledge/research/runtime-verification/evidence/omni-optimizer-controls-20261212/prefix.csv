@@ -1,0 +1,151 @@
+dialect,table,auto_parameter,predicate,target,rows_scanned,count,plan_excerpt,versions
+gsql,bare,omit,like,bare,10000,100,"STARTS_WITH($firstname, 'A012')",2/3/4/5/6/7/8/9
+gsql,bare,omit,like,bare,10000,100,($firstname LIKE 'A012%'),1
+gsql,bare,omit,bind,bare,10000,100,($firstname LIKE @p),1/2/3/4/5/6/7/8/9
+gsql,bare,omit,under,bare,10000,100,($firstname LIKE 'A012_%'),1/2/3/4/5/6/7/8/9
+gsql,bare,omit,infix,bare,10000,20,($firstname LIKE '%123%'),1/2/3/4/5/6/7/8/9
+gsql,bare,omit,range,bare,10000,100,(($firstname >= 'A012') AND ($firstname < 'A013')),1/2/3/4/5/6/7/8/9
+gsql,bare,omit,starts,bare,10000,100,"STARTS_WITH($firstname, 'A012')",1/2/3/4/5/6/7/8/9
+gsql,bare,omit,startsp,bare,10000,100,"STARTS_WITH($firstname, @p)",1/2/3/4/5/6/7/8/9
+gsql,bare,OFF,like,bare,10000,100,"STARTS_WITH($firstname, 'A012')",2/3/4/5/6/7/8/9
+gsql,bare,OFF,like,bare,10000,100,($firstname LIKE 'A012%'),1
+gsql,bare,OFF,bind,bare,10000,100,($firstname LIKE @p),1/2/3/4/5/6/7/8/9
+gsql,bare,OFF,under,bare,10000,100,($firstname LIKE 'A012_%'),1/2/3/4/5/6/7/8/9
+gsql,bare,OFF,infix,bare,10000,20,($firstname LIKE '%123%'),1/2/3/4/5/6/7/8/9
+gsql,bare,OFF,range,bare,10000,100,(($firstname >= 'A012') AND ($firstname < 'A013')),1/2/3/4/5/6/7/8/9
+gsql,bare,OFF,starts,bare,10000,100,"STARTS_WITH($firstname, 'A012')",1/2/3/4/5/6/7/8/9
+gsql,bare,OFF,startsp,bare,10000,100,"STARTS_WITH($firstname, @p)",1/2/3/4/5/6/7/8/9
+gsql,bare,ON,like,bare,10000,100,($firstname LIKE @_auto_p0_string_),1/2/3/4/5/6/7/8/9
+gsql,bare,ON,bind,bare,10000,100,($firstname LIKE @p),1/2/3/4/5/6/7/8/9
+gsql,bare,ON,under,bare,10000,100,($firstname LIKE @_auto_p0_string_),1/2/3/4/5/6/7/8/9
+gsql,bare,ON,infix,bare,10000,20,($firstname LIKE @_auto_p0_string_),1/2/3/4/5/6/7/8/9
+gsql,bare,ON,range,bare,10000,100,(($firstname >= @_auto_p0_string_) AND ($firstname < @_auto_p1_string_)),1/2/3/4/5/6/7/8/9
+gsql,bare,ON,starts,bare,10000,100,"STARTS_WITH($firstname, @_auto_p0_string_)",1/2/3/4/5/6/7/8/9
+gsql,bare,ON,startsp,bare,10000,100,"STARTS_WITH($firstname, @p)",1/2/3/4/5/6/7/8/9
+gsql,bare,AUTO,like,bare,10000,100,"STARTS_WITH($firstname, 'A012')",2/3/4/5/6/7/8/9
+gsql,bare,AUTO,like,bare,10000,100,($firstname LIKE 'A012%'),1
+gsql,bare,AUTO,bind,bare,10000,100,($firstname LIKE @p),1/2/3/4/5/6/7/8/9
+gsql,bare,AUTO,under,bare,10000,100,($firstname LIKE 'A012_%'),1/2/3/4/5/6/7/8/9
+gsql,bare,AUTO,infix,bare,10000,20,($firstname LIKE '%123%'),1/2/3/4/5/6/7/8/9
+gsql,bare,AUTO,range,bare,10000,100,(($firstname >= 'A012') AND ($firstname < 'A013')),1/2/3/4/5/6/7/8/9
+gsql,bare,AUTO,starts,bare,10000,100,"STARTS_WITH($firstname, 'A012')",1/2/3/4/5/6/7/8/9
+gsql,bare,AUTO,startsp,bare,10000,100,"STARTS_WITH($firstname, @p)",1/2/3/4/5/6/7/8/9
+gsql,exprs,omit,like,byexpr,100,100,"STARTS_WITH($vIndex__ExpressionIndex_byexpr_0, 'a012')",2/3/4/5/6/7/8/9
+gsql,exprs,omit,like,exprs,10000,100,(LOWER($firstname) LIKE 'a012%'),1
+gsql,exprs,omit,bind,exprs,10000,100,(LOWER($firstname) LIKE @p),1/2/3/4/7/8/9
+gsql,exprs,omit,bind,byexpr,10000,100,($vIndex__ExpressionIndex_byexpr_0 LIKE @p),5/6
+gsql,exprs,omit,under,exprs,10000,100,(LOWER($firstname) LIKE 'a012_%'),1/2/3/4/7/8/9
+gsql,exprs,omit,under,byexpr,10000,100,($vIndex__ExpressionIndex_byexpr_0 LIKE 'a012_%'),5/6
+gsql,exprs,omit,infix,exprs,10000,20,(LOWER($firstname) LIKE '%123%'),1/2/3/4/7/8/9
+gsql,exprs,omit,infix,byexpr,10000,20,($vIndex__ExpressionIndex_byexpr_0 LIKE '%123%'),5/6
+gsql,exprs,omit,range,byexpr,100,100,(($vIndex__ExpressionIndex_byexpr_0 >= 'a012') AND ($vIndex__ExpressionIndex_byexpr_0 < 'a013')),1/2/3/4/5/6/7/8/9
+gsql,exprs,omit,starts,byexpr,100,100,"STARTS_WITH($vIndex__ExpressionIndex_byexpr_0, 'a012')",1/2/3/4/5/6/7/8/9
+gsql,exprs,omit,startsp,byexpr,100,100,"STARTS_WITH($vIndex__ExpressionIndex_byexpr_0, @p)",1/2/3/4/5/6/7/8/9
+gsql,exprs,OFF,like,byexpr,100,100,"STARTS_WITH($vIndex__ExpressionIndex_byexpr_0, 'a012')",2/3/4/5/6/7/8/9
+gsql,exprs,OFF,like,exprs,10000,100,(LOWER($firstname) LIKE 'a012%'),1
+gsql,exprs,OFF,bind,exprs,10000,100,(LOWER($firstname) LIKE @p),1/2/3/4/7/8/9
+gsql,exprs,OFF,bind,byexpr,10000,100,($vIndex__ExpressionIndex_byexpr_0 LIKE @p),5/6
+gsql,exprs,OFF,under,exprs,10000,100,(LOWER($firstname) LIKE 'a012_%'),1/2/3/4/7/8/9
+gsql,exprs,OFF,under,byexpr,10000,100,($vIndex__ExpressionIndex_byexpr_0 LIKE 'a012_%'),5/6
+gsql,exprs,OFF,infix,exprs,10000,20,(LOWER($firstname) LIKE '%123%'),1/2/3/4/7/8/9
+gsql,exprs,OFF,infix,byexpr,10000,20,($vIndex__ExpressionIndex_byexpr_0 LIKE '%123%'),5/6
+gsql,exprs,OFF,range,byexpr,100,100,(($vIndex__ExpressionIndex_byexpr_0 >= 'a012') AND ($vIndex__ExpressionIndex_byexpr_0 < 'a013')),1/2/3/4/5/6/7/8/9
+gsql,exprs,OFF,starts,byexpr,100,100,"STARTS_WITH($vIndex__ExpressionIndex_byexpr_0, 'a012')",1/2/3/4/5/6/7/8/9
+gsql,exprs,OFF,startsp,byexpr,100,100,"STARTS_WITH($vIndex__ExpressionIndex_byexpr_0, @p)",1/2/3/4/5/6/7/8/9
+gsql,exprs,ON,like,exprs,10000,100,(LOWER($firstname) LIKE @_auto_p0_string_),1/2/3/4/7/8/9
+gsql,exprs,ON,like,byexpr,10000,100,($vIndex__ExpressionIndex_byexpr_0 LIKE @_auto_p0_string_),5/6
+gsql,exprs,ON,bind,exprs,10000,100,(LOWER($firstname) LIKE @p),1/2/3/4/7/8/9
+gsql,exprs,ON,bind,byexpr,10000,100,($vIndex__ExpressionIndex_byexpr_0 LIKE @p),5/6
+gsql,exprs,ON,under,exprs,10000,100,(LOWER($firstname) LIKE @_auto_p0_string_),1/2/3/4/7/8/9
+gsql,exprs,ON,under,byexpr,10000,100,($vIndex__ExpressionIndex_byexpr_0 LIKE @_auto_p0_string_),5/6
+gsql,exprs,ON,infix,exprs,10000,20,(LOWER($firstname) LIKE @_auto_p0_string_),1/2/3/4/7/8/9
+gsql,exprs,ON,infix,byexpr,10000,20,($vIndex__ExpressionIndex_byexpr_0 LIKE @_auto_p0_string_),5/6
+gsql,exprs,ON,range,byexpr,100,100,(($vIndex__ExpressionIndex_byexpr_0 >= @_auto_p0_string_) AND ($vIndex__ExpressionIndex_byexpr_0 < @_auto_p1_string_)),1/2/3/4/5/6/7/8/9
+gsql,exprs,ON,starts,byexpr,100,100,"STARTS_WITH($vIndex__ExpressionIndex_byexpr_0, @_auto_p0_string_)",1/2/3/4/5/6/7/8/9
+gsql,exprs,ON,startsp,byexpr,100,100,"STARTS_WITH($vIndex__ExpressionIndex_byexpr_0, @p)",1/2/3/4/5/6/7/8/9
+gsql,exprs,AUTO,like,byexpr,100,100,"STARTS_WITH($vIndex__ExpressionIndex_byexpr_0, 'a012')",2/3/4/5/6/7/8/9
+gsql,exprs,AUTO,like,exprs,10000,100,(LOWER($firstname) LIKE 'a012%'),1
+gsql,exprs,AUTO,bind,exprs,10000,100,(LOWER($firstname) LIKE @p),1/2/3/4/7/8/9
+gsql,exprs,AUTO,bind,byexpr,10000,100,($vIndex__ExpressionIndex_byexpr_0 LIKE @p),5/6
+gsql,exprs,AUTO,under,exprs,10000,100,(LOWER($firstname) LIKE 'a012_%'),1/2/3/4/7/8/9
+gsql,exprs,AUTO,under,byexpr,10000,100,($vIndex__ExpressionIndex_byexpr_0 LIKE 'a012_%'),5/6
+gsql,exprs,AUTO,infix,exprs,10000,20,(LOWER($firstname) LIKE '%123%'),1/2/3/4/7/8/9
+gsql,exprs,AUTO,infix,byexpr,10000,20,($vIndex__ExpressionIndex_byexpr_0 LIKE '%123%'),5/6
+gsql,exprs,AUTO,range,byexpr,100,100,(($vIndex__ExpressionIndex_byexpr_0 >= 'a012') AND ($vIndex__ExpressionIndex_byexpr_0 < 'a013')),1/2/3/4/5/6/7/8/9
+gsql,exprs,AUTO,starts,byexpr,100,100,"STARTS_WITH($vIndex__ExpressionIndex_byexpr_0, 'a012')",1/2/3/4/5/6/7/8/9
+gsql,exprs,AUTO,startsp,byexpr,100,100,"STARTS_WITH($vIndex__ExpressionIndex_byexpr_0, @p)",1/2/3/4/5/6/7/8/9
+pg,bare,omit,like,bare,10000,100,"STARTS_WITH($firstname, 'A012')",2/3/4/5/6/7/8/9
+pg,bare,omit,like,bare,10000,100,($firstname LIKE 'A012%'),1
+pg,bare,omit,bind,bare,10000,100,($firstname LIKE @p1),1/2/3/4/5/6/7/8/9
+pg,bare,omit,under,bare,10000,100,($firstname LIKE 'A012_%'),1/2/3/4/5/6/7/8/9
+pg,bare,omit,infix,bare,10000,20,($firstname LIKE '%123%'),1/2/3/4/5/6/7/8/9
+pg,bare,omit,range,bare,10000,100,(($firstname >= 'A012') AND ($firstname < 'A013')),1/2/3/4/5/6/7/8/9
+pg,bare,omit,starts,bare,10000,100,"STARTS_WITH($firstname, 'A012')",1/2/3/4/5/6/7/8/9
+pg,bare,omit,startsp,bare,10000,100,"STARTS_WITH($firstname, @p1)",1/2/3/4/5/6/7/8/9
+pg,bare,OFF,like,bare,10000,100,"STARTS_WITH($firstname, 'A012')",2/3/4/5/6/7/8/9
+pg,bare,OFF,like,bare,10000,100,($firstname LIKE 'A012%'),1
+pg,bare,OFF,bind,bare,10000,100,($firstname LIKE @p1),1/2/3/4/5/6/7/8/9
+pg,bare,OFF,under,bare,10000,100,($firstname LIKE 'A012_%'),1/2/3/4/5/6/7/8/9
+pg,bare,OFF,infix,bare,10000,20,($firstname LIKE '%123%'),1/2/3/4/5/6/7/8/9
+pg,bare,OFF,range,bare,10000,100,(($firstname >= 'A012') AND ($firstname < 'A013')),1/2/3/4/5/6/7/8/9
+pg,bare,OFF,starts,bare,10000,100,"STARTS_WITH($firstname, 'A012')",1/2/3/4/5/6/7/8/9
+pg,bare,OFF,startsp,bare,10000,100,"STARTS_WITH($firstname, @p1)",1/2/3/4/5/6/7/8/9
+pg,bare,ON,like,bare,10000,100,($firstname LIKE @_auto_p0_string_),1/2/3/4/5/6/7/8/9
+pg,bare,ON,bind,bare,10000,100,($firstname LIKE @p1),1/2/3/4/5/6/7/8/9
+pg,bare,ON,under,bare,10000,100,($firstname LIKE @_auto_p0_string_),1/2/3/4/5/6/7/8/9
+pg,bare,ON,infix,bare,10000,20,($firstname LIKE @_auto_p0_string_),1/2/3/4/5/6/7/8/9
+pg,bare,ON,range,bare,10000,100,(($firstname >= @_auto_p0_string_) AND ($firstname < @_auto_p1_string_)),1/2/3/4/5/6/7/8/9
+pg,bare,ON,starts,bare,10000,100,"STARTS_WITH($firstname, @_auto_p0_string_)",1/2/3/4/5/6/7/8/9
+pg,bare,ON,startsp,bare,10000,100,"STARTS_WITH($firstname, @p1)",1/2/3/4/5/6/7/8/9
+pg,bare,AUTO,like,bare,10000,100,"STARTS_WITH($firstname, 'A012')",2/3/4/5/6/7/8/9
+pg,bare,AUTO,like,bare,10000,100,($firstname LIKE 'A012%'),1
+pg,bare,AUTO,bind,bare,10000,100,($firstname LIKE @p1),1/2/3/4/5/6/7/8/9
+pg,bare,AUTO,under,bare,10000,100,($firstname LIKE 'A012_%'),1/2/3/4/5/6/7/8/9
+pg,bare,AUTO,infix,bare,10000,20,($firstname LIKE '%123%'),1/2/3/4/5/6/7/8/9
+pg,bare,AUTO,range,bare,10000,100,(($firstname >= 'A012') AND ($firstname < 'A013')),1/2/3/4/5/6/7/8/9
+pg,bare,AUTO,starts,bare,10000,100,"STARTS_WITH($firstname, 'A012')",1/2/3/4/5/6/7/8/9
+pg,bare,AUTO,startsp,bare,10000,100,"STARTS_WITH($firstname, @p1)",1/2/3/4/5/6/7/8/9
+pg,exprs,omit,like,byexpr,100,100,"STARTS_WITH($vIndex__ExpressionIndex_byexpr_0, 'a012')",2/3/4/5/6/7/8/9
+pg,exprs,omit,like,exprs,10000,100,(LOWER($firstname) LIKE 'a012%'),1
+pg,exprs,omit,bind,exprs,10000,100,(LOWER($firstname) LIKE @p1),1/2/3/4/7/8/9
+pg,exprs,omit,bind,byexpr,10000,100,($vIndex__ExpressionIndex_byexpr_0 LIKE @p1),5/6
+pg,exprs,omit,under,exprs,10000,100,(LOWER($firstname) LIKE 'a012_%'),1/2/3/4/7/8/9
+pg,exprs,omit,under,byexpr,10000,100,($vIndex__ExpressionIndex_byexpr_0 LIKE 'a012_%'),5/6
+pg,exprs,omit,infix,exprs,10000,20,(LOWER($firstname) LIKE '%123%'),1/2/3/4/7/8/9
+pg,exprs,omit,infix,byexpr,10000,20,($vIndex__ExpressionIndex_byexpr_0 LIKE '%123%'),5/6
+pg,exprs,omit,range,byexpr,100,100,(($vIndex__ExpressionIndex_byexpr_0 >= 'a012') AND ($vIndex__ExpressionIndex_byexpr_0 < 'a013')),1/2/3/4/5/6/7/8/9
+pg,exprs,omit,starts,byexpr,100,100,"STARTS_WITH($vIndex__ExpressionIndex_byexpr_0, 'a012')",1/2/3/4/5/6/7/8/9
+pg,exprs,omit,startsp,byexpr,100,100,"STARTS_WITH($vIndex__ExpressionIndex_byexpr_0, @p1)",1/2/3/4/5/6/7/8/9
+pg,exprs,OFF,like,byexpr,100,100,"STARTS_WITH($vIndex__ExpressionIndex_byexpr_0, 'a012')",2/3/4/5/6/7/8/9
+pg,exprs,OFF,like,exprs,10000,100,(LOWER($firstname) LIKE 'a012%'),1
+pg,exprs,OFF,bind,exprs,10000,100,(LOWER($firstname) LIKE @p1),1/2/3/4/7/8/9
+pg,exprs,OFF,bind,byexpr,10000,100,($vIndex__ExpressionIndex_byexpr_0 LIKE @p1),5/6
+pg,exprs,OFF,under,exprs,10000,100,(LOWER($firstname) LIKE 'a012_%'),1/2/3/4/7/8/9
+pg,exprs,OFF,under,byexpr,10000,100,($vIndex__ExpressionIndex_byexpr_0 LIKE 'a012_%'),5/6
+pg,exprs,OFF,infix,exprs,10000,20,(LOWER($firstname) LIKE '%123%'),1/2/3/4/7/8/9
+pg,exprs,OFF,infix,byexpr,10000,20,($vIndex__ExpressionIndex_byexpr_0 LIKE '%123%'),5/6
+pg,exprs,OFF,range,byexpr,100,100,(($vIndex__ExpressionIndex_byexpr_0 >= 'a012') AND ($vIndex__ExpressionIndex_byexpr_0 < 'a013')),1/2/3/4/5/6/7/8/9
+pg,exprs,OFF,starts,byexpr,100,100,"STARTS_WITH($vIndex__ExpressionIndex_byexpr_0, 'a012')",1/2/3/4/5/6/7/8/9
+pg,exprs,OFF,startsp,byexpr,100,100,"STARTS_WITH($vIndex__ExpressionIndex_byexpr_0, @p1)",1/2/3/4/5/6/7/8/9
+pg,exprs,ON,like,exprs,10000,100,(LOWER($firstname) LIKE @_auto_p0_string_),1/2/3/4/7/8/9
+pg,exprs,ON,like,byexpr,10000,100,($vIndex__ExpressionIndex_byexpr_0 LIKE @_auto_p0_string_),5/6
+pg,exprs,ON,bind,exprs,10000,100,(LOWER($firstname) LIKE @p1),1/2/3/4/7/8/9
+pg,exprs,ON,bind,byexpr,10000,100,($vIndex__ExpressionIndex_byexpr_0 LIKE @p1),5/6
+pg,exprs,ON,under,exprs,10000,100,(LOWER($firstname) LIKE @_auto_p0_string_),1/2/3/4/7/8/9
+pg,exprs,ON,under,byexpr,10000,100,($vIndex__ExpressionIndex_byexpr_0 LIKE @_auto_p0_string_),5/6
+pg,exprs,ON,infix,exprs,10000,20,(LOWER($firstname) LIKE @_auto_p0_string_),1/2/3/4/7/8/9
+pg,exprs,ON,infix,byexpr,10000,20,($vIndex__ExpressionIndex_byexpr_0 LIKE @_auto_p0_string_),5/6
+pg,exprs,ON,range,byexpr,100,100,(($vIndex__ExpressionIndex_byexpr_0 >= @_auto_p0_string_) AND ($vIndex__ExpressionIndex_byexpr_0 < @_auto_p1_string_)),1/2/3/4/5/6/7/8/9
+pg,exprs,ON,starts,byexpr,100,100,"STARTS_WITH($vIndex__ExpressionIndex_byexpr_0, @_auto_p0_string_)",1/2/3/4/5/6/7/8/9
+pg,exprs,ON,startsp,byexpr,100,100,"STARTS_WITH($vIndex__ExpressionIndex_byexpr_0, @p1)",1/2/3/4/5/6/7/8/9
+pg,exprs,AUTO,like,byexpr,100,100,"STARTS_WITH($vIndex__ExpressionIndex_byexpr_0, 'a012')",2/3/4/5/6/7/8/9
+pg,exprs,AUTO,like,exprs,10000,100,(LOWER($firstname) LIKE 'a012%'),1
+pg,exprs,AUTO,bind,exprs,10000,100,(LOWER($firstname) LIKE @p1),1/2/3/4/7/8/9
+pg,exprs,AUTO,bind,byexpr,10000,100,($vIndex__ExpressionIndex_byexpr_0 LIKE @p1),5/6
+pg,exprs,AUTO,under,exprs,10000,100,(LOWER($firstname) LIKE 'a012_%'),1/2/3/4/7/8/9
+pg,exprs,AUTO,under,byexpr,10000,100,($vIndex__ExpressionIndex_byexpr_0 LIKE 'a012_%'),5/6
+pg,exprs,AUTO,infix,exprs,10000,20,(LOWER($firstname) LIKE '%123%'),1/2/3/4/7/8/9
+pg,exprs,AUTO,infix,byexpr,10000,20,($vIndex__ExpressionIndex_byexpr_0 LIKE '%123%'),5/6
+pg,exprs,AUTO,range,byexpr,100,100,(($vIndex__ExpressionIndex_byexpr_0 >= 'a012') AND ($vIndex__ExpressionIndex_byexpr_0 < 'a013')),1/2/3/4/5/6/7/8/9
+pg,exprs,AUTO,starts,byexpr,100,100,"STARTS_WITH($vIndex__ExpressionIndex_byexpr_0, 'a012')",1/2/3/4/5/6/7/8/9
+pg,exprs,AUTO,startsp,byexpr,100,100,"STARTS_WITH($vIndex__ExpressionIndex_byexpr_0, @p1)",1/2/3/4/5/6/7/8/9

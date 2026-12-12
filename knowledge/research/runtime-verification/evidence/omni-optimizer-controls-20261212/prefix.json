@@ -1,0 +1,450 @@
+{
+  "gsql/bare/omit/like": [
+    "SELECT COUNT(*) FROM bare WHERE firstname LIKE 'A012%'",
+    ""
+  ],
+  "gsql/bare/omit/bind": [
+    "SELECT COUNT(*) FROM bare WHERE firstname LIKE @p",
+    "A012%"
+  ],
+  "gsql/bare/omit/under": [
+    "SELECT COUNT(*) FROM bare WHERE firstname LIKE 'A012_%'",
+    ""
+  ],
+  "gsql/bare/omit/infix": [
+    "SELECT COUNT(*) FROM bare WHERE firstname LIKE '%123%'",
+    ""
+  ],
+  "gsql/bare/omit/range": [
+    "SELECT COUNT(*) FROM bare WHERE firstname >= 'A012' AND firstname < 'A013'",
+    ""
+  ],
+  "gsql/bare/OFF/like": [
+    "@{AUTO_PARAMETER='OFF'} SELECT COUNT(*) FROM bare WHERE firstname LIKE 'A012%'",
+    ""
+  ],
+  "gsql/bare/OFF/bind": [
+    "@{AUTO_PARAMETER='OFF'} SELECT COUNT(*) FROM bare WHERE firstname LIKE @p",
+    "A012%"
+  ],
+  "gsql/bare/OFF/under": [
+    "@{AUTO_PARAMETER='OFF'} SELECT COUNT(*) FROM bare WHERE firstname LIKE 'A012_%'",
+    ""
+  ],
+  "gsql/bare/OFF/infix": [
+    "@{AUTO_PARAMETER='OFF'} SELECT COUNT(*) FROM bare WHERE firstname LIKE '%123%'",
+    ""
+  ],
+  "gsql/bare/OFF/range": [
+    "@{AUTO_PARAMETER='OFF'} SELECT COUNT(*) FROM bare WHERE firstname >= 'A012' AND firstname < 'A013'",
+    ""
+  ],
+  "gsql/bare/ON/like": [
+    "@{AUTO_PARAMETER='ON'} SELECT COUNT(*) FROM bare WHERE firstname LIKE 'A012%'",
+    ""
+  ],
+  "gsql/bare/ON/bind": [
+    "@{AUTO_PARAMETER='ON'} SELECT COUNT(*) FROM bare WHERE firstname LIKE @p",
+    "A012%"
+  ],
+  "gsql/bare/ON/under": [
+    "@{AUTO_PARAMETER='ON'} SELECT COUNT(*) FROM bare WHERE firstname LIKE 'A012_%'",
+    ""
+  ],
+  "gsql/bare/ON/infix": [
+    "@{AUTO_PARAMETER='ON'} SELECT COUNT(*) FROM bare WHERE firstname LIKE '%123%'",
+    ""
+  ],
+  "gsql/bare/ON/range": [
+    "@{AUTO_PARAMETER='ON'} SELECT COUNT(*) FROM bare WHERE firstname >= 'A012' AND firstname < 'A013'",
+    ""
+  ],
+  "gsql/bare/AUTO/like": [
+    "@{AUTO_PARAMETER='AUTO'} SELECT COUNT(*) FROM bare WHERE firstname LIKE 'A012%'",
+    ""
+  ],
+  "gsql/bare/AUTO/bind": [
+    "@{AUTO_PARAMETER='AUTO'} SELECT COUNT(*) FROM bare WHERE firstname LIKE @p",
+    "A012%"
+  ],
+  "gsql/bare/AUTO/under": [
+    "@{AUTO_PARAMETER='AUTO'} SELECT COUNT(*) FROM bare WHERE firstname LIKE 'A012_%'",
+    ""
+  ],
+  "gsql/bare/AUTO/infix": [
+    "@{AUTO_PARAMETER='AUTO'} SELECT COUNT(*) FROM bare WHERE firstname LIKE '%123%'",
+    ""
+  ],
+  "gsql/bare/AUTO/range": [
+    "@{AUTO_PARAMETER='AUTO'} SELECT COUNT(*) FROM bare WHERE firstname >= 'A012' AND firstname < 'A013'",
+    ""
+  ],
+  "gsql/exprs/omit/like": [
+    "SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE 'a012%'",
+    ""
+  ],
+  "gsql/exprs/omit/bind": [
+    "SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE @p",
+    "a012%"
+  ],
+  "gsql/exprs/omit/under": [
+    "SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE 'a012_%'",
+    ""
+  ],
+  "gsql/exprs/omit/infix": [
+    "SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE '%123%'",
+    ""
+  ],
+  "gsql/exprs/omit/range": [
+    "SELECT COUNT(*) FROM exprs WHERE lower(firstname) >= 'a012' AND lower(firstname) < 'a013'",
+    ""
+  ],
+  "gsql/exprs/OFF/like": [
+    "@{AUTO_PARAMETER='OFF'} SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE 'a012%'",
+    ""
+  ],
+  "gsql/exprs/OFF/bind": [
+    "@{AUTO_PARAMETER='OFF'} SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE @p",
+    "a012%"
+  ],
+  "gsql/exprs/OFF/under": [
+    "@{AUTO_PARAMETER='OFF'} SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE 'a012_%'",
+    ""
+  ],
+  "gsql/exprs/OFF/infix": [
+    "@{AUTO_PARAMETER='OFF'} SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE '%123%'",
+    ""
+  ],
+  "gsql/exprs/OFF/range": [
+    "@{AUTO_PARAMETER='OFF'} SELECT COUNT(*) FROM exprs WHERE lower(firstname) >= 'a012' AND lower(firstname) < 'a013'",
+    ""
+  ],
+  "gsql/exprs/ON/like": [
+    "@{AUTO_PARAMETER='ON'} SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE 'a012%'",
+    ""
+  ],
+  "gsql/exprs/ON/bind": [
+    "@{AUTO_PARAMETER='ON'} SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE @p",
+    "a012%"
+  ],
+  "gsql/exprs/ON/under": [
+    "@{AUTO_PARAMETER='ON'} SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE 'a012_%'",
+    ""
+  ],
+  "gsql/exprs/ON/infix": [
+    "@{AUTO_PARAMETER='ON'} SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE '%123%'",
+    ""
+  ],
+  "gsql/exprs/ON/range": [
+    "@{AUTO_PARAMETER='ON'} SELECT COUNT(*) FROM exprs WHERE lower(firstname) >= 'a012' AND lower(firstname) < 'a013'",
+    ""
+  ],
+  "gsql/exprs/AUTO/like": [
+    "@{AUTO_PARAMETER='AUTO'} SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE 'a012%'",
+    ""
+  ],
+  "gsql/exprs/AUTO/bind": [
+    "@{AUTO_PARAMETER='AUTO'} SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE @p",
+    "a012%"
+  ],
+  "gsql/exprs/AUTO/under": [
+    "@{AUTO_PARAMETER='AUTO'} SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE 'a012_%'",
+    ""
+  ],
+  "gsql/exprs/AUTO/infix": [
+    "@{AUTO_PARAMETER='AUTO'} SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE '%123%'",
+    ""
+  ],
+  "gsql/exprs/AUTO/range": [
+    "@{AUTO_PARAMETER='AUTO'} SELECT COUNT(*) FROM exprs WHERE lower(firstname) >= 'a012' AND lower(firstname) < 'a013'",
+    ""
+  ],
+  "gsql/bare/omit/starts": [
+    "SELECT COUNT(*) FROM bare WHERE starts_with(firstname, 'A012')",
+    ""
+  ],
+  "gsql/bare/omit/startsp": [
+    "SELECT COUNT(*) FROM bare WHERE starts_with(firstname, @p)",
+    "A012"
+  ],
+  "gsql/bare/OFF/starts": [
+    "@{AUTO_PARAMETER='OFF'} SELECT COUNT(*) FROM bare WHERE starts_with(firstname, 'A012')",
+    ""
+  ],
+  "gsql/bare/OFF/startsp": [
+    "@{AUTO_PARAMETER='OFF'} SELECT COUNT(*) FROM bare WHERE starts_with(firstname, @p)",
+    "A012"
+  ],
+  "gsql/bare/ON/starts": [
+    "@{AUTO_PARAMETER='ON'} SELECT COUNT(*) FROM bare WHERE starts_with(firstname, 'A012')",
+    ""
+  ],
+  "gsql/bare/ON/startsp": [
+    "@{AUTO_PARAMETER='ON'} SELECT COUNT(*) FROM bare WHERE starts_with(firstname, @p)",
+    "A012"
+  ],
+  "gsql/bare/AUTO/starts": [
+    "@{AUTO_PARAMETER='AUTO'} SELECT COUNT(*) FROM bare WHERE starts_with(firstname, 'A012')",
+    ""
+  ],
+  "gsql/bare/AUTO/startsp": [
+    "@{AUTO_PARAMETER='AUTO'} SELECT COUNT(*) FROM bare WHERE starts_with(firstname, @p)",
+    "A012"
+  ],
+  "gsql/exprs/omit/starts": [
+    "SELECT COUNT(*) FROM exprs WHERE starts_with(lower(firstname), 'a012')",
+    ""
+  ],
+  "gsql/exprs/omit/startsp": [
+    "SELECT COUNT(*) FROM exprs WHERE starts_with(lower(firstname), @p)",
+    "a012"
+  ],
+  "gsql/exprs/OFF/starts": [
+    "@{AUTO_PARAMETER='OFF'} SELECT COUNT(*) FROM exprs WHERE starts_with(lower(firstname), 'a012')",
+    ""
+  ],
+  "gsql/exprs/OFF/startsp": [
+    "@{AUTO_PARAMETER='OFF'} SELECT COUNT(*) FROM exprs WHERE starts_with(lower(firstname), @p)",
+    "a012"
+  ],
+  "gsql/exprs/ON/starts": [
+    "@{AUTO_PARAMETER='ON'} SELECT COUNT(*) FROM exprs WHERE starts_with(lower(firstname), 'a012')",
+    ""
+  ],
+  "gsql/exprs/ON/startsp": [
+    "@{AUTO_PARAMETER='ON'} SELECT COUNT(*) FROM exprs WHERE starts_with(lower(firstname), @p)",
+    "a012"
+  ],
+  "gsql/exprs/AUTO/starts": [
+    "@{AUTO_PARAMETER='AUTO'} SELECT COUNT(*) FROM exprs WHERE starts_with(lower(firstname), 'a012')",
+    ""
+  ],
+  "gsql/exprs/AUTO/startsp": [
+    "@{AUTO_PARAMETER='AUTO'} SELECT COUNT(*) FROM exprs WHERE starts_with(lower(firstname), @p)",
+    "a012"
+  ],
+  "pg/bare/omit/like": [
+    "SELECT COUNT(*) FROM bare WHERE firstname LIKE 'A012%'",
+    ""
+  ],
+  "pg/bare/omit/bind": [
+    "SELECT COUNT(*) FROM bare WHERE firstname LIKE $1",
+    "A012%"
+  ],
+  "pg/bare/omit/under": [
+    "SELECT COUNT(*) FROM bare WHERE firstname LIKE 'A012_%'",
+    ""
+  ],
+  "pg/bare/omit/infix": [
+    "SELECT COUNT(*) FROM bare WHERE firstname LIKE '%123%'",
+    ""
+  ],
+  "pg/bare/omit/range": [
+    "SELECT COUNT(*) FROM bare WHERE firstname >= 'A012' AND firstname < 'A013'",
+    ""
+  ],
+  "pg/bare/OFF/like": [
+    "/*@AUTO_PARAMETER='OFF'*/ SELECT COUNT(*) FROM bare WHERE firstname LIKE 'A012%'",
+    ""
+  ],
+  "pg/bare/OFF/bind": [
+    "/*@AUTO_PARAMETER='OFF'*/ SELECT COUNT(*) FROM bare WHERE firstname LIKE $1",
+    "A012%"
+  ],
+  "pg/bare/OFF/under": [
+    "/*@AUTO_PARAMETER='OFF'*/ SELECT COUNT(*) FROM bare WHERE firstname LIKE 'A012_%'",
+    ""
+  ],
+  "pg/bare/OFF/infix": [
+    "/*@AUTO_PARAMETER='OFF'*/ SELECT COUNT(*) FROM bare WHERE firstname LIKE '%123%'",
+    ""
+  ],
+  "pg/bare/OFF/range": [
+    "/*@AUTO_PARAMETER='OFF'*/ SELECT COUNT(*) FROM bare WHERE firstname >= 'A012' AND firstname < 'A013'",
+    ""
+  ],
+  "pg/bare/ON/like": [
+    "/*@AUTO_PARAMETER='ON'*/ SELECT COUNT(*) FROM bare WHERE firstname LIKE 'A012%'",
+    ""
+  ],
+  "pg/bare/ON/bind": [
+    "/*@AUTO_PARAMETER='ON'*/ SELECT COUNT(*) FROM bare WHERE firstname LIKE $1",
+    "A012%"
+  ],
+  "pg/bare/ON/under": [
+    "/*@AUTO_PARAMETER='ON'*/ SELECT COUNT(*) FROM bare WHERE firstname LIKE 'A012_%'",
+    ""
+  ],
+  "pg/bare/ON/infix": [
+    "/*@AUTO_PARAMETER='ON'*/ SELECT COUNT(*) FROM bare WHERE firstname LIKE '%123%'",
+    ""
+  ],
+  "pg/bare/ON/range": [
+    "/*@AUTO_PARAMETER='ON'*/ SELECT COUNT(*) FROM bare WHERE firstname >= 'A012' AND firstname < 'A013'",
+    ""
+  ],
+  "pg/bare/AUTO/like": [
+    "/*@AUTO_PARAMETER='AUTO'*/ SELECT COUNT(*) FROM bare WHERE firstname LIKE 'A012%'",
+    ""
+  ],
+  "pg/bare/AUTO/bind": [
+    "/*@AUTO_PARAMETER='AUTO'*/ SELECT COUNT(*) FROM bare WHERE firstname LIKE $1",
+    "A012%"
+  ],
+  "pg/bare/AUTO/under": [
+    "/*@AUTO_PARAMETER='AUTO'*/ SELECT COUNT(*) FROM bare WHERE firstname LIKE 'A012_%'",
+    ""
+  ],
+  "pg/bare/AUTO/infix": [
+    "/*@AUTO_PARAMETER='AUTO'*/ SELECT COUNT(*) FROM bare WHERE firstname LIKE '%123%'",
+    ""
+  ],
+  "pg/bare/AUTO/range": [
+    "/*@AUTO_PARAMETER='AUTO'*/ SELECT COUNT(*) FROM bare WHERE firstname >= 'A012' AND firstname < 'A013'",
+    ""
+  ],
+  "pg/exprs/omit/like": [
+    "SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE 'a012%'",
+    ""
+  ],
+  "pg/exprs/omit/bind": [
+    "SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE $1",
+    "a012%"
+  ],
+  "pg/exprs/omit/under": [
+    "SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE 'a012_%'",
+    ""
+  ],
+  "pg/exprs/omit/infix": [
+    "SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE '%123%'",
+    ""
+  ],
+  "pg/exprs/omit/range": [
+    "SELECT COUNT(*) FROM exprs WHERE lower(firstname) >= 'a012' AND lower(firstname) < 'a013'",
+    ""
+  ],
+  "pg/exprs/OFF/like": [
+    "/*@AUTO_PARAMETER='OFF'*/ SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE 'a012%'",
+    ""
+  ],
+  "pg/exprs/OFF/bind": [
+    "/*@AUTO_PARAMETER='OFF'*/ SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE $1",
+    "a012%"
+  ],
+  "pg/exprs/OFF/under": [
+    "/*@AUTO_PARAMETER='OFF'*/ SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE 'a012_%'",
+    ""
+  ],
+  "pg/exprs/OFF/infix": [
+    "/*@AUTO_PARAMETER='OFF'*/ SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE '%123%'",
+    ""
+  ],
+  "pg/exprs/OFF/range": [
+    "/*@AUTO_PARAMETER='OFF'*/ SELECT COUNT(*) FROM exprs WHERE lower(firstname) >= 'a012' AND lower(firstname) < 'a013'",
+    ""
+  ],
+  "pg/exprs/ON/like": [
+    "/*@AUTO_PARAMETER='ON'*/ SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE 'a012%'",
+    ""
+  ],
+  "pg/exprs/ON/bind": [
+    "/*@AUTO_PARAMETER='ON'*/ SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE $1",
+    "a012%"
+  ],
+  "pg/exprs/ON/under": [
+    "/*@AUTO_PARAMETER='ON'*/ SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE 'a012_%'",
+    ""
+  ],
+  "pg/exprs/ON/infix": [
+    "/*@AUTO_PARAMETER='ON'*/ SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE '%123%'",
+    ""
+  ],
+  "pg/exprs/ON/range": [
+    "/*@AUTO_PARAMETER='ON'*/ SELECT COUNT(*) FROM exprs WHERE lower(firstname) >= 'a012' AND lower(firstname) < 'a013'",
+    ""
+  ],
+  "pg/exprs/AUTO/like": [
+    "/*@AUTO_PARAMETER='AUTO'*/ SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE 'a012%'",
+    ""
+  ],
+  "pg/exprs/AUTO/bind": [
+    "/*@AUTO_PARAMETER='AUTO'*/ SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE $1",
+    "a012%"
+  ],
+  "pg/exprs/AUTO/under": [
+    "/*@AUTO_PARAMETER='AUTO'*/ SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE 'a012_%'",
+    ""
+  ],
+  "pg/exprs/AUTO/infix": [
+    "/*@AUTO_PARAMETER='AUTO'*/ SELECT COUNT(*) FROM exprs WHERE lower(firstname) LIKE '%123%'",
+    ""
+  ],
+  "pg/exprs/AUTO/range": [
+    "/*@AUTO_PARAMETER='AUTO'*/ SELECT COUNT(*) FROM exprs WHERE lower(firstname) >= 'a012' AND lower(firstname) < 'a013'",
+    ""
+  ],
+  "pg/bare/omit/starts": [
+    "SELECT COUNT(*) FROM bare WHERE starts_with(firstname, 'A012')",
+    ""
+  ],
+  "pg/bare/omit/startsp": [
+    "SELECT COUNT(*) FROM bare WHERE starts_with(firstname, $1)",
+    "A012"
+  ],
+  "pg/bare/OFF/starts": [
+    "/*@AUTO_PARAMETER='OFF'*/ SELECT COUNT(*) FROM bare WHERE starts_with(firstname, 'A012')",
+    ""
+  ],
+  "pg/bare/OFF/startsp": [
+    "/*@AUTO_PARAMETER='OFF'*/ SELECT COUNT(*) FROM bare WHERE starts_with(firstname, $1)",
+    "A012"
+  ],
+  "pg/bare/ON/starts": [
+    "/*@AUTO_PARAMETER='ON'*/ SELECT COUNT(*) FROM bare WHERE starts_with(firstname, 'A012')",
+    ""
+  ],
+  "pg/bare/ON/startsp": [
+    "/*@AUTO_PARAMETER='ON'*/ SELECT COUNT(*) FROM bare WHERE starts_with(firstname, $1)",
+    "A012"
+  ],
+  "pg/bare/AUTO/starts": [
+    "/*@AUTO_PARAMETER='AUTO'*/ SELECT COUNT(*) FROM bare WHERE starts_with(firstname, 'A012')",
+    ""
+  ],
+  "pg/bare/AUTO/startsp": [
+    "/*@AUTO_PARAMETER='AUTO'*/ SELECT COUNT(*) FROM bare WHERE starts_with(firstname, $1)",
+    "A012"
+  ],
+  "pg/exprs/omit/starts": [
+    "SELECT COUNT(*) FROM exprs WHERE starts_with(lower(firstname), 'a012')",
+    ""
+  ],
+  "pg/exprs/omit/startsp": [
+    "SELECT COUNT(*) FROM exprs WHERE starts_with(lower(firstname), $1)",
+    "a012"
+  ],
+  "pg/exprs/OFF/starts": [
+    "/*@AUTO_PARAMETER='OFF'*/ SELECT COUNT(*) FROM exprs WHERE starts_with(lower(firstname), 'a012')",
+    ""
+  ],
+  "pg/exprs/OFF/startsp": [
+    "/*@AUTO_PARAMETER='OFF'*/ SELECT COUNT(*) FROM exprs WHERE starts_with(lower(firstname), $1)",
+    "a012"
+  ],
+  "pg/exprs/ON/starts": [
+    "/*@AUTO_PARAMETER='ON'*/ SELECT COUNT(*) FROM exprs WHERE starts_with(lower(firstname), 'a012')",
+    ""
+  ],
+  "pg/exprs/ON/startsp": [
+    "/*@AUTO_PARAMETER='ON'*/ SELECT COUNT(*) FROM exprs WHERE starts_with(lower(firstname), $1)",
+    "a012"
+  ],
+  "pg/exprs/AUTO/starts": [
+    "/*@AUTO_PARAMETER='AUTO'*/ SELECT COUNT(*) FROM exprs WHERE starts_with(lower(firstname), 'a012')",
+    ""
+  ],
+  "pg/exprs/AUTO/startsp": [
+    "/*@AUTO_PARAMETER='AUTO'*/ SELECT COUNT(*) FROM exprs WHERE starts_with(lower(firstname), $1)",
+    "a012"
+  ]
+}

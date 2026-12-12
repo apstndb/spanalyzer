@@ -1,0 +1,232 @@
+{
+  "normalization": "SHA-256 of the PLAN planNodes array without executionStats, compact sorted-key JSON with ASCII escapes. For result multisets, encode sorted row strings as a compact JSON array. Empty scan counters are null.",
+  "cases": [
+    {
+      "run": "first",
+      "name": "expr/suffix/min/default",
+      "version": 8,
+      "plan_id": "200",
+      "normalized_plan_sha256": "6f922114ecb44c5c1643c48b9f1ff370c7a8f4e188cd00305ce8a46f1f466f2d",
+      "rows_sha256": "cc84e49931ccdb7382bef10efbca1abd420cdd03a0d8b8bc16cadca95f0041a1",
+      "scans": [
+        {
+          "target": "Children",
+          "rows": "800",
+          "seeks": "21",
+          "condition": "(($P >= 230) AND ($C >= (ABS(@y) - 210)))"
+        }
+      ]
+    },
+    {
+      "run": "first",
+      "name": "expr/suffix/min/default",
+      "version": 9,
+      "plan_id": "200",
+      "normalized_plan_sha256": "6f922114ecb44c5c1643c48b9f1ff370c7a8f4e188cd00305ce8a46f1f466f2d",
+      "rows_sha256": "cc84e49931ccdb7382bef10efbca1abd420cdd03a0d8b8bc16cadca95f0041a1",
+      "scans": [
+        {
+          "target": "Children",
+          "rows": "10",
+          "seeks": "21",
+          "condition": "(($P >= 230) AND ($C >= (ABS(@y) - 210)))"
+        }
+      ]
+    },
+    {
+      "run": "repeat",
+      "name": "outer/coalesce/none/0",
+      "version": 5,
+      "plan_id": "25",
+      "normalized_plan_sha256": "d57e582fb7fd6d71a847652adf6808240a41221882cf2cf526672bfef833c383",
+      "rows_sha256": "5c1c7a604292a3d576925a4e0f089441a2af0f201eba3e5f45e9df47e29a3dd7",
+      "scans": [
+        {
+          "target": "Parents",
+          "rows": "4",
+          "seeks": "1",
+          "condition": "($P < 4)"
+        },
+        {
+          "target": "Others",
+          "rows": "0",
+          "seeks": null,
+          "condition": "($Q = $batched_P)"
+        },
+        {
+          "target": "Others",
+          "rows": "240",
+          "seeks": null
+        },
+        {
+          "target": "Parents",
+          "rows": null,
+          "seeks": null,
+          "condition": "($P' = $batched_Q')"
+        }
+      ]
+    },
+    {
+      "run": "repeat",
+      "name": "outer/coalesce/none/0",
+      "version": 6,
+      "plan_id": "26",
+      "normalized_plan_sha256": "51397df731bfa4ceaff8276bda581c66037aebcc6722286f6a5487c20f3f8900",
+      "rows_sha256": "5c1c7a604292a3d576925a4e0f089441a2af0f201eba3e5f45e9df47e29a3dd7",
+      "scans": [
+        {
+          "target": "Parents",
+          "rows": "4",
+          "seeks": "1",
+          "condition": "($P < 4)"
+        },
+        {
+          "target": "Others",
+          "rows": "0",
+          "seeks": null,
+          "condition": "($Q = $batched_P) AND ($batched_P < 4)"
+        },
+        {
+          "target": "Others",
+          "rows": "0",
+          "seeks": "1",
+          "condition": "($Q' < 4)"
+        },
+        {
+          "target": "Parents",
+          "rows": null,
+          "seeks": null,
+          "condition": "($P' = $batched_Q') AND ($batched_Q' < 4)"
+        }
+      ]
+    },
+    {
+      "run": "repeat",
+      "name": "sfx/const/default/default",
+      "version": 9,
+      "plan_id": "216",
+      "normalized_plan_sha256": "c8a999d23119438432bba345ad235a7cafbe15cc633ee2f244cf4f8393a55471",
+      "rows_sha256": "cc84e49931ccdb7382bef10efbca1abd420cdd03a0d8b8bc16cadca95f0041a1",
+      "scans": [
+        {
+          "target": "Children",
+          "rows": "10",
+          "seeks": "21",
+          "condition": "(($P >= 230) AND ($C >= 20))"
+        }
+      ]
+    },
+    {
+      "run": "repeat",
+      "name": "sfx/const/default/default",
+      "version": 8,
+      "plan_id": "216",
+      "normalized_plan_sha256": "c8a999d23119438432bba345ad235a7cafbe15cc633ee2f244cf4f8393a55471",
+      "rows_sha256": "cc84e49931ccdb7382bef10efbca1abd420cdd03a0d8b8bc16cadca95f0041a1",
+      "scans": [
+        {
+          "target": "Children",
+          "rows": "10",
+          "seeks": "21",
+          "condition": "(($P >= 230) AND ($C >= 20))"
+        }
+      ]
+    },
+    {
+      "run": "repeat",
+      "name": "sfx/const/OFF/default",
+      "version": 9,
+      "plan_id": "216",
+      "normalized_plan_sha256": "c8a999d23119438432bba345ad235a7cafbe15cc633ee2f244cf4f8393a55471",
+      "rows_sha256": "cc84e49931ccdb7382bef10efbca1abd420cdd03a0d8b8bc16cadca95f0041a1",
+      "scans": [
+        {
+          "target": "Children",
+          "rows": "10",
+          "seeks": "21",
+          "condition": "(($P >= 230) AND ($C >= 20))"
+        }
+      ]
+    },
+    {
+      "run": "repeat",
+      "name": "sfx/const/OFF/default",
+      "version": 8,
+      "plan_id": "216",
+      "normalized_plan_sha256": "c8a999d23119438432bba345ad235a7cafbe15cc633ee2f244cf4f8393a55471",
+      "rows_sha256": "cc84e49931ccdb7382bef10efbca1abd420cdd03a0d8b8bc16cadca95f0041a1",
+      "scans": [
+        {
+          "target": "Children",
+          "rows": "10",
+          "seeks": "21",
+          "condition": "(($P >= 230) AND ($C >= 20))"
+        }
+      ]
+    },
+    {
+      "run": "repeat",
+      "name": "sfx/const/ON/default",
+      "version": 9,
+      "plan_id": "220",
+      "normalized_plan_sha256": "27059ab3f7a2cfb1ad3da83669c24780fc4c6864cc6791164a7fd3a7a51fac20",
+      "rows_sha256": "cc84e49931ccdb7382bef10efbca1abd420cdd03a0d8b8bc16cadca95f0041a1",
+      "scans": [
+        {
+          "target": "Children",
+          "rows": "10",
+          "seeks": "21",
+          "condition": "(($P >= @_auto_p0_int64_) AND ($C >= ABS(@_auto_p1_int64_)))"
+        }
+      ]
+    },
+    {
+      "run": "repeat",
+      "name": "sfx/const/ON/default",
+      "version": 8,
+      "plan_id": "220",
+      "normalized_plan_sha256": "27059ab3f7a2cfb1ad3da83669c24780fc4c6864cc6791164a7fd3a7a51fac20",
+      "rows_sha256": "cc84e49931ccdb7382bef10efbca1abd420cdd03a0d8b8bc16cadca95f0041a1",
+      "scans": [
+        {
+          "target": "Children",
+          "rows": "800",
+          "seeks": "21",
+          "condition": "(($P >= @_auto_p0_int64_) AND ($C >= ABS(@_auto_p1_int64_)))"
+        }
+      ]
+    },
+    {
+      "run": "repeat",
+      "name": "sfx/both/default/default",
+      "version": 9,
+      "plan_id": "225",
+      "normalized_plan_sha256": "6f922114ecb44c5c1643c48b9f1ff370c7a8f4e188cd00305ce8a46f1f466f2d",
+      "rows_sha256": "cc84e49931ccdb7382bef10efbca1abd420cdd03a0d8b8bc16cadca95f0041a1",
+      "scans": [
+        {
+          "target": "Children",
+          "rows": "10",
+          "seeks": "21",
+          "condition": "(($P >= 230) AND ($C >= (ABS(@y) - 210)))"
+        }
+      ]
+    },
+    {
+      "run": "repeat",
+      "name": "sfx/both/default/default",
+      "version": 8,
+      "plan_id": "225",
+      "normalized_plan_sha256": "6f922114ecb44c5c1643c48b9f1ff370c7a8f4e188cd00305ce8a46f1f466f2d",
+      "rows_sha256": "cc84e49931ccdb7382bef10efbca1abd420cdd03a0d8b8bc16cadca95f0041a1",
+      "scans": [
+        {
+          "target": "Children",
+          "rows": "800",
+          "seeks": "21",
+          "condition": "(($P >= 230) AND ($C >= (ABS(@y) - 210)))"
+        }
+      ]
+    }
+  ]
+}
