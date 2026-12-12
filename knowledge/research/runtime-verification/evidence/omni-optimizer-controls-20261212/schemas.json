@@ -1,0 +1,822 @@
+{
+  "runtime": {
+    "kind": "omni",
+    "version": "2026.r6.1",
+    "image_digest": "sha256:74127626211574f815c09b5cda709ad20edbf9806925ece768e3b7148e821f2c",
+    "source": "runtime_targets"
+  },
+  "starts": [
+    {
+      "started": "2026-12-12T08:54:43.357490321Z",
+      "ready": "2026-12-12T08:54:53.124+00:00"
+    },
+    {
+      "started": "2026-12-12T08:59:34.108797086Z",
+      "ready": "2026-12-12T08:59:47.251+00:00"
+    }
+  ],
+  "dialects": {
+    "gsql": {
+      "created": "2026-12-12T08:54:56.070903Z",
+      "ddl": [
+        "CREATE SCHEMA sales",
+        "CREATE TABLE choice (id INT64 NOT NULL,a INT64 NOT NULL,b INT64 NOT NULL,payload STRING(256) NOT NULL) PRIMARY KEY(id)",
+        "CREATE INDEX by_a ON choice(a) STORING(b)",
+        "CREATE INDEX by_b ON choice(b) STORING(a)",
+        "CREATE TABLE sales.choice (id INT64 NOT NULL,a INT64 NOT NULL,b INT64 NOT NULL,payload STRING(256) NOT NULL) PRIMARY KEY(id)",
+        "CREATE INDEX sales.by_a ON sales.choice(a) STORING(b)",
+        "CREATE INDEX sales.by_b ON sales.choice(b) STORING(a)"
+      ],
+      "queries": {
+        "d-bound": [
+          "SELECT id FROM choice WHERE a=@p1 AND b=@p2",
+          [
+            1,
+            1
+          ]
+        ],
+        "d-payload": [
+          "SELECT id,LENGTH(payload) FROM choice WHERE a=@p1 AND b=@p2",
+          [
+            1,
+            1
+          ]
+        ],
+        "d-literal": [
+          "@{AUTO_PARAMETER='OFF'} SELECT id FROM choice WHERE a=1 AND b=1",
+          []
+        ],
+        "dd-join": [
+          "SELECT COUNT(*) FROM choice x JOIN choice y ON x.a=y.a AND x.b=y.b WHERE x.id BETWEEN @p1 AND @p2",
+          [
+            1,
+            10
+          ]
+        ],
+        "dd-cte": [
+          "WITH outer_rows AS (SELECT a,b FROM choice WHERE id BETWEEN @p1 AND @p2) SELECT COUNT(*) FROM outer_rows x JOIN choice y ON x.a=y.a AND x.b=y.b",
+          [
+            1,
+            10
+          ]
+        ],
+        "ds-join": [
+          "SELECT COUNT(*) FROM choice x JOIN sales.choice y ON x.a=y.a AND x.b=y.b WHERE x.id BETWEEN @p1 AND @p2",
+          [
+            1,
+            10
+          ]
+        ],
+        "ds-cte": [
+          "WITH outer_rows AS (SELECT a,b FROM choice WHERE id BETWEEN @p1 AND @p2) SELECT COUNT(*) FROM outer_rows x JOIN sales.choice y ON x.a=y.a AND x.b=y.b",
+          [
+            1,
+            10
+          ]
+        ],
+        "s-bound": [
+          "SELECT id FROM sales.choice WHERE a=@p1 AND b=@p2",
+          [
+            1,
+            1
+          ]
+        ],
+        "s-payload": [
+          "SELECT id,LENGTH(payload) FROM sales.choice WHERE a=@p1 AND b=@p2",
+          [
+            1,
+            1
+          ]
+        ],
+        "s-literal": [
+          "@{AUTO_PARAMETER='OFF'} SELECT id FROM sales.choice WHERE a=1 AND b=1",
+          []
+        ],
+        "sd-join": [
+          "SELECT COUNT(*) FROM sales.choice x JOIN choice y ON x.a=y.a AND x.b=y.b WHERE x.id BETWEEN @p1 AND @p2",
+          [
+            1,
+            10
+          ]
+        ],
+        "sd-cte": [
+          "WITH outer_rows AS (SELECT a,b FROM sales.choice WHERE id BETWEEN @p1 AND @p2) SELECT COUNT(*) FROM outer_rows x JOIN choice y ON x.a=y.a AND x.b=y.b",
+          [
+            1,
+            10
+          ]
+        ],
+        "ss-join": [
+          "SELECT COUNT(*) FROM sales.choice x JOIN sales.choice y ON x.a=y.a AND x.b=y.b WHERE x.id BETWEEN @p1 AND @p2",
+          [
+            1,
+            10
+          ]
+        ],
+        "ss-cte": [
+          "WITH outer_rows AS (SELECT a,b FROM sales.choice WHERE id BETWEEN @p1 AND @p2) SELECT COUNT(*) FROM outer_rows x JOIN sales.choice y ON x.a=y.a AND x.b=y.b",
+          [
+            1,
+            10
+          ]
+        ]
+      },
+      "windows": {
+        "before": [
+          "2026-12-12T08:58:07.301+00:00",
+          "2026-12-12T08:59:04.880+00:00"
+        ],
+        "after": [
+          "2026-12-12T08:59:47.418+00:00",
+          "2026-12-12T09:00:43.393+00:00"
+        ]
+      },
+      "packages": {
+        "bb": "analyze_20261212_08_55_31UTC",
+        "ba": "analyze_20261212_08_57_35UTC",
+        "ab": "analyze_20261212_08_57_46UTC",
+        "aa": "analyze_20261212_08_57_57UTC"
+      }
+    },
+    "pg": {
+      "created": "2026-12-12T08:54:55.767865Z",
+      "ddl": [
+        "CREATE SCHEMA sales",
+        "CREATE TABLE choice (id bigint NOT NULL,a bigint NOT NULL,b bigint NOT NULL,payload varchar(256) NOT NULL, PRIMARY KEY(id))",
+        "CREATE INDEX by_a ON choice(a) INCLUDE(b)",
+        "CREATE INDEX by_b ON choice(b) INCLUDE(a)",
+        "CREATE TABLE sales.choice (id bigint NOT NULL,a bigint NOT NULL,b bigint NOT NULL,payload varchar(256) NOT NULL, PRIMARY KEY(id))",
+        "CREATE INDEX by_a ON sales.choice(a) INCLUDE(b)",
+        "CREATE INDEX by_b ON sales.choice(b) INCLUDE(a)"
+      ],
+      "queries": {
+        "d-bound": [
+          "SELECT id FROM choice WHERE a=$1 AND b=$2",
+          [
+            1,
+            1
+          ]
+        ],
+        "d-payload": [
+          "SELECT id,LENGTH(payload) FROM choice WHERE a=$1 AND b=$2",
+          [
+            1,
+            1
+          ]
+        ],
+        "d-literal": [
+          "/*@AUTO_PARAMETER='OFF'*/ SELECT id FROM choice WHERE a=1 AND b=1",
+          []
+        ],
+        "dd-join": [
+          "SELECT COUNT(*) FROM choice x JOIN choice y ON x.a=y.a AND x.b=y.b WHERE x.id BETWEEN $1 AND $2",
+          [
+            1,
+            10
+          ]
+        ],
+        "dd-cte": [
+          "WITH outer_rows AS (SELECT a,b FROM choice WHERE id BETWEEN $1 AND $2) SELECT COUNT(*) FROM outer_rows x JOIN choice y ON x.a=y.a AND x.b=y.b",
+          [
+            1,
+            10
+          ]
+        ],
+        "ds-join": [
+          "SELECT COUNT(*) FROM choice x JOIN sales.choice y ON x.a=y.a AND x.b=y.b WHERE x.id BETWEEN $1 AND $2",
+          [
+            1,
+            10
+          ]
+        ],
+        "ds-cte": [
+          "WITH outer_rows AS (SELECT a,b FROM choice WHERE id BETWEEN $1 AND $2) SELECT COUNT(*) FROM outer_rows x JOIN sales.choice y ON x.a=y.a AND x.b=y.b",
+          [
+            1,
+            10
+          ]
+        ],
+        "s-bound": [
+          "SELECT id FROM sales.choice WHERE a=$1 AND b=$2",
+          [
+            1,
+            1
+          ]
+        ],
+        "s-payload": [
+          "SELECT id,LENGTH(payload) FROM sales.choice WHERE a=$1 AND b=$2",
+          [
+            1,
+            1
+          ]
+        ],
+        "s-literal": [
+          "/*@AUTO_PARAMETER='OFF'*/ SELECT id FROM sales.choice WHERE a=1 AND b=1",
+          []
+        ],
+        "sd-join": [
+          "SELECT COUNT(*) FROM sales.choice x JOIN choice y ON x.a=y.a AND x.b=y.b WHERE x.id BETWEEN $1 AND $2",
+          [
+            1,
+            10
+          ]
+        ],
+        "sd-cte": [
+          "WITH outer_rows AS (SELECT a,b FROM sales.choice WHERE id BETWEEN $1 AND $2) SELECT COUNT(*) FROM outer_rows x JOIN choice y ON x.a=y.a AND x.b=y.b",
+          [
+            1,
+            10
+          ]
+        ],
+        "ss-join": [
+          "SELECT COUNT(*) FROM sales.choice x JOIN sales.choice y ON x.a=y.a AND x.b=y.b WHERE x.id BETWEEN $1 AND $2",
+          [
+            1,
+            10
+          ]
+        ],
+        "ss-cte": [
+          "WITH outer_rows AS (SELECT a,b FROM sales.choice WHERE id BETWEEN $1 AND $2) SELECT COUNT(*) FROM outer_rows x JOIN sales.choice y ON x.a=y.a AND x.b=y.b",
+          [
+            1,
+            10
+          ]
+        ]
+      },
+      "windows": {
+        "before": [
+          "2026-12-12T08:58:07.317+00:00",
+          "2026-12-12T08:59:13.770+00:00"
+        ],
+        "after": [
+          "2026-12-12T08:59:47.439+00:00",
+          "2026-12-12T09:00:51.305+00:00"
+        ]
+      },
+      "packages": {
+        "bb": "analyze_20261212_08_55_29UTC",
+        "ba": "analyze_20261212_08_57_23UTC",
+        "ab": "analyze_20261212_08_57_34UTC",
+        "aa": "analyze_20261212_08_57_45UTC"
+      }
+    }
+  },
+  "groups": 1792,
+  "versions": [
+    5,
+    7,
+    8,
+    9
+  ],
+  "stages": [
+    "bb",
+    "ba",
+    "ab",
+    "aa"
+  ],
+  "procedure": [
+    "Use one GoogleSQL and one PostgreSQL database in parallel on a fresh server. Apply the DDL in each. Both tables have id 1 through 10000 and payload of 128 lowercase x characters. The first letter of a stage describes choice and the second describes sales.choice.",
+    "The indicated column has value 1+MOD(id-1,1000), the other is 1 for id<=5000 and 1000 otherwise. Insert bb then update a and b only on changed tables in listed order using ascending Mutation API commits of 2500 rows. Check all rows before each ANALYZE and retain the new analyze_* name with ALLOW_GC=false.",
+    "Leave aa in place. Read the four packages in listed order and reverse order. Stop and restart the same container keeping both databases, then repeat in reverse and listed order. Each pass verifies both table formulas, database creation time, DDL and package retention.",
+    "Use the named QueryOptions package, SQL and INT64 binds in p1,p2 order and each listed version on single-use strong read-only transactions. Each group is PROFILE, PLAN, PROFILE. The two executions reported the same version, requested package, expected rows and scan counts. All three planNodes lists matched after excluding executionStats.",
+    "d means the default schema and s means sales. Join and CTE case names give SQL order. The CSV combines repeats. Pattern IDs identify ordered scan targets and their row counts. Effective versions come from PROFILE."
+  ],
+  "checks": {
+    "a": {
+      "sql": "SELECT COUNT(*),COUNT(DISTINCT a),COUNT(DISTINCT b),SUM(CASE WHEN a=1+MOD(id-1,1000) AND b=CASE WHEN id<=5000 THEN 1 ELSE 1000 END AND payload=REPEAT('x',128) THEN 1 ELSE 0 END) FROM choice",
+      "expected": [
+        [
+          "10000",
+          "1000",
+          "2",
+          "10000"
+        ]
+      ]
+    },
+    "b": {
+      "sql": "SELECT COUNT(*),COUNT(DISTINCT a),COUNT(DISTINCT b),SUM(CASE WHEN a=CASE WHEN id<=5000 THEN 1 ELSE 1000 END AND b=1+MOD(id-1,1000) AND payload=REPEAT('x',128) THEN 1 ELSE 0 END) FROM choice",
+      "expected": [
+        [
+          "10000",
+          "2",
+          "1000",
+          "10000"
+        ]
+      ]
+    }
+  },
+  "results": {
+    "d-bound": [
+      [
+        1
+      ],
+      [
+        1001
+      ],
+      [
+        2001
+      ],
+      [
+        3001
+      ],
+      [
+        4001
+      ]
+    ],
+    "d-payload": [
+      [
+        1,
+        128
+      ],
+      [
+        1001,
+        128
+      ],
+      [
+        2001,
+        128
+      ],
+      [
+        3001,
+        128
+      ],
+      [
+        4001,
+        128
+      ]
+    ],
+    "d-literal": [
+      [
+        1
+      ],
+      [
+        1001
+      ],
+      [
+        2001
+      ],
+      [
+        3001
+      ],
+      [
+        4001
+      ]
+    ],
+    "dd-join": [
+      [
+        50
+      ]
+    ],
+    "dd-cte": [
+      [
+        50
+      ]
+    ],
+    "ds-join": [
+      [
+        50
+      ]
+    ],
+    "ds-cte": [
+      [
+        50
+      ]
+    ],
+    "s-bound": [
+      [
+        1
+      ],
+      [
+        1001
+      ],
+      [
+        2001
+      ],
+      [
+        3001
+      ],
+      [
+        4001
+      ]
+    ],
+    "s-payload": [
+      [
+        1,
+        128
+      ],
+      [
+        1001,
+        128
+      ],
+      [
+        2001,
+        128
+      ],
+      [
+        3001,
+        128
+      ],
+      [
+        4001,
+        128
+      ]
+    ],
+    "s-literal": [
+      [
+        1
+      ],
+      [
+        1001
+      ],
+      [
+        2001
+      ],
+      [
+        3001
+      ],
+      [
+        4001
+      ]
+    ],
+    "sd-join": [
+      [
+        50
+      ]
+    ],
+    "sd-cte": [
+      [
+        50
+      ]
+    ],
+    "ss-join": [
+      [
+        50
+      ]
+    ],
+    "ss-cte": [
+      [
+        50
+      ]
+    ]
+  },
+  "patterns": {
+    "P1": [
+      [
+        "by_a",
+        10
+      ]
+    ],
+    "P2": [
+      [
+        "by_b",
+        5000
+      ]
+    ],
+    "P3": [
+      [
+        "by_a",
+        10
+      ],
+      [
+        "choice",
+        5
+      ]
+    ],
+    "P4": [
+      [
+        "choice",
+        10000
+      ]
+    ],
+    "P5": [
+      [
+        "by_b",
+        5000
+      ],
+      [
+        "choice",
+        5
+      ]
+    ],
+    "P6": [
+      [
+        "choice",
+        10
+      ],
+      [
+        "by_a",
+        100
+      ]
+    ],
+    "P7": [
+      [
+        "choice",
+        10
+      ],
+      [
+        "by_b",
+        50000
+      ]
+    ],
+    "P8": [
+      [
+        "sales.by_a",
+        10000
+      ],
+      [
+        "by_a",
+        100
+      ]
+    ],
+    "P9": [
+      [
+        "sales.by_a",
+        10000
+      ],
+      [
+        "by_b",
+        50000
+      ]
+    ],
+    "P10": [
+      [
+        "choice",
+        10
+      ],
+      [
+        "sales.by_a",
+        100
+      ]
+    ],
+    "P11": [
+      [
+        "choice",
+        10
+      ],
+      [
+        "sales.by_b",
+        50000
+      ]
+    ],
+    "P12": [
+      [
+        "choice",
+        10
+      ],
+      [
+        "sales.by_a",
+        10000
+      ]
+    ],
+    "P13": [
+      [
+        "sales.by_a",
+        10
+      ]
+    ],
+    "P14": [
+      [
+        "sales.by_b",
+        5000
+      ]
+    ],
+    "P15": [
+      [
+        "sales.choice",
+        10000
+      ]
+    ],
+    "P16": [
+      [
+        "sales.by_a",
+        10
+      ],
+      [
+        "sales.choice",
+        5
+      ]
+    ],
+    "P17": [
+      [
+        "sales.by_b",
+        5000
+      ],
+      [
+        "sales.choice",
+        5
+      ]
+    ],
+    "P18": [
+      [
+        "sales.choice",
+        10
+      ],
+      [
+        "by_a",
+        100
+      ]
+    ],
+    "P19": [
+      [
+        "sales.choice",
+        10
+      ],
+      [
+        "by_b",
+        50000
+      ]
+    ],
+    "P20": [
+      [
+        "sales.choice",
+        10
+      ],
+      [
+        "by_a",
+        10000
+      ]
+    ],
+    "P21": [
+      [
+        "sales.choice",
+        10
+      ],
+      [
+        "sales.by_a",
+        10000
+      ]
+    ],
+    "P22": [
+      [
+        "sales.choice",
+        10
+      ],
+      [
+        "sales.by_a",
+        100
+      ]
+    ],
+    "P23": [
+      [
+        "sales.choice",
+        10
+      ],
+      [
+        "sales.by_b",
+        50000
+      ]
+    ]
+  },
+  "earlier_control": {
+    "runtime": {
+      "kind": "omni",
+      "version": "2026.r4-lts.3",
+      "image_digest": "sha256:e1ee15b1b1f9e2f32ce9b9935998ce96f584ef60d3abe550d67dbc2a5eca521b",
+      "source": "runtime_targets"
+    },
+    "dialect": "GoogleSQL",
+    "packages": {
+      "S1": "analyze_20261211_22_17_32UTC",
+      "S2": "analyze_20261211_22_17_19UTC",
+      "empty": "analyze_20261211_22_15_34UTC"
+    },
+    "queries": {
+      "join/": "SELECT COUNT(*) FROM BigT l JOIN Tiny s ON l.K=s.K",
+      "join/ LIMIT 1": "SELECT COUNT(*) FROM BigT l JOIN Tiny s ON l.K=s.K LIMIT 1",
+      "join/Sales.": "SELECT COUNT(*) FROM Sales.BigT l JOIN Sales.Tiny s ON l.K=s.K",
+      "join/Sales. LIMIT 1": "SELECT COUNT(*) FROM Sales.BigT l JOIN Sales.Tiny s ON l.K=s.K LIMIT 1",
+      "cte/": "WITH X AS (SELECT K FROM BigT) SELECT COUNT(*) FROM X l JOIN Tiny s ON l.K=s.K",
+      "cte/Sales.": "WITH X AS (SELECT K FROM Sales.BigT) SELECT COUNT(*) FROM X l JOIN Sales.Tiny s ON l.K=s.K"
+    },
+    "pairs": 104,
+    "seed": [
+      "In the default schema and in Sales create BigT and Tiny with Id INT64 NOT NULL as primary key and K INT64. Index K with BigByK and TinyByK respectively. Build empty using ANALYZE.",
+      "Insert BigT IDs 1 through 12000 with K=MOD(Id,1000)+1, and Tiny IDs 1 through 10 with K=Id in both schemas. Build S2 then S1 with no changes to these four tables in between. Other fixtures in this database included Singers and Choice. Choice swapped distributions between S2 and S1.",
+      "Set ALLOW_GC=false after each build. Alternate empty, S1, empty, S1 using explicit versions 5 through 9 for the direct joins and 7 through 9 for CTEs. Every query returned one count of 120."
+    ],
+    "row_multiset_sha256": "1f11feea8172ca13fc753e74ff9e5de99a1a14985723f332db1705679e75014a",
+    "scanned_by_case_and_version_empty_then_S1": {
+      "join/": {
+        "5": [
+          12120,
+          130
+        ],
+        "6": [
+          12120,
+          130
+        ],
+        "7": [
+          12120,
+          130
+        ],
+        "8": [
+          12120,
+          130
+        ],
+        "9": [
+          12120,
+          130
+        ]
+      },
+      "join/ LIMIT 1": {
+        "5": [
+          12120,
+          130
+        ],
+        "6": [
+          12120,
+          130
+        ],
+        "7": [
+          12120,
+          130
+        ],
+        "8": [
+          12120,
+          130
+        ],
+        "9": [
+          12120,
+          130
+        ]
+      },
+      "join/Sales.": {
+        "5": [
+          12120,
+          12120
+        ],
+        "6": [
+          12120,
+          12120
+        ],
+        "7": [
+          12120,
+          12120
+        ],
+        "8": [
+          12120,
+          12120
+        ],
+        "9": [
+          12120,
+          130
+        ]
+      },
+      "join/Sales. LIMIT 1": {
+        "5": [
+          12120,
+          12120
+        ],
+        "6": [
+          12120,
+          12120
+        ],
+        "7": [
+          12120,
+          12120
+        ],
+        "8": [
+          12120,
+          12120
+        ],
+        "9": [
+          12120,
+          130
+        ]
+      },
+      "cte/": {
+        "7": [
+          12010,
+          12120
+        ],
+        "8": [
+          12120,
+          12120
+        ],
+        "9": [
+          12120,
+          12120
+        ]
+      },
+      "cte/Sales.": {
+        "7": [
+          12120,
+          12120
+        ],
+        "8": [
+          12120,
+          12120
+        ],
+        "9": [
+          12120,
+          12120
+        ]
+      }
+    },
+    "patterns": {
+      "12120": "BigT(12000) + TinyByK(120)",
+      "130": "Tiny(10) + BigByK(120)",
+      "12010": "BigT(12000) + Tiny(10)"
+    }
+  }
+}

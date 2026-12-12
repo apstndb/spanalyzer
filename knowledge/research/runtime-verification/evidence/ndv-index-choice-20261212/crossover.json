@@ -1,0 +1,308 @@
+{
+  "runtime": {
+    "kind": "omni",
+    "version": "2026.r6.1",
+    "image_digest": "sha256:74127626211574f815c09b5cda709ad20edbf9806925ece768e3b7148e821f2c",
+    "source": "runtime_targets"
+  },
+  "dialect": "GoogleSQL",
+  "matched_fixture_sha256": "c11c49c3dc93f0b71212593f7168fe2f4fb7bd3e2ee1fd3190b46bf12eed4f60",
+  "earlier_matrix_sha256": "93e326ebf06259efb98f859b38efae6bc306ae2a8dd5a5de8862063eb75623fc",
+  "servers": {
+    "early": {
+      "packages": {
+        "S1": {
+          "name": "analyze_20261212_09_19_42UTC",
+          "submitted": "2026-12-12T09:19:42.046+00:00",
+          "completed_by": "2026-12-12T09:21:27.014+00:00"
+        },
+        "S2": {
+          "name": "analyze_20261212_09_21_35UTC",
+          "submitted": "2026-12-12T09:21:35.917+00:00",
+          "completed_by": "2026-12-12T09:21:42.042+00:00"
+        }
+      },
+      "created": "2026-12-12T09:19:06.933554Z",
+      "started": [
+        {
+          "started": "2026-12-12T09:18:56.263892239Z",
+          "ready": "2026-12-12T09:19:06.494+00:00"
+        },
+        {
+          "started": "2026-12-12T09:22:50.010201949Z",
+          "ready": "2026-12-12T09:23:03.129+00:00"
+        }
+      ],
+      "windows": {
+        "initial": [
+          "2026-12-12T09:21:46.718833Z",
+          "2026-12-12T09:22:29.561+00:00"
+        ],
+        "early": [
+          "2026-12-12T09:23:03.373355Z",
+          "2026-12-12T09:23:44.836+00:00"
+        ],
+        "late": [
+          "2026-12-12T09:24:19.073749Z",
+          "2026-12-12T09:24:54.395+00:00"
+        ],
+        "mirror": [
+          "2026-12-12T09:25:01.919968Z",
+          "2026-12-12T09:25:08.770+00:00"
+        ]
+      },
+      "alias": {
+        "window": [
+          "2026-12-12T09:23:05.408745Z",
+          "2026-12-12T09:23:06.678+00:00"
+        ],
+        "alias_sql": "@{AUTO_PARAMETER='AUTO'} SELECT COUNT(*) AS paired_count FROM Choice c JOIN Choice d ON c.A=d.A AND c.B=d.B WHERE d.Id BETWEEN @lo AND @hi",
+        "counts": {
+          "1": {
+            "creation": 6,
+            "hit": 0,
+            "other": 0
+          },
+          "2": {
+            "creation": 0,
+            "hit": 6,
+            "other": 0
+          }
+        },
+        "paths": {
+          "4S1": "Choice(10)+ChoiceByB(50000)",
+          "4S2": "Choice(10)+ChoiceByA(100)",
+          "5S1": "Choice(10)+ChoiceByB(50000)",
+          "5S2": "Choice(10)+ChoiceByA(100)",
+          "9S1": "Choice(10)+ChoiceByB(50000)",
+          "9S2": "Choice(10)+ChoiceByA(100)"
+        }
+      },
+      "profile_plan_signals": {
+        "initial": {
+          "1": {
+            "creation": 252,
+            "hit": 0,
+            "other": 0
+          },
+          "2": {
+            "creation": 0,
+            "hit": 252,
+            "other": 0
+          }
+        },
+        "early": {
+          "1": {
+            "creation": 252,
+            "hit": 0,
+            "other": 0
+          },
+          "2": {
+            "creation": 0,
+            "hit": 252,
+            "other": 0
+          }
+        },
+        "late": {
+          "1": {
+            "creation": 0,
+            "hit": 252,
+            "other": 0
+          },
+          "2": {
+            "creation": 0,
+            "hit": 252,
+            "other": 0
+          }
+        },
+        "mirror": {
+          "1": {
+            "creation": 0,
+            "hit": 36,
+            "other": 0
+          },
+          "2": {
+            "creation": 0,
+            "hit": 36,
+            "other": 0
+          }
+        }
+      }
+    },
+    "late": {
+      "packages": {
+        "S1": {
+          "name": "analyze_20261212_09_19_41UTC",
+          "submitted": "2026-12-12T09:19:41.844+00:00",
+          "completed_by": "2026-12-12T09:21:30.650+00:00"
+        },
+        "S2": {
+          "name": "analyze_20261212_09_21_35UTC",
+          "submitted": "2026-12-12T09:21:35.872+00:00",
+          "completed_by": "2026-12-12T09:21:41.988+00:00"
+        }
+      },
+      "created": "2026-12-12T09:19:07.077418Z",
+      "started": [
+        {
+          "started": "2026-12-12T09:18:56.26425145Z",
+          "ready": "2026-12-12T09:19:06.497+00:00"
+        },
+        {
+          "started": "2026-12-12T09:24:05.539409453Z",
+          "ready": "2026-12-12T09:24:18.661+00:00"
+        }
+      ],
+      "windows": {
+        "initial": [
+          "2026-12-12T09:21:46.649024Z",
+          "2026-12-12T09:22:28.278+00:00"
+        ],
+        "early": [
+          "2026-12-12T09:23:03.576071Z",
+          "2026-12-12T09:23:41.911+00:00"
+        ],
+        "late": [
+          "2026-12-12T09:24:19.143228Z",
+          "2026-12-12T09:24:59.631+00:00"
+        ],
+        "mirror": [
+          "2026-12-12T09:25:01.901107Z",
+          "2026-12-12T09:25:08.810+00:00"
+        ]
+      },
+      "alias": {
+        "window": [
+          "2026-12-12T09:23:03.898162Z",
+          "2026-12-12T09:23:05.236+00:00"
+        ],
+        "alias_sql": "@{AUTO_PARAMETER='AUTO'} SELECT COUNT(*) AS paired_count FROM Choice c JOIN Choice d ON c.A=d.A AND c.B=d.B WHERE d.Id BETWEEN @lo AND @hi",
+        "counts": {
+          "1": {
+            "creation": 6,
+            "hit": 0,
+            "other": 0
+          },
+          "2": {
+            "creation": 0,
+            "hit": 6,
+            "other": 0
+          }
+        },
+        "paths": {
+          "4S1": "Choice(10)+ChoiceByA(100)",
+          "4S2": "Choice(10)+ChoiceByA(100)",
+          "5S1": "Choice(10)+ChoiceByB(50000)",
+          "5S2": "Choice(10)+ChoiceByA(100)",
+          "9S1": "Choice(10)+ChoiceByB(50000)",
+          "9S2": "Choice(10)+ChoiceByA(100)"
+        }
+      },
+      "profile_plan_signals": {
+        "initial": {
+          "1": {
+            "creation": 252,
+            "hit": 0,
+            "other": 0
+          },
+          "2": {
+            "creation": 0,
+            "hit": 252,
+            "other": 0
+          }
+        },
+        "early": {
+          "1": {
+            "creation": 0,
+            "hit": 252,
+            "other": 0
+          },
+          "2": {
+            "creation": 0,
+            "hit": 252,
+            "other": 0
+          }
+        },
+        "late": {
+          "1": {
+            "creation": 252,
+            "hit": 0,
+            "other": 0
+          },
+          "2": {
+            "creation": 0,
+            "hit": 252,
+            "other": 0
+          }
+        },
+        "mirror": {
+          "1": {
+            "creation": 0,
+            "hit": 36,
+            "other": 0
+          },
+          "2": {
+            "creation": 0,
+            "hit": 36,
+            "other": 0
+          }
+        }
+      }
+    }
+  },
+  "procedure": [
+    "Use the two source files in ndv-index-choice-20261212. Start two independent local servers at the same image digest, each with a fresh GoogleSQL database. Use the same DDL, S1 and S2 DML and distribution checks. Commit each DML separately. Wait for both seeds at each stage before submitting ANALYZE on both. Set ALLOW_GC=false for each manual package after creation.",
+    "At each phase wait for both servers before making queries. Use a new multiplexed session per phase. Check server start time, database creation time, DDL, pinned catalog entries and S2 data. Run batches 1 and 2 on each server in three phases. Initial has neither server restarted. Early restarts the early server only. Late restarts the late server only, leaving early running. For mirror, apply the mirror updates and run only batch 3. No new ANALYZE after S2.",
+    "Within each batch iterate cases then versions, with S1, S2, S1, S2 per combination. The earlier matrix iterated versions then cases. Use explicit QueryOptions and the SQL and INT64 bindings in the fixture. Run PLAN then PROFILE on the same strong read-only transaction per capture.",
+    "Each nonblank cell in the new arms represents two captures with matching normalized plans, scan targets, totals and results. Each pattern lists targets in plan order and the rows scanned for each. Blank cells denote batches outside that phase. Times are UTC. Each window runs from the first transaction read timestamp to the client observation of the last response.",
+    "During the early phase, also run one new session per server with the output alias paired_count for dual/AUTO/param. Use the same bounds and package order at v4, v5 and v9. Each alias execution adds a PLAN and PROFILE pair. The 24 alias pairs are separate from the 3168 pairs in the matrix. A creation count records query_plan_creation_time and a hit count records query_plan_cached=true."
+  ],
+  "matched_pairs": 3168,
+  "patterns": {
+    "P1": "ChoiceByA(10)+Choice(5)",
+    "P2": "ChoiceByB(5000)+Choice(5)",
+    "P3": "Choice(10)+ChoiceByA(100)",
+    "P4": "Choice(10)+ChoiceByB(50000)",
+    "P5": "ChoiceByA(10000)+Choice(11)",
+    "P6": "ChoiceByB(10000)+Choice(11)",
+    "P7": "Choice(10000)",
+    "P8": "ChoiceByA(10000)+ChoiceByB(50000)",
+    "P9": "ChoiceByA(10000)+ChoiceByA(100)",
+    "P10": "ChoiceByA(11)+Choice(11)",
+    "P11": "ChoiceByB(11)+Choice(11)",
+    "P12": "Matched(10)+MatchedByB(100)",
+    "P13": "Matched(10)+MatchedByA(100)",
+    "P14": "MatchedByA(10000)+MatchedByB(100)",
+    "P15": "MatchedByA(10000)+MatchedByA(100)",
+    "P16": "Choice(10)+ChoiceByA(50000)",
+    "P17": "Choice(10)+ChoiceByB(100)",
+    "P18": "ChoiceByA(10000)+ChoiceByB(100)",
+    "P19": "ChoiceByA(10000)+ChoiceByA(50000)"
+  },
+  "checks": {
+    "compared": "Ordered planNodes excluding executionStats. Access paths compare ordered scan targets and their corresponding scanned row counts.",
+    "by_phase": {
+      "initial": {
+        "settings": 252,
+        "plan_differences": 0,
+        "scan_differences": 0
+      },
+      "early": {
+        "settings": 252,
+        "plan_differences": 72,
+        "scan_differences": 72
+      },
+      "late": {
+        "settings": 252,
+        "plan_differences": 0,
+        "scan_differences": 0
+      },
+      "mirror": {
+        "settings": 36,
+        "plan_differences": 0,
+        "scan_differences": 0
+      }
+    },
+    "summary": "Both servers changed the same settings on restart. The sets of changed normalized plans and changed scan paths also matched."
+  }
+}

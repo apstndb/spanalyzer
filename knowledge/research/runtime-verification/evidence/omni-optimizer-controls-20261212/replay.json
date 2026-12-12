@@ -1,0 +1,319 @@
+{
+  "date_jst": "2026-12-12",
+  "managed": "Enterprise regional-asia-northeast1",
+  "omni": {
+    "kind": "omni",
+    "version": "2026.r6.1",
+    "image_digest": "sha256:74127626211574f815c09b5cda709ad20edbf9806925ece768e3b7148e821f2c",
+    "source": "runtime_targets"
+  },
+  "google_sql_fixture": "fixture.json",
+  "postgresql_ddl": [
+    "CREATE TABLE Docs(Id bigint NOT NULL, K varchar(16) NOT NULL, G bigint NOT NULL, V bigint NOT NULL, PRIMARY KEY(Id))",
+    "CREATE INDEX ByK ON Docs(K) INCLUDE(G)",
+    "CREATE INDEX ByG ON Docs(G)",
+    "CREATE TABLE KeysT(Id bigint NOT NULL, G bigint NOT NULL, PRIMARY KEY(Id))",
+    "CREATE INDEX KeysByG ON KeysT(G)"
+  ],
+  "tiny_ddl": [
+    "CREATE TABLE tiny (id INT64 NOT NULL,k INT64) PRIMARY KEY (id)",
+    "CREATE TABLE tiny (id bigint NOT NULL,k bigint,PRIMARY KEY(id))"
+  ],
+  "tiny_insert": "INSERT INTO tiny(id,k) VALUES(1,1),(2,1),(3,2)",
+  "package_retention": [
+    "ALTER STATISTICS <name> SET OPTIONS (allow_gc=false)",
+    "ALTER STATISTICS spanner.\"<name>\" SET OPTIONS (allow_gc=false)"
+  ],
+  "order": "Within each block, iterate SQL in file order then package/API version/hint settings in order. Zero means no version hint. Add OPTIMIZER_VERSION=n to any existing statement options or prefix the statement with @{OPTIMIZER_VERSION=n}. For PostgreSQL replace THEN RETURN with RETURNING and @{...} with /*@...*/ and use the combined hint in postgresql_combined_hint when both options appear.",
+  "blocks": [
+    {
+      "section": "main",
+      "first_id": 0,
+      "sql": {
+        "bare": "SELECT COUNT(*) FROM Docs WHERE G=1",
+        "derived": "SELECT COUNT(*) FROM (SELECT G FROM Docs) x WHERE G=1",
+        "cte": "WITH X AS (SELECT G FROM Docs) SELECT COUNT(*) FROM X l JOIN KeysT s ON l.G=s.G",
+        "wrap": "WITH X AS (SELECT COUNT(*) AS n FROM Docs l JOIN KeysT s ON l.G=s.G) SELECT n FROM X",
+        "unused": "WITH X AS (SELECT G FROM Docs) SELECT COUNT(*) FROM Docs WHERE G=1",
+        "sub": "SELECT Id FROM Docs WHERE G IN (SELECT G FROM KeysT)",
+        "upd": "UPDATE Docs SET V=1 WHERE G=1 THEN RETURN Id",
+        "upd-in": "UPDATE Docs SET V=1 WHERE G IN (SELECT G FROM KeysT) THEN RETURN Id",
+        "del": "DELETE FROM Docs WHERE G=1 THEN RETURN Id",
+        "del-in": "DELETE FROM Docs WHERE G IN (SELECT G FROM KeysT) THEN RETURN Id",
+        "insert": "INSERT INTO Docs(Id,K,G,V) VALUES (20000,'zz',1,0) THEN RETURN Id",
+        "used": "WITH X AS (SELECT G FROM Docs) SELECT COUNT(*) FROM X WHERE G=1"
+      },
+      "settings": [
+        "small/4/0",
+        "small/5/0",
+        "small/6/0",
+        "small/4/5",
+        "small/5/5",
+        "small/6/5",
+        "small/5/4",
+        "small/5/6",
+        "full/4/0",
+        "full/5/0",
+        "full/6/0",
+        "full/4/5",
+        "full/5/5",
+        "full/6/5",
+        "full/5/4",
+        "full/5/6"
+      ]
+    },
+    {
+      "section": "main",
+      "first_id": 192,
+      "sql": {
+        "eq-off": "@{AUTO_PARAMETER='OFF'} SELECT Id FROM Docs WHERE K='k01234'",
+        "eq-default": "SELECT Id FROM Docs WHERE K='k01234'",
+        "noncover-off": "@{AUTO_PARAMETER='OFF'} SELECT Id,V FROM Docs WHERE K='k01234'",
+        "noncover-default": "SELECT Id,V FROM Docs WHERE K='k01234'",
+        "payload-off": "@{AUTO_PARAMETER='OFF'} SELECT Id,V FROM Docs WHERE G=111",
+        "payload-default": "SELECT Id,V FROM Docs WHERE G=111"
+      },
+      "settings": [
+        "small/1/0",
+        "small/2/0",
+        "small/3/0",
+        "small/4/0",
+        "small/5/0",
+        "small/6/0",
+        "small/7/0",
+        "small/8/0",
+        "small/9/0",
+        "small/5/5",
+        "small/5/0",
+        "small/5/5",
+        "full/1/0",
+        "full/2/0",
+        "full/3/0",
+        "full/4/0",
+        "full/5/0",
+        "full/6/0",
+        "full/7/0",
+        "full/8/0",
+        "full/9/0",
+        "full/5/5",
+        "full/5/0",
+        "full/5/5"
+      ]
+    },
+    {
+      "section": "tiny",
+      "first_id": 0,
+      "sql": {
+        "plain": "SELECT COUNT(*) FROM tiny",
+        "used": "WITH X AS (SELECT * FROM tiny) SELECT COUNT(*) FROM X",
+        "unused": "WITH X AS (SELECT * FROM tiny) SELECT COUNT(*) FROM tiny",
+        "join": "WITH X AS (SELECT * FROM tiny) SELECT COUNT(*) FROM X a JOIN tiny b ON a.id=b.id",
+        "twice": "WITH X AS (SELECT * FROM tiny) SELECT COUNT(*) FROM X a JOIN X b ON a.id=b.id",
+        "nested": "SELECT COUNT(*) FROM (SELECT * FROM tiny) t"
+      },
+      "settings": [
+        "full/4/0",
+        "omit/4/0",
+        "full/5/0",
+        "omit/5/0",
+        "full/6/0",
+        "omit/6/0",
+        "full/5/5",
+        "omit/5/5",
+        "full/4/5",
+        "omit/4/5",
+        "full/5/4",
+        "omit/5/4"
+      ]
+    }
+  ],
+  "runs": {
+    "managed-gsql": {
+      "first_plan_utc": "2026-12-12T01:29:17.053952Z",
+      "last_profile_utc": "2026-12-12T01:32:40.774886Z",
+      "packages": {
+        "full": "analyze_20261212_01_27_41UTC",
+        "small": "analyze_20261212_01_27_20UTC"
+      },
+      "pairs": 408,
+      "errors": 0,
+      "omitted_package_responses": {
+        "blank": 24,
+        "small": 12
+      },
+      "deleted_not_found_utc": "2026-12-12T01:32:51Z"
+    },
+    "omni-gsql": {
+      "first_plan_utc": "2026-12-12T01:27:19.731867Z",
+      "last_profile_utc": "2026-12-12T01:29:24.4608Z",
+      "packages": {
+        "full": "analyze_20261212_01_27_03UTC",
+        "small": "analyze_20261212_01_25_04UTC"
+      },
+      "pairs": 408,
+      "errors": 0,
+      "omitted_package_responses": {
+        "full": 36
+      }
+    },
+    "omni-pg": {
+      "first_plan_utc": "2026-12-12T01:43:15.271679Z",
+      "last_profile_utc": "2026-12-12T01:44:29.589474Z",
+      "packages": {
+        "full": "analyze_20261212_01_42_56UTC",
+        "small": "analyze_20261212_01_40_32UTC"
+      },
+      "pairs": 408,
+      "errors": 0,
+      "omitted_package_responses": {
+        "blank": 36
+      }
+    }
+  },
+  "comparisons": {
+    "gsql": {
+      "effective_differences": 0,
+      "targets_differences": 16,
+      "scanned_differences": 16,
+      "rows_differences": 0,
+      "affected_differences": 0,
+      "result_differences": 0,
+      "profile_hash_differences": 68,
+      "same_targets_different_serialize_result_position_in_relational_node_order": [
+        {
+          "query": "upd",
+          "managed_zero_based": 3,
+          "omni_zero_based": 1,
+          "n": 16
+        },
+        {
+          "query": "upd-in",
+          "managed_zero_based": 2,
+          "omni_zero_based": 1,
+          "n": 5
+        },
+        {
+          "query": "upd-in",
+          "managed_zero_based": 9,
+          "omni_zero_based": 1,
+          "n": 5
+        },
+        {
+          "query": "del",
+          "managed_zero_based": 3,
+          "omni_zero_based": 1,
+          "n": 16
+        },
+        {
+          "query": "del-in",
+          "managed_zero_based": 2,
+          "omni_zero_based": 1,
+          "n": 5
+        },
+        {
+          "query": "del-in",
+          "managed_zero_based": 9,
+          "omni_zero_based": 1,
+          "n": 5
+        }
+      ]
+    }
+  },
+  "managed_pg_aborted_seed": {
+    "phase": "INSERT INTO Docs with literal VALUES rows 11 through 4000",
+    "small": "analyze_20261212_01_27_05UTC",
+    "error": "DeadlineExceeded, transaction outcome unknown",
+    "comparison_pairs": 0,
+    "deleted_not_found_utc": "2026-12-12T01:30:40Z",
+    "supported_versions_before_seed": {
+      "rows": [
+        [
+          "1",
+          "2019-06-18",
+          false
+        ],
+        [
+          "2",
+          "2020-03-01",
+          false
+        ],
+        [
+          "3",
+          "2021-08-01",
+          false
+        ],
+        [
+          "4",
+          "2022-03-01",
+          false
+        ],
+        [
+          "5",
+          "2022-07-15",
+          false
+        ],
+        [
+          "6",
+          "2023-09-05",
+          false
+        ],
+        [
+          "7",
+          "2024-05-03",
+          false
+        ],
+        [
+          "8",
+          "2024-09-23",
+          false
+        ],
+        [
+          "9",
+          "2026-04-09",
+          true
+        ]
+      ],
+      "sql": "SELECT version, release_date, is_default FROM spanner_sys.supported_optimizer_versions ORDER BY version"
+    },
+    "seed_check": {
+      "rows": [
+        [
+          "10",
+          "10",
+          "10",
+          "0",
+          "k00001",
+          "k00010"
+        ]
+      ],
+      "sql": "SELECT COUNT(*),COUNT(DISTINCT K),COUNT(DISTINCT G),SUM(V),MIN(K),MAX(K) FROM Docs"
+    },
+    "omni_replay_append_batches": [
+      3990,
+      4000,
+      4000
+    ],
+    "matching_omni_pg_rows": [
+      "seed_check",
+      "supported_versions_before_seed"
+    ]
+  },
+  "normalized_plan": "Hash the ordered planNodes array after removing executionStats at each node and sorting JSON object keys. Compare the PROFILEs of corresponding runs.",
+  "postgresql_combined_hint": "/*@OPTIMIZER_VERSION=5, AUTO_PARAMETER=OFF*/",
+  "omni_pg_hint_preflight": {
+    "api": "4",
+    "package": "full",
+    "attempts": [
+      {
+        "sql": "/*@OPTIMIZER_VERSION='5',AUTO_PARAMETER='OFF'*/ SELECT Id,V FROM Docs WHERE K='k01234'",
+        "effective": null,
+        "error": "spanner: code = \"InvalidArgument\", desc = \"Invalid syntax for hint \\\"optimizer_version\\\"\""
+      },
+      {
+        "sql": "/*@OPTIMIZER_VERSION=5, AUTO_PARAMETER=OFF*/ SELECT Id,V FROM Docs WHERE K='k01234'",
+        "effective": "5",
+        "error": ""
+      }
+    ]
+  }
+}

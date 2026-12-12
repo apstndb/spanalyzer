@@ -1,0 +1,285 @@
+case,version,joins,create_batch,batch_scan,restored,targets,result_count,scanned,distributed_apply_execution,order_preserving
+matrix/apply/key/none/all,8,Distributed Cross Apply/Cross Apply,g,g,,driving/detailrows,64,128,Row,
+matrix/apply/key/none/all,9,Distributed Cross Apply/Cross Apply,g,g,,driving/detailrows,64,128,Row,
+matrix/apply/id/none/all,8,Distributed Cross Apply/Cross Apply,"g,id","g,id",,driving/detailrows,64,128,Row,
+matrix/apply/id/none/all,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id",id,driving/detailrows,64,128,Batch,
+matrix/apply/wide/none/all,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+matrix/apply/wide/none/all,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id","id,label,n,pad",driving/detailrows,64,128,Batch,
+matrix/apply/wide/none/sort,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,true
+matrix/apply/wide/none/sort,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,true
+matrix/apply/wide/none/first,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+matrix/apply/wide/none/first,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+matrix/apply/wide/none/limit,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,7,71,Row,
+matrix/apply/wide/none/limit,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id","id,label,n,pad",driving/detailrows,7,71,Batch,
+matrix/apply/pad/none/all,8,Distributed Cross Apply/Cross Apply,"g,pad","g,pad",,driving/detailrows,64,128,Row,
+matrix/apply/pad/none/all,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id",pad,driving/detailrows,64,128,Batch,
+matrix/apply/num/none/all,8,Distributed Cross Apply/Cross Apply,"g,n","g,n",,driving/detailrows,64,128,Row,
+matrix/apply/num/none/all,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id",n,driving/detailrows,64,128,Batch,
+matrix/apply/derived/none/all,8,Distributed Cross Apply/Cross Apply,"g,pad","g,pad",,driving/detailrows,64,128,Row,
+matrix/apply/derived/none/all,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id",pad,driving/detailrows,64,128,Batch,
+matrix/apply/joined/none/all,8,Distributed Cross Apply/Cross Apply,"g,pad","g,pad",,driving/detailrows,64,128,Row,
+matrix/apply/joined/none/all,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id",pad,driving/detailrows,64,128,Batch,
+matrix/apply/key/num/all,8,Distributed Cross Apply/Cross Apply,"g,n","g,n",,driving/detailrows,32,128,Row,
+matrix/apply/key/num/all,9,Distributed Cross Apply/Cross Apply,"g,n","g,n",,driving/detailrows,32,128,Row,
+matrix/apply/wide/num/all,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,32,128,Row,
+matrix/apply/wide/num/all,9,Distributed Cross Apply/Cross Apply,"g,n,__row_id","g,n,__row_id","id,label,pad",driving/detailrows,32,128,Batch,
+matrix/apply/wide/num/sort,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,32,128,Row,true
+matrix/apply/wide/num/sort,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,32,128,Row,true
+matrix/apply/wide/num/first,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+matrix/apply/wide/num/first,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+matrix/apply/wide/num/limit,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,7,77,Row,
+matrix/apply/wide/num/limit,9,Distributed Cross Apply/Cross Apply,"g,n,__row_id","g,n,__row_id","id,label,pad",driving/detailrows,7,77,Batch,
+matrix/apply/key/pad/all,8,Distributed Cross Apply/Cross Apply,"g,pad","g,pad",,driving/detailrows,16,128,Row,
+matrix/apply/key/pad/all,9,Distributed Cross Apply/Cross Apply,"g,pad","g,pad",,driving/detailrows,16,128,Row,
+matrix/apply/wide/pad/all,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,16,128,Row,
+matrix/apply/wide/pad/all,9,Distributed Cross Apply/Cross Apply,"g,pad,__row_id","g,pad,__row_id","id,label,n",driving/detailrows,16,128,Batch,
+matrix/apply/wide/pad/sort,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,16,128,Row,true
+matrix/apply/wide/pad/sort,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,16,128,Row,true
+matrix/apply/wide/pad/first,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+matrix/apply/wide/pad/first,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+matrix/apply/wide/pad/limit,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,7,89,Row,
+matrix/apply/wide/pad/limit,9,Distributed Cross Apply/Cross Apply,"g,pad,__row_id","g,pad,__row_id","id,label,n",driving/detailrows,7,89,Batch,
+matrix/apply/key/pair/all,8,Distributed Cross Apply/Cross Apply,"g,n,pad","g,n,pad",,driving/detailrows,16,128,Row,
+matrix/apply/key/pair/all,9,Distributed Cross Apply/Cross Apply,"g,n,pad","g,n,pad",,driving/detailrows,16,128,Row,
+matrix/apply/wide/pair/all,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,16,128,Row,
+matrix/apply/wide/pair/all,9,Distributed Cross Apply/Cross Apply,"g,n,pad,__row_id","g,n,pad,__row_id","id,label",driving/detailrows,16,128,Batch,
+matrix/apply/wide/pair/sort,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,16,128,Row,true
+matrix/apply/wide/pair/sort,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,16,128,Row,true
+matrix/apply/wide/pair/first,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+matrix/apply/wide/pair/first,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+matrix/apply/wide/pair/limit,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,7,89,Row,
+matrix/apply/wide/pair/limit,9,Distributed Cross Apply/Cross Apply,"g,n,pad,__row_id","g,n,pad,__row_id","id,label",driving/detailrows,7,89,Batch,
+matrix/apply/key/expr/all,8,Distributed Cross Apply/Cross Apply,"g,pad","g,pad",,driving/detailrows,64,128,Row,
+matrix/apply/key/expr/all,9,Distributed Cross Apply/Cross Apply,"g,pad","g,pad",,driving/detailrows,64,128,Row,
+matrix/apply/wide/expr/all,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+matrix/apply/wide/expr/all,9,Distributed Cross Apply/Cross Apply,"g,pad,__row_id","g,pad,__row_id","id,label,n",driving/detailrows,64,128,Batch,
+matrix/apply/wide/expr/sort,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,true
+matrix/apply/wide/expr/sort,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,true
+matrix/apply/wide/expr/first,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+matrix/apply/wide/expr/first,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+matrix/apply/wide/expr/limit,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,7,71,Row,
+matrix/apply/wide/expr/limit,9,Distributed Cross Apply/Cross Apply,"g,pad,__row_id","g,pad,__row_id","id,label,n",driving/detailrows,7,71,Batch,
+matrix/apply/key/mixed/all,8,Distributed Cross Apply/Cross Apply,"g,n","g,n",,driving/detailrows,54,128,Row,
+matrix/apply/key/mixed/all,9,Distributed Cross Apply/Cross Apply,"g,n","g,n",,driving/detailrows,54,128,Row,
+matrix/apply/wide/mixed/all,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,54,128,Row,
+matrix/apply/wide/mixed/all,9,Distributed Cross Apply/Cross Apply,"g,n,__row_id","g,n,__row_id","id,label,pad",driving/detailrows,54,128,Batch,
+matrix/apply/wide/mixed/sort,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,54,128,Row,true
+matrix/apply/wide/mixed/sort,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,54,128,Row,true
+matrix/apply/wide/mixed/first,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,77,Row,true
+matrix/apply/wide/mixed/first,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,77,Row,true
+matrix/apply/wide/mixed/limit,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,7,71,Row,
+matrix/apply/wide/mixed/limit,9,Distributed Cross Apply/Cross Apply,"g,n,__row_id","g,n,__row_id","id,label,pad",driving/detailrows,7,71,Batch,
+matrix/auto/key/none/all,8,Distributed Cross Apply/Cross Apply,g,g,,driving/detailrows,64,128,Row,
+matrix/auto/key/none/all,9,Distributed Cross Apply/Cross Apply,g,g,,driving/detailrows,64,128,Row,
+matrix/auto/id/none/all,8,Distributed Cross Apply/Cross Apply,"g,id","g,id",,driving/detailrows,64,128,Row,
+matrix/auto/id/none/all,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id",id,driving/detailrows,64,128,Batch,
+matrix/auto/wide/none/all,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+matrix/auto/wide/none/all,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id","id,label,n,pad",driving/detailrows,64,128,Batch,
+matrix/auto/wide/none/sort,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,true
+matrix/auto/wide/none/sort,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,true
+matrix/auto/wide/none/first,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+matrix/auto/wide/none/first,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+matrix/auto/wide/none/limit,8,Hash Join,,,,driving/detailrows,7,66,,
+matrix/auto/wide/none/limit,9,Hash Join,,,,driving/detailrows,7,66,,
+matrix/auto/pad/none/all,8,Distributed Cross Apply/Cross Apply,"g,pad","g,pad",,driving/detailrows,64,128,Row,
+matrix/auto/pad/none/all,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id",pad,driving/detailrows,64,128,Batch,
+matrix/auto/num/none/all,8,Distributed Cross Apply/Cross Apply,"g,n","g,n",,driving/detailrows,64,128,Row,
+matrix/auto/num/none/all,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id",n,driving/detailrows,64,128,Batch,
+matrix/auto/derived/none/all,8,Distributed Cross Apply/Cross Apply,"g,pad","g,pad",,driving/detailrows,64,128,Row,
+matrix/auto/derived/none/all,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id",pad,driving/detailrows,64,128,Batch,
+matrix/auto/joined/none/all,8,Distributed Cross Apply/Cross Apply,"g,pad","g,pad",,driving/detailrows,64,128,Row,
+matrix/auto/joined/none/all,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id",pad,driving/detailrows,64,128,Batch,
+matrix/auto/key/num/all,8,Distributed Cross Apply/Cross Apply,"g,n","g,n",,driving/detailrows,32,128,Row,
+matrix/auto/key/num/all,9,Distributed Cross Apply/Cross Apply,"g,n","g,n",,driving/detailrows,32,128,Row,
+matrix/auto/wide/num/all,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,32,128,Row,
+matrix/auto/wide/num/all,9,Distributed Cross Apply/Cross Apply,"g,n,__row_id","g,n,__row_id","id,label,pad",driving/detailrows,32,128,Batch,
+matrix/auto/wide/num/sort,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,32,128,Row,true
+matrix/auto/wide/num/sort,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,32,128,Row,true
+matrix/auto/wide/num/first,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+matrix/auto/wide/num/first,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+matrix/auto/wide/num/limit,8,Hash Join,,,,driving/detailrows,7,68,,
+matrix/auto/wide/num/limit,9,Hash Join,,,,driving/detailrows,7,68,,
+matrix/auto/key/pad/all,8,Distributed Cross Apply/Cross Apply,"g,pad","g,pad",,driving/detailrows,16,128,Row,
+matrix/auto/key/pad/all,9,Distributed Cross Apply/Cross Apply,"g,pad","g,pad",,driving/detailrows,16,128,Row,
+matrix/auto/wide/pad/all,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,16,128,Row,
+matrix/auto/wide/pad/all,9,Distributed Cross Apply/Cross Apply,"g,pad,__row_id","g,pad,__row_id","id,label,n",driving/detailrows,16,128,Batch,
+matrix/auto/wide/pad/sort,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,16,128,Row,true
+matrix/auto/wide/pad/sort,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,16,128,Row,true
+matrix/auto/wide/pad/first,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+matrix/auto/wide/pad/first,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+matrix/auto/wide/pad/limit,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,7,89,Row,
+matrix/auto/wide/pad/limit,9,Distributed Cross Apply/Cross Apply,"g,pad,__row_id","g,pad,__row_id","id,label,n",driving/detailrows,7,89,Batch,
+matrix/auto/key/pair/all,8,Distributed Cross Apply/Cross Apply,"g,n,pad","g,n,pad",,driving/detailrows,16,128,Row,
+matrix/auto/key/pair/all,9,Distributed Cross Apply/Cross Apply,"g,n,pad","g,n,pad",,driving/detailrows,16,128,Row,
+matrix/auto/wide/pair/all,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,16,128,Row,
+matrix/auto/wide/pair/all,9,Distributed Cross Apply/Cross Apply,"g,n,pad,__row_id","g,n,pad,__row_id","id,label",driving/detailrows,16,128,Batch,
+matrix/auto/wide/pair/sort,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,16,128,Row,true
+matrix/auto/wide/pair/sort,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,16,128,Row,true
+matrix/auto/wide/pair/first,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+matrix/auto/wide/pair/first,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+matrix/auto/wide/pair/limit,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,7,89,Row,
+matrix/auto/wide/pair/limit,9,Distributed Cross Apply/Cross Apply,"g,n,pad,__row_id","g,n,pad,__row_id","id,label",driving/detailrows,7,89,Batch,
+matrix/auto/key/expr/all,8,Distributed Cross Apply/Cross Apply,"g,pad","g,pad",,driving/detailrows,64,128,Row,
+matrix/auto/key/expr/all,9,Distributed Cross Apply/Cross Apply,"g,pad","g,pad",,driving/detailrows,64,128,Row,
+matrix/auto/wide/expr/all,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+matrix/auto/wide/expr/all,9,Distributed Cross Apply/Cross Apply,"g,pad,__row_id","g,pad,__row_id","id,label,n",driving/detailrows,64,128,Batch,
+matrix/auto/wide/expr/sort,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,true
+matrix/auto/wide/expr/sort,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,true
+matrix/auto/wide/expr/first,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+matrix/auto/wide/expr/first,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+matrix/auto/wide/expr/limit,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,7,71,Row,
+matrix/auto/wide/expr/limit,9,Distributed Cross Apply/Cross Apply,"g,pad,__row_id","g,pad,__row_id","id,label,n",driving/detailrows,7,71,Batch,
+matrix/auto/key/mixed/all,8,Distributed Cross Apply/Cross Apply,"g,n","g,n",,driving/detailrows,54,128,Row,
+matrix/auto/key/mixed/all,9,Distributed Cross Apply/Cross Apply,"g,n","g,n",,driving/detailrows,54,128,Row,
+matrix/auto/wide/mixed/all,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,54,128,Row,
+matrix/auto/wide/mixed/all,9,Distributed Cross Apply/Cross Apply,"g,n,__row_id","g,n,__row_id","id,label,pad",driving/detailrows,54,128,Batch,
+matrix/auto/wide/mixed/sort,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,54,128,Row,true
+matrix/auto/wide/mixed/sort,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,54,128,Row,true
+matrix/auto/wide/mixed/first,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,77,Row,true
+matrix/auto/wide/mixed/first,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,77,Row,true
+matrix/auto/wide/mixed/limit,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,7,71,Row,
+matrix/auto/wide/mixed/limit,9,Distributed Cross Apply/Cross Apply,"g,n,__row_id","g,n,__row_id","id,label,pad",driving/detailrows,7,71,Batch,
+matrix/hash/wide/none/all,8,Hash Join,,,,driving/detailrows,64,1088,,
+matrix/hash/wide/none/all,9,Hash Join,,,,driving/detailrows,64,1088,,
+matrix/hash/wide/num/all,8,Hash Join,,,,driving/detailrows,32,1088,,
+matrix/hash/wide/num/all,9,Hash Join,,,,driving/detailrows,32,1088,,
+matrix/hash/wide/pad/all,8,Hash Join,,,,driving/detailrows,16,1088,,
+matrix/hash/wide/pad/all,9,Hash Join,,,,driving/detailrows,16,1088,,
+matrix/hash/wide/pair/all,8,Hash Join,,,,driving/detailrows,16,1088,,
+matrix/hash/wide/pair/all,9,Hash Join,,,,driving/detailrows,16,1088,,
+matrix/hash/wide/expr/all,8,Hash Join,,,,driving/detailrows,64,1088,,
+matrix/hash/wide/expr/all,9,Hash Join,,,,driving/detailrows,64,1088,,
+matrix/hash/wide/mixed/all,8,Hash Join,,,,driving/detailrows,54,1088,,
+matrix/hash/wide/mixed/all,9,Hash Join,,,,driving/detailrows,54,1088,,
+matrix/single/wide/none/all,8,Cross Apply,,,,driving/detailrows,64,128,,
+matrix/single/wide/none/all,9,Cross Apply,,,,driving/detailrows,64,128,,
+matrix/single/wide/num/all,8,Cross Apply,,,,driving/detailrows,32,128,,
+matrix/single/wide/num/all,9,Cross Apply,,,,driving/detailrows,32,128,,
+matrix/single/wide/pad/all,8,Cross Apply,,,,driving/detailrows,16,128,,
+matrix/single/wide/pad/all,9,Cross Apply,,,,driving/detailrows,16,128,,
+matrix/single/wide/pair/all,8,Cross Apply,,,,driving/detailrows,16,128,,
+matrix/single/wide/pair/all,9,Cross Apply,,,,driving/detailrows,16,128,,
+matrix/single/wide/expr/all,8,Cross Apply,,,,driving/detailrows,64,128,,
+matrix/single/wide/expr/all,9,Cross Apply,,,,driving/detailrows,64,128,,
+matrix/single/wide/mixed/all,8,Cross Apply,,,,driving/detailrows,54,128,,
+matrix/single/wide/mixed/all,9,Cross Apply,,,,driving/detailrows,54,128,,
+extra/auto/wide/none/natural/all,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,true
+extra/auto/wide/none/natural/all,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,true
+extra/apply/wide/none/natural/all,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,true
+extra/apply/wide/none/natural/all,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,true
+extra/auto/wide/none/natural/7,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+extra/auto/wide/none/natural/7,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+extra/apply/wide/none/natural/7,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+extra/apply/wide/none/natural/7,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+extra/auto/wide/none/natural/64,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,64,128,Row,true
+extra/auto/wide/none/natural/64,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,64,128,Row,true
+extra/apply/wide/none/natural/64,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,64,128,Row,true
+extra/apply/wide/none/natural/64,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,64,128,Row,true
+extra/auto/wide/none/natural/1000,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,64,128,Row,true
+extra/auto/wide/none/natural/1000,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,64,128,Row,true
+extra/apply/wide/none/natural/1000,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,64,128,Row,true
+extra/apply/wide/none/natural/1000,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,64,128,Row,true
+extra/auto/wide/none/reverse/all,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id","id,label,n,pad",driving/detailrows,64,128,Batch,
+extra/auto/wide/none/reverse/all,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+extra/apply/wide/none/reverse/all,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id","id,label,n,pad",driving/detailrows,64,128,Batch,
+extra/apply/wide/none/reverse/all,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+extra/auto/wide/none/reverse/7,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+extra/auto/wide/none/reverse/7,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+extra/apply/wide/none/reverse/7,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+extra/apply/wide/none/reverse/7,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+extra/auto/wide/none/reverse/64,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,
+extra/auto/wide/none/reverse/64,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+extra/apply/wide/none/reverse/64,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,
+extra/apply/wide/none/reverse/64,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+extra/auto/wide/none/reverse/1000,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,
+extra/auto/wide/none/reverse/1000,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+extra/apply/wide/none/reverse/1000,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,
+extra/apply/wide/none/reverse/1000,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+extra/auto/wide/none/right/all,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id","id,label,n,pad",driving/detailrows,64,128,Batch,
+extra/auto/wide/none/right/all,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+extra/apply/wide/none/right/all,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id","id,label,n,pad",driving/detailrows,64,128,Batch,
+extra/apply/wide/none/right/all,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+extra/auto/wide/none/right/7,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+extra/auto/wide/none/right/7,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+extra/apply/wide/none/right/7,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+extra/apply/wide/none/right/7,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+extra/auto/wide/none/right/64,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,
+extra/auto/wide/none/right/64,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+extra/apply/wide/none/right/64,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,
+extra/apply/wide/none/right/64,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+extra/auto/wide/none/right/1000,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,
+extra/auto/wide/none/right/1000,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+extra/apply/wide/none/right/1000,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,
+extra/apply/wide/none/right/1000,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+extra/auto/wide/none/padorder/all,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id","id,label,n,pad",driving/detailrows,64,128,Batch,
+extra/auto/wide/none/padorder/all,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+extra/apply/wide/none/padorder/all,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id","id,label,n,pad",driving/detailrows,64,128,Batch,
+extra/apply/wide/none/padorder/all,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+extra/auto/wide/none/padorder/7,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+extra/auto/wide/none/padorder/7,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+extra/apply/wide/none/padorder/7,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+extra/apply/wide/none/padorder/7,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+extra/auto/wide/none/padorder/64,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,
+extra/auto/wide/none/padorder/64,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+extra/apply/wide/none/padorder/64,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,
+extra/apply/wide/none/padorder/64,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+extra/auto/wide/none/padorder/1000,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,
+extra/auto/wide/none/padorder/1000,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+extra/apply/wide/none/padorder/1000,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,
+extra/apply/wide/none/padorder/1000,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+extra/auto/wide/none/calc/all,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,true
+extra/auto/wide/none/calc/all,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,true
+extra/apply/wide/none/calc/all,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,true
+extra/apply/wide/none/calc/all,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,true
+extra/auto/wide/none/calc/7,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+extra/auto/wide/none/calc/7,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+extra/apply/wide/none/calc/7,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+extra/apply/wide/none/calc/7,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,7,72,Row,true
+extra/auto/wide/none/calc/64,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,64,128,Row,true
+extra/auto/wide/none/calc/64,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,64,128,Row,true
+extra/apply/wide/none/calc/64,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,64,128,Row,true
+extra/apply/wide/none/calc/64,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,64,128,Row,true
+extra/auto/wide/none/calc/1000,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,64,128,Row,true
+extra/auto/wide/none/calc/1000,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,64,128,Row,true
+extra/apply/wide/none/calc/1000,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,64,128,Row,true
+extra/apply/wide/none/calc/1000,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id,__row_key_id",,driving/detailrows,64,128,Row,true
+extra/auto/wide/none/nonsort/all,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id","id,label,n,pad",driving/detailrows,64,128,Batch,
+extra/auto/wide/none/nonsort/all,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+extra/apply/wide/none/nonsort/all,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id","id,label,n,pad",driving/detailrows,64,128,Batch,
+extra/apply/wide/none/nonsort/all,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+extra/auto/wide/none/nonsort/7,9,Hash Join,,,,driving/detailrows,7,66,,
+extra/auto/wide/none/nonsort/7,8,Hash Join,,,,driving/detailrows,7,66,,
+extra/apply/wide/none/nonsort/7,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id","id,label,n,pad",driving/detailrows,7,71,Batch,
+extra/apply/wide/none/nonsort/7,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,7,71,Row,
+extra/auto/wide/none/nonsort/64,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id","id,label,n,pad",driving/detailrows,64,128,Batch,
+extra/auto/wide/none/nonsort/64,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+extra/apply/wide/none/nonsort/64,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id","id,label,n,pad",driving/detailrows,64,128,Batch,
+extra/apply/wide/none/nonsort/64,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+extra/auto/wide/none/nonsort/1000,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id","id,label,n,pad",driving/detailrows,64,128,Batch,
+extra/auto/wide/none/nonsort/1000,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+extra/apply/wide/none/nonsort/1000,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id","id,label,n,pad",driving/detailrows,64,128,Batch,
+extra/apply/wide/none/nonsort/1000,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+hints/auto/ROW/wide/none/asc,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,true
+hints/auto/ROW/wide/none/asc,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,true
+hints/auto/ROW/wide/none/desc,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad",,driving/detailrows,64,128,Row,
+hints/auto/ROW/wide/none/desc,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad",,driving/detailrows,64,128,Row,
+hints/auto/ROW/wide/none/all,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad",,driving/detailrows,64,128,Row,
+hints/auto/ROW/wide/none/all,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad",,driving/detailrows,64,128,Row,
+hints/auto/BATCH/wide/none/asc,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,true
+hints/auto/BATCH/wide/none/asc,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,true
+hints/auto/BATCH/wide/none/desc,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Batch,
+hints/auto/BATCH/wide/none/desc,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id","id,label,n,pad",driving/detailrows,64,128,Batch,
+hints/auto/BATCH/wide/none/all,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+hints/auto/BATCH/wide/none/all,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id","id,label,n,pad",driving/detailrows,64,128,Batch,
+hints/apply/ROW/wide/none/asc,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,true
+hints/apply/ROW/wide/none/asc,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,true
+hints/apply/ROW/wide/none/desc,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad",,driving/detailrows,64,128,Row,
+hints/apply/ROW/wide/none/desc,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad",,driving/detailrows,64,128,Row,
+hints/apply/ROW/wide/none/all,8,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad",,driving/detailrows,64,128,Row,
+hints/apply/ROW/wide/none/all,9,Distributed Cross Apply/Cross Apply,v2.Batch,"g,id,label,n,pad",,driving/detailrows,64,128,Row,
+hints/apply/BATCH/wide/none/asc,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,true
+hints/apply/BATCH/wide/none/asc,9,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad,__row_id","g,id,label,n,pad,__row_id",,driving/detailrows,64,128,Row,true
+hints/apply/BATCH/wide/none/desc,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Batch,
+hints/apply/BATCH/wide/none/desc,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id","id,label,n,pad",driving/detailrows,64,128,Batch,
+hints/apply/BATCH/wide/none/all,8,Distributed Cross Apply/Cross Apply,"g,id,label,n,pad","g,id,label,n,pad",,driving/detailrows,64,128,Row,
+hints/apply/BATCH/wide/none/all,9,Distributed Cross Apply/Cross Apply,"g,__row_id","g,__row_id","id,label,n,pad",driving/detailrows,64,128,Batch,

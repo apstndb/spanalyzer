@@ -1,0 +1,30 @@
+#!/bin/sh
+# Run with sh from the repository root. Use a fresh local directory.
+set -eu
+repo=$PWD
+src=$repo/knowledge/research/runtime-verification/evidence/omni-large-in-20261212
+mkdir -p "$repo/.tmp"
+work=$(mktemp -d "$repo/.tmp/large-in.XXXXXXXX")
+printf 'Local experiment directory %s\n' "$work"
+cp "$src/probe.go.txt" "$work/probe.go"
+cp "$src/report.py.txt" "$work/report.py"
+python3 - "$work" "$repo" <<'PY'
+from pathlib import Path
+import sys,json
+d,repo=map(Path,sys.argv[1:])
+target=repo/'cmd/spanner-query-gen/large_in_local_test.go'
+assert not target.exists()
+(d/'overlay.json').write_text(json.dumps({'Replace':{str(target):str(d/'probe.go')}}))
+PY
+go test -c -overlay="$work/overlay.json" -o "$work/probe.test" ./cmd/spanner-query-gen
+cd "$work"
+unset SPANNER_EMULATOR_HOST SPANNER_OPTIMIZER_VERSION SPANNER_OPTIMIZER_STATISTICS_PACKAGE REVERSE_IN
+export DOCKER_DEFAULT_PLATFORM=linux/arm64
+for run in first repeat; do
+  mkdir "$run"
+  cp "$src/pins.json" "$run/pins.json"
+  export OMNI_ANALYZE_ARTIFACTS="$work/$run"
+  if [ "$run" = repeat ]; then export REVERSE_IN=yes; fi
+  ./probe.test -test.v -test.run '^TestRepeatedIN$' -test.timeout=23m
+done
+python3 report.py --from-raw

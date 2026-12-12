@@ -5,6 +5,12 @@ description: A managed Spanner and Omni replay isolates a v4 to v5 change in the
 tags: [managed-spanner, spanner-omni, optimizer, statistics, query-plan, profile]
 status: draft
 sources:
+  - id: restart-json
+    resource: evidence/ndv-index-choice-20261212/crossover.json
+    title: Server start times, alias control and paired scan patterns
+  - id: restart-csv
+    resource: evidence/ndv-index-choice-20261212/crossover.csv
+    title: Per-setting comparison before and after each restart
   - id: inputs
     resource: evidence/ndv-index-choice-20261212/fixture.json
     title: DDL, ordered seed transactions, distribution checks, SQL and bindings
@@ -24,7 +30,7 @@ sources:
 
 # How column distributions change index choice in a self-join
 
-Managed Spanner and Spanner Omni both switched the inner index when we alternated statistics packages at optimizer v5. At v4 the same query chose `ChoiceByA` under both packages. All four v4 and v5 combinations counted **50 matching pairs**. The difference was how many index entries the join read to find them.
+Managed Spanner and Spanner Omni both switched the inner index when we alternated statistics packages at optimizer v5. At v4 the same query chose `ChoiceByA` under both packages in the original runs. A [two-server replay](#same-packages-across-staggered-restarts) found that v4 also switched indexes after an Omni restart. All four v4 and v5 combinations counted **50 matching pairs**. The difference was how many index entries the join read to find them.
 
 On December 12, 2026 JST we ran this GoogleSQL query on managed Spanner (Enterprise, `regional-asia-northeast1`) and Omni `2026.r4-lts.3` and `2026.r6.1` (Linux arm64). We bound `@lo = 1` and `@hi = 10` as INT64. Neither index was forced.
 
@@ -48,7 +54,7 @@ The [v5 release history](https://docs.cloud.google.com/spanner/docs/query-optimi
 ## Where the boundary changes
 
 - **Reverse the live data.** Restoring the first distribution without rebuilding either package reversed the scan advantage. At v5 and v9 the parameterized query read 110 rows with `S1` and 50,010 with `S2`. At v4 both read 50,010 through `ChoiceByA`.
-- **Match the frequency of the value 1.** In `Matched`, both `A = 1` and `B = 1` matched ten rows in either seed. The other values still had different distributions. At **v4**, managed already chose `MatchedByB` for `S1` and `MatchedByA` for `S2`. Omni r6.1 did the same. Omni LTS chose `MatchedByA` under both packages. Every v4 run read 110 rows for a count of 10. At v5 and v9 all three runtimes chose B for `S1` and A for `S2` with explicitly bound parameters.
+- **Match the frequency of the value 1.** In `Matched`, both `A = 1` and `B = 1` matched ten rows in either seed. The other values still had different distributions. At **v4**, managed already chose `MatchedByB` for `S1` and `MatchedByA` for `S2`. The original Omni r6.1 run did the same. LTS chose `MatchedByA` under both packages. The [restart experiment](#same-packages-across-staggered-restarts) reproduced both patterns on r6.1. Every v4 run read 110 rows for a count of 10. At v5 and v9 all three runtimes chose B for `S1` and A for `S2` with explicitly bound parameters.
 - **Remove the join.** For `SELECT Id,Payload FROM Choice WHERE A=@a AND B=@b` with both values set to 1 on the second distribution, every tested version and package used `ChoiceByA` and read 15 rows, including five base-table fetches.
 - **Filter on the trailing key alone.** With a forced index and `Id BETWEEN 5000 AND 5010`, v4–v6 scanned all 10,000 index entries. At v7–v9 all three runtimes scanned just 11 entries when the package came from a seed with two distinct leading values (`ChoiceByA` with `S1`, `ChoiceByB` with `S2`). The opposite package still gave 10,000. Each plan also read 11 base rows.
 
@@ -61,9 +67,35 @@ With `BETWEEN 1 AND 10` and `AUTO_PARAMETER='OFF'` or `'AUTO'`, the v5 plan on t
 | OFF or AUTO | 50,010 | 60,000 | 110 | 10,100 |
 | ON | 50,010 | 50,010 | 110 | 110 |
 
-On `Choice` the same outer-scan difference persisted through v9. The frequency control differed. For `Matched` at v9 with `S1` and literal OFF or AUTO, r6.1 matched managed at 110 rows while LTS read 10,100. Each runtime built its own packages, so this observation alone cannot distinguish a release difference from variation in the sampled statistics. With `ON` both engines showed generated parameters in the outer seek. Explicitly bound queries used the ten-row outer scan under all three settings. These observations cover the measured deployments and seeds. They do not establish why the optimizers costed the literal plans differently.
+On `Choice` the same outer-scan difference persisted through v9. The frequency control differed. For `Matched` at v9 with `S1` and literal OFF or AUTO, the original r6.1 run matched managed at 110 rows while LTS read 10,100. Fresh r6.1 servers also read 10,100 before restart. These measurements do not isolate a release difference. With `ON` both engines showed generated parameters in the outer seek. Explicitly bound queries used the ten-row outer scan under all three settings. These observations cover the measured deployments and seeds. They do not establish why the optimizers costed the literal plans differently.
+
+## Same packages across staggered restarts
+
+On Omni `2026.r6.1`, the v4 to v5 change in the bound `Choice` join depended on when we measured it. Two independent GoogleSQL servers reproduced the original result before either restarted, reading 110 rows at v4 with either package and 50,010 with `S1` at v5. We then restarted only one server without rebuilding either package. At v4 with `S1`, the restarted server switched to `ChoiceByB` and read 50,010 rows, whereas the server left running kept `ChoiceByA` and read 110. Both returned a count of 50.
+
+| Servers restarted so far | First server, v4 S1 | Second server, v4 S1 | Different plans across servers |
+| --- | ---: | ---: | ---: |
+| Neither | A, 110 | A, 110 | 0 of 252 |
+| First only | B, 50,010 | A, 110 | 72 of 252 |
+| Both | B, 50,010 | B, 50,010 | 0 of 252 |
+
+A and B denote the inner index. The figures include the ten outer rows. In all three phases, the bound `dual/AUTO/param` query scanned 110 rows with S2 at v4 through v9. With S1 it scanned 50,010 at v5 through v9. After both restarts, reversing the live distribution without rebuilding either package gave 110 rows with S1 and 50,010 with S2 even at v4.
+
+We added the output alias `paired_count` to the same query and repeated the join in a new session on each server. On both servers, the first `PROFILE` for each version and package reported `query_plan_creation_time`, and the v4 difference with `S1` persisted. Reuse of the earlier cached query plan alone cannot explain this result. The optimizer's estimates remain private. No managed restart was tested.
+
+Each server changed the same 72 settings on restart. Those settings comprised 40 direct lookups, 22 `Choice` joins and 10 `Matched` joins. For example, with either package the v5 bound `direct/AUTO/param` lookup went from 15 reads to a 10,000-row table scan. With S1 the v9 literal `dual/AUTO/literal` join dropped from 60,000 to 50,010 reads. The v4 bound `matched/dual/AUTO/param` join switched from `MatchedByA` to `MatchedByB` while reading 110 rows both times.
+
+The initial runs matched the earlier r6.1 scan paths in 244 of 252 settings. All eight differences were on `Matched` with S1. Both servers initially reproduced the LTS pattern in those eight settings. At v4, all six combinations of parameterization and binding used `MatchedByA`. At v9, literal OFF and AUTO read 10,100 rows. After restart, the same image showed the other pattern in those settings. The observed v4 to v5 boundary on `Choice` applies to the original runs and these initial measurements. The version history does not guarantee that boundary.
+
+### Replay the two servers
+
+Use the original [fixture](evidence/ndv-index-choice-20261212/fixture.json) on two new local servers. Run batches 1 and 2 in each phase, synchronizing before each phase and using a fresh session. Iterate cases before versions in this replay, reversing the original loop nesting. Keep the original S1, S2, S1, S2 order. Stop and start each server once, preserving its databases. Run batch 3 only after both restarts and the mirror updates.
+
+The [server windows, alias control and scan patterns](evidence/ndv-index-choice-20261212/crossover.json) accompany the [comparison by setting](evidence/ndv-index-choice-20261212/crossover.csv). The first part of each measurement column identifies the server and the second identifies the phase. Each of the 3,168 main captures and 24 alias captures paired PLAN with PROFILE in one strong read-only transaction. We checked normalized plans, reported packages and versions, complete result multisets and scan counts. No new statistics package was requested after the S2 build.
 
 ## Reproduction and checks
+
+The following procedure and totals cover the original three runtimes before the separate restart experiment.
 
 1. Use an empty GoogleSQL database per runtime. Apply the [fixture](evidence/ndv-index-choice-20261212/fixture.json) DDL and run each listed DML statement in its own transaction. The two tables each have an `Id` primary key, reciprocal covering indexes on `A` and `B`, and a 128-character payload.
 2. After each of the `S1` and `S2` seed phases, verify the counts and run `ANALYZE`. Compare `INFORMATION_SCHEMA.SPANNER_STATISTICS` before and after each operation. Keep the new `analyze_*` name and run `ALTER STATISTICS <name> SET OPTIONS (allow_gc=false)`. Ignore any concurrent `auto_*` entry.

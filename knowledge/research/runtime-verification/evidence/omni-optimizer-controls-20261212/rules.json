@@ -1,0 +1,2143 @@
+{
+  "runtime": {
+    "kind": "omni",
+    "version": "2026.r6.1",
+    "image_digest": "sha256:74127626211574f815c09b5cda709ad20edbf9806925ece768e3b7148e821f2c",
+    "source": "runtime_targets"
+  },
+  "seed": {
+    "row_count": 10000,
+    "ids": "1 through 10000 inclusive",
+    "columns": [
+      "id",
+      "a",
+      "b",
+      "payload"
+    ],
+    "S1": "Both tables. a=1 through id 5000, then 1000. b=1+(id-1)%1000. payload is 128 lowercase x characters.",
+    "S2": "Swap a and b for all alpha rows. Leave bravo unchanged.",
+    "S3": "Swap a and b for all bravo rows. Leave alpha unchanged.",
+    "batches": "Mutation API, four commits per changed table, 2500 rows each in ascending id order. S1 through S10 each use ANALYZE then ALTER STATISTICS to set ALLOW_GC=false. No ANALYZE at the live reset.",
+    "S4": "Restore bravo to its S1 distribution.",
+    "S5": "Restore alpha to its S1 distribution.",
+    "S6": "Analyze again with no row writes.",
+    "S7": "Swap bravo to its S3 distribution.",
+    "live": "Restore alpha to S3 before rerun. Do not analyze until the stable block.",
+    "S8_S9_S10": "Analyze three times on unchanged S3 data. Retain each package before the next build.",
+    "S11_S12_S13": "No further changes to the data. Run three ANALYZE statements in separate operations, then retain each with a separate ALTER STATISTICS. Open a fresh session for each direction in the fresh block.",
+    "S14_S19": "No writes. Run six separate ANALYZE operations, waiting 18 seconds after S15 completes and 61 seconds after S17 completes. Then retain all six before replaying the gaps block in two new sessions.",
+    "ordering": "Main and guard on S3 live data before S4. Rerun and direct after restoring S3 data. Stable after S10. Fresh after S13. Gaps after S19."
+  },
+  "databases": {
+    "gsql": {
+      "ddl": [
+        "CREATE TABLE alpha (id INT64 NOT NULL,a INT64 NOT NULL,b INT64 NOT NULL,payload STRING(256) NOT NULL) PRIMARY KEY(id)",
+        "CREATE INDEX alphabya ON alpha(a) STORING(b)",
+        "CREATE INDEX alphabyb ON alpha(b) STORING(a)",
+        "CREATE TABLE bravo (id INT64 NOT NULL,a INT64 NOT NULL,b INT64 NOT NULL,payload STRING(256) NOT NULL) PRIMARY KEY(id)",
+        "CREATE INDEX bravobya ON bravo(a) STORING(b)",
+        "CREATE INDEX bravobyb ON bravo(b) STORING(a)"
+      ],
+      "packages": {
+        "S1": "analyze_20261212_07_38_41UTC",
+        "S2": "analyze_20261212_07_40_31UTC",
+        "S3": "analyze_20261212_07_40_42UTC",
+        "S4": "analyze_20261212_07_42_08UTC",
+        "S5": "analyze_20261212_07_42_19UTC",
+        "S6": "analyze_20261212_07_42_29UTC",
+        "S7": "analyze_20261212_07_42_40UTC",
+        "S8": "analyze_20261212_07_44_28UTC",
+        "S9": "analyze_20261212_07_44_38UTC",
+        "S10": "analyze_20261212_07_44_48UTC",
+        "S11": "analyze_20261212_07_45_30UTC",
+        "S12": "analyze_20261212_07_45_37UTC",
+        "S13": "analyze_20261212_07_45_43UTC",
+        "S14": "analyze_20261212_07_46_47UTC",
+        "S15": "analyze_20261212_07_46_55UTC",
+        "S16": "analyze_20261212_07_47_21UTC",
+        "S17": "analyze_20261212_07_47_30UTC",
+        "S18": "analyze_20261212_07_48_39UTC",
+        "S19": "analyze_20261212_07_48_45UTC"
+      },
+      "checks": {
+        "S1-alpha": [
+          "10000",
+          "2",
+          "1000",
+          "1",
+          "1000",
+          "1",
+          "1000",
+          "5000",
+          "10",
+          "5"
+        ],
+        "S1-bravo": [
+          "10000",
+          "2",
+          "1000",
+          "1",
+          "1000",
+          "1",
+          "1000",
+          "5000",
+          "10",
+          "5"
+        ],
+        "S2-alpha": [
+          "10000",
+          "1000",
+          "2",
+          "1",
+          "1000",
+          "1",
+          "1000",
+          "10",
+          "5000",
+          "5"
+        ],
+        "S2-bravo": [
+          "10000",
+          "2",
+          "1000",
+          "1",
+          "1000",
+          "1",
+          "1000",
+          "5000",
+          "10",
+          "5"
+        ],
+        "S3-alpha": [
+          "10000",
+          "1000",
+          "2",
+          "1",
+          "1000",
+          "1",
+          "1000",
+          "10",
+          "5000",
+          "5"
+        ],
+        "S3-bravo": [
+          "10000",
+          "1000",
+          "2",
+          "1",
+          "1000",
+          "1",
+          "1000",
+          "10",
+          "5000",
+          "5"
+        ]
+      },
+      "catalog_before_queries": "SELECT package_name,allow_gc FROM information_schema.spanner_statistics ORDER BY package_name",
+      "check_sql": "SELECT COUNT(*),COUNT(DISTINCT a),COUNT(DISTINCT b),MIN(a),MAX(a),MIN(b),MAX(b),SUM(CASE WHEN a=1 THEN 1 ELSE 0 END),SUM(CASE WHEN b=1 THEN 1 ELSE 0 END),SUM(CASE WHEN a=1 AND b=1 THEN 1 ELSE 0 END) FROM {table}",
+      "analyze": {
+        "S1": [
+          "2026-12-12T07:38:41.743+00:00",
+          "2026-12-12T07:40:27.134+00:00"
+        ],
+        "S2": [
+          "2026-12-12T07:40:31.689+00:00",
+          "2026-12-12T07:40:37.774+00:00"
+        ],
+        "S3": [
+          "2026-12-12T07:40:42.404+00:00",
+          "2026-12-12T07:40:48.489+00:00"
+        ],
+        "S4": [
+          "2026-12-12T07:42:08.967+00:00",
+          "2026-12-12T07:42:15.051+00:00"
+        ],
+        "S5": [
+          "2026-12-12T07:42:19.485+00:00",
+          "2026-12-12T07:42:25.569+00:00"
+        ],
+        "S6": [
+          "2026-12-12T07:42:29.717+00:00",
+          "2026-12-12T07:42:35.802+00:00"
+        ],
+        "S7": [
+          "2026-12-12T07:42:40.389+00:00",
+          "2026-12-12T07:42:46.474+00:00"
+        ],
+        "S8": [
+          "2026-12-12T07:44:28.244+00:00",
+          "2026-12-12T07:44:34.357+00:00"
+        ],
+        "S9": [
+          "2026-12-12T07:44:38.476+00:00",
+          "2026-12-12T07:44:44.553+00:00"
+        ],
+        "S10": [
+          "2026-12-12T07:44:48.676+00:00",
+          "2026-12-12T07:44:54.763+00:00"
+        ],
+        "S11": [
+          "2026-12-12T07:45:30.815+00:00",
+          "2026-12-12T07:45:36.931+00:00"
+        ],
+        "S12": [
+          "2026-12-12T07:45:36.965+00:00",
+          "2026-12-12T07:45:43.056+00:00"
+        ],
+        "S13": [
+          "2026-12-12T07:45:43.088+00:00",
+          "2026-12-12T07:45:49.192+00:00"
+        ],
+        "S14": [
+          "2026-12-12T07:46:46.940+00:00",
+          "2026-12-12T07:46:55.176+00:00"
+        ],
+        "S15": [
+          "2026-12-12T07:46:55.211+00:00",
+          "2026-12-12T07:47:03.545+00:00"
+        ],
+        "S16": [
+          "2026-12-12T07:47:21.693+00:00",
+          "2026-12-12T07:47:30.052+00:00"
+        ],
+        "S17": [
+          "2026-12-12T07:47:30.116+00:00",
+          "2026-12-12T07:47:38.283+00:00"
+        ],
+        "S18": [
+          "2026-12-12T07:48:39.331+00:00",
+          "2026-12-12T07:48:45.418+00:00"
+        ],
+        "S19": [
+          "2026-12-12T07:48:45.441+00:00",
+          "2026-12-12T07:48:51.520+00:00"
+        ]
+      }
+    },
+    "pg": {
+      "ddl": [
+        "CREATE TABLE alpha (id bigint NOT NULL,a bigint NOT NULL,b bigint NOT NULL,payload varchar(256) NOT NULL, PRIMARY KEY(id))",
+        "CREATE INDEX alphabya ON alpha(a) INCLUDE(b)",
+        "CREATE INDEX alphabyb ON alpha(b) INCLUDE(a)",
+        "CREATE TABLE bravo (id bigint NOT NULL,a bigint NOT NULL,b bigint NOT NULL,payload varchar(256) NOT NULL, PRIMARY KEY(id))",
+        "CREATE INDEX bravobya ON bravo(a) INCLUDE(b)",
+        "CREATE INDEX bravobyb ON bravo(b) INCLUDE(a)"
+      ],
+      "packages": {
+        "S1": "analyze_20261212_07_38_41UTC",
+        "S2": "analyze_20261212_07_40_23UTC",
+        "S3": "analyze_20261212_07_40_34UTC",
+        "S4": "analyze_20261212_07_42_08UTC",
+        "S5": "analyze_20261212_07_42_19UTC",
+        "S6": "analyze_20261212_07_42_29UTC",
+        "S7": "analyze_20261212_07_42_40UTC",
+        "S8": "analyze_20261212_07_44_28UTC",
+        "S9": "analyze_20261212_07_44_38UTC",
+        "S10": "analyze_20261212_07_44_48UTC",
+        "S11": "analyze_20261212_07_45_30UTC",
+        "S12": "analyze_20261212_07_45_37UTC",
+        "S13": "analyze_20261212_07_45_43UTC",
+        "S14": "analyze_20261212_07_46_47UTC",
+        "S15": "analyze_20261212_07_46_53UTC",
+        "S16": "analyze_20261212_07_47_17UTC",
+        "S17": "analyze_20261212_07_47_26UTC",
+        "S18": "analyze_20261212_07_48_35UTC",
+        "S19": "analyze_20261212_07_48_43UTC"
+      },
+      "checks": {
+        "S1-alpha": [
+          "10000",
+          "2",
+          "1000",
+          "1",
+          "1000",
+          "1",
+          "1000",
+          "5000",
+          "10",
+          "5"
+        ],
+        "S1-bravo": [
+          "10000",
+          "2",
+          "1000",
+          "1",
+          "1000",
+          "1",
+          "1000",
+          "5000",
+          "10",
+          "5"
+        ],
+        "S2-alpha": [
+          "10000",
+          "1000",
+          "2",
+          "1",
+          "1000",
+          "1",
+          "1000",
+          "10",
+          "5000",
+          "5"
+        ],
+        "S2-bravo": [
+          "10000",
+          "2",
+          "1000",
+          "1",
+          "1000",
+          "1",
+          "1000",
+          "5000",
+          "10",
+          "5"
+        ],
+        "S3-alpha": [
+          "10000",
+          "1000",
+          "2",
+          "1",
+          "1000",
+          "1",
+          "1000",
+          "10",
+          "5000",
+          "5"
+        ],
+        "S3-bravo": [
+          "10000",
+          "1000",
+          "2",
+          "1",
+          "1000",
+          "1",
+          "1000",
+          "10",
+          "5000",
+          "5"
+        ]
+      },
+      "catalog_before_queries": "SELECT package_name,allow_gc FROM information_schema.spanner_statistics ORDER BY package_name",
+      "check_sql": "SELECT COUNT(*),COUNT(DISTINCT a),COUNT(DISTINCT b),MIN(a),MAX(a),MIN(b),MAX(b),SUM(CASE WHEN a=1 THEN 1 ELSE 0 END),SUM(CASE WHEN b=1 THEN 1 ELSE 0 END),SUM(CASE WHEN a=1 AND b=1 THEN 1 ELSE 0 END) FROM {table}",
+      "analyze": {
+        "S1": [
+          "2026-12-12T07:38:41.807+00:00",
+          "2026-12-12T07:40:19.082+00:00"
+        ],
+        "S2": [
+          "2026-12-12T07:40:23.731+00:00",
+          "2026-12-12T07:40:29.821+00:00"
+        ],
+        "S3": [
+          "2026-12-12T07:40:34.421+00:00",
+          "2026-12-12T07:40:40.513+00:00"
+        ],
+        "S4": [
+          "2026-12-12T07:42:08.962+00:00",
+          "2026-12-12T07:42:15.051+00:00"
+        ],
+        "S5": [
+          "2026-12-12T07:42:19.505+00:00",
+          "2026-12-12T07:42:25.573+00:00"
+        ],
+        "S6": [
+          "2026-12-12T07:42:29.715+00:00",
+          "2026-12-12T07:42:35.801+00:00"
+        ],
+        "S7": [
+          "2026-12-12T07:42:40.408+00:00",
+          "2026-12-12T07:42:46.488+00:00"
+        ],
+        "S8": [
+          "2026-12-12T07:44:28.244+00:00",
+          "2026-12-12T07:44:34.357+00:00"
+        ],
+        "S9": [
+          "2026-12-12T07:44:38.476+00:00",
+          "2026-12-12T07:44:44.553+00:00"
+        ],
+        "S10": [
+          "2026-12-12T07:44:48.683+00:00",
+          "2026-12-12T07:44:54.763+00:00"
+        ],
+        "S11": [
+          "2026-12-12T07:45:30.815+00:00",
+          "2026-12-12T07:45:36.930+00:00"
+        ],
+        "S12": [
+          "2026-12-12T07:45:36.965+00:00",
+          "2026-12-12T07:45:43.064+00:00"
+        ],
+        "S13": [
+          "2026-12-12T07:45:43.093+00:00",
+          "2026-12-12T07:45:49.192+00:00"
+        ],
+        "S14": [
+          "2026-12-12T07:46:46.939+00:00",
+          "2026-12-12T07:46:53.156+00:00"
+        ],
+        "S15": [
+          "2026-12-12T07:46:53.215+00:00",
+          "2026-12-12T07:46:59.331+00:00"
+        ],
+        "S16": [
+          "2026-12-12T07:47:17.380+00:00",
+          "2026-12-12T07:47:25.731+00:00"
+        ],
+        "S17": [
+          "2026-12-12T07:47:25.995+00:00",
+          "2026-12-12T07:47:34.384+00:00"
+        ],
+        "S18": [
+          "2026-12-12T07:48:35.437+00:00",
+          "2026-12-12T07:48:43.553+00:00"
+        ],
+        "S19": [
+          "2026-12-12T07:48:43.586+00:00",
+          "2026-12-12T07:48:49.663+00:00"
+        ]
+      }
+    }
+  },
+  "blocks": {
+    "main": {
+      "sequence": [
+        "S1",
+        "S2",
+        "S3",
+        "S2",
+        "S1",
+        "S3"
+      ],
+      "versions": [
+        1,
+        2,
+        4,
+        5,
+        9
+      ]
+    },
+    "guard": {
+      "sequence": [
+        "S1",
+        "S3",
+        "S1",
+        "S3"
+      ],
+      "versions": [
+        1,
+        4,
+        5,
+        9
+      ]
+    },
+    "rerun": {
+      "sequence": [
+        "S1",
+        "S5",
+        "S6",
+        "S2",
+        "S4",
+        "S7",
+        "S3",
+        "S7",
+        "S4",
+        "S2",
+        "S6",
+        "S5",
+        "S1",
+        "S3"
+      ],
+      "versions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        9
+      ]
+    },
+    "direct": {
+      "sequence": [
+        "S5",
+        "S6",
+        "S1",
+        "S2",
+        "S4",
+        "S7",
+        "S3",
+        "S6",
+        "S5"
+      ],
+      "versions": [
+        1,
+        4,
+        5,
+        9
+      ]
+    },
+    "stable": {
+      "sequence": [
+        "S5",
+        "S6",
+        "S8",
+        "S9",
+        "S10",
+        "S3",
+        "S10",
+        "S9",
+        "S8",
+        "S6",
+        "S5",
+        "S3"
+      ],
+      "versions": [
+        1,
+        5,
+        9
+      ]
+    },
+    "fresh": {
+      "sequence": [
+        "S13",
+        "S12",
+        "S11",
+        "S10",
+        "S9",
+        "S8",
+        "S6",
+        "S5",
+        "S5",
+        "S6",
+        "S8",
+        "S9",
+        "S10",
+        "S11",
+        "S12",
+        "S13"
+      ],
+      "versions": [
+        1,
+        5,
+        9
+      ]
+    },
+    "gaps": {
+      "sequence": [
+        "S19",
+        "S18",
+        "S17",
+        "S16",
+        "S15",
+        "S14",
+        "S13",
+        "S11",
+        "S11",
+        "S13",
+        "S14",
+        "S15",
+        "S16",
+        "S17",
+        "S18",
+        "S19"
+      ],
+      "versions": [
+        1,
+        5,
+        9
+      ]
+    }
+  },
+  "cases": {
+    "alpha-bound": {
+      "gsql": [
+        "SELECT id FROM alpha WHERE a=@p1 AND b=@p2",
+        [
+          1,
+          1
+        ]
+      ],
+      "pg": [
+        "SELECT id FROM alpha WHERE a=$1 AND b=$2",
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    "alpha-literal": {
+      "gsql": [
+        "SELECT id FROM alpha WHERE a=1 AND b=1",
+        []
+      ],
+      "pg": [
+        "SELECT id FROM alpha WHERE a=1 AND b=1",
+        []
+      ]
+    },
+    "alpha-reversed": {
+      "gsql": [
+        "SELECT id FROM alpha WHERE b=@p2 AND a=@p1",
+        [
+          1,
+          1
+        ]
+      ],
+      "pg": [
+        "SELECT id FROM alpha WHERE b=$2 AND a=$1",
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    "alpha-off": {
+      "gsql": [
+        "@{AUTO_PARAMETER='OFF'} SELECT id FROM alpha WHERE a=1 AND b=1",
+        []
+      ],
+      "pg": [
+        "/*@AUTO_PARAMETER=OFF*/ SELECT id FROM alpha WHERE a=1 AND b=1",
+        []
+      ]
+    },
+    "bravo-bound": {
+      "gsql": [
+        "SELECT id FROM bravo WHERE a=@p1 AND b=@p2",
+        [
+          1,
+          1
+        ]
+      ],
+      "pg": [
+        "SELECT id FROM bravo WHERE a=$1 AND b=$2",
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    "bravo-literal": {
+      "gsql": [
+        "SELECT id FROM bravo WHERE a=1 AND b=1",
+        []
+      ],
+      "pg": [
+        "SELECT id FROM bravo WHERE a=1 AND b=1",
+        []
+      ]
+    },
+    "bravo-reversed": {
+      "gsql": [
+        "SELECT id FROM bravo WHERE b=@p2 AND a=@p1",
+        [
+          1,
+          1
+        ]
+      ],
+      "pg": [
+        "SELECT id FROM bravo WHERE b=$2 AND a=$1",
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    "bravo-off": {
+      "gsql": [
+        "@{AUTO_PARAMETER='OFF'} SELECT id FROM bravo WHERE a=1 AND b=1",
+        []
+      ],
+      "pg": [
+        "/*@AUTO_PARAMETER=OFF*/ SELECT id FROM bravo WHERE a=1 AND b=1",
+        []
+      ]
+    },
+    "union-alpha": {
+      "gsql": [
+        "SELECT id FROM alpha WHERE a=@p1 AND b=@p2 UNION ALL SELECT id FROM bravo WHERE a=@p1 AND b=@p2",
+        [
+          1,
+          1
+        ]
+      ],
+      "pg": [
+        "SELECT id FROM alpha WHERE a=$1 AND b=$2 UNION ALL SELECT id FROM bravo WHERE a=$1 AND b=$2",
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    "join-alpha": {
+      "gsql": [
+        "SELECT x.id FROM alpha x JOIN bravo y ON x.id=y.id WHERE x.a=@p1 AND x.b=@p2 AND y.a=@p1 AND y.b=@p2",
+        [
+          1,
+          1
+        ]
+      ],
+      "pg": [
+        "SELECT x.id FROM alpha x JOIN bravo y ON x.id=y.id WHERE x.a=$1 AND x.b=$2 AND y.a=$1 AND y.b=$2",
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    "payload-alpha": {
+      "gsql": [
+        "SELECT id,LENGTH(payload) FROM alpha WHERE a=@p1 AND b=@p2 UNION ALL SELECT id,LENGTH(payload) FROM bravo WHERE a=@p1 AND b=@p2",
+        [
+          1,
+          1
+        ]
+      ],
+      "pg": [
+        "SELECT id,LENGTH(payload) FROM alpha WHERE a=$1 AND b=$2 UNION ALL SELECT id,LENGTH(payload) FROM bravo WHERE a=$1 AND b=$2",
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    "twin-alpha": {
+      "gsql": [
+        "SELECT COUNT(*) FROM alpha x JOIN bravo y ON x.a=y.a AND x.b=y.b WHERE x.id BETWEEN @p1 AND @p2",
+        [
+          1,
+          10
+        ]
+      ],
+      "pg": [
+        "SELECT COUNT(*) FROM alpha x JOIN bravo y ON x.a=y.a AND x.b=y.b WHERE x.id BETWEEN $1 AND $2",
+        [
+          1,
+          10
+        ]
+      ]
+    },
+    "union-bravo": {
+      "gsql": [
+        "SELECT id FROM bravo WHERE a=@p1 AND b=@p2 UNION ALL SELECT id FROM alpha WHERE a=@p1 AND b=@p2",
+        [
+          1,
+          1
+        ]
+      ],
+      "pg": [
+        "SELECT id FROM bravo WHERE a=$1 AND b=$2 UNION ALL SELECT id FROM alpha WHERE a=$1 AND b=$2",
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    "join-bravo": {
+      "gsql": [
+        "SELECT x.id FROM bravo x JOIN alpha y ON x.id=y.id WHERE x.a=@p1 AND x.b=@p2 AND y.a=@p1 AND y.b=@p2",
+        [
+          1,
+          1
+        ]
+      ],
+      "pg": [
+        "SELECT x.id FROM bravo x JOIN alpha y ON x.id=y.id WHERE x.a=$1 AND x.b=$2 AND y.a=$1 AND y.b=$2",
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    "payload-bravo": {
+      "gsql": [
+        "SELECT id,LENGTH(payload) FROM bravo WHERE a=@p1 AND b=@p2 UNION ALL SELECT id,LENGTH(payload) FROM alpha WHERE a=@p1 AND b=@p2",
+        [
+          1,
+          1
+        ]
+      ],
+      "pg": [
+        "SELECT id,LENGTH(payload) FROM bravo WHERE a=$1 AND b=$2 UNION ALL SELECT id,LENGTH(payload) FROM alpha WHERE a=$1 AND b=$2",
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    "twin-bravo": {
+      "gsql": [
+        "SELECT COUNT(*) FROM bravo x JOIN alpha y ON x.a=y.a AND x.b=y.b WHERE x.id BETWEEN @p1 AND @p2",
+        [
+          1,
+          10
+        ]
+      ],
+      "pg": [
+        "SELECT COUNT(*) FROM bravo x JOIN alpha y ON x.a=y.a AND x.b=y.b WHERE x.id BETWEEN $1 AND $2",
+        [
+          1,
+          10
+        ]
+      ]
+    },
+    "repeated": {
+      "gsql": [
+        "SELECT id FROM alpha WHERE a=@p1 AND b=@p2 AND a=@p1",
+        [
+          1,
+          1
+        ]
+      ],
+      "pg": [
+        "SELECT id FROM alpha WHERE a=$1 AND b=$2 AND a=$1",
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    "distinct": {
+      "gsql": [
+        "SELECT id FROM alpha WHERE a=@p1 AND b=@p2 AND a=@p3",
+        [
+          1,
+          1,
+          1
+        ]
+      ],
+      "pg": [
+        "SELECT id FROM alpha WHERE a=$1 AND b=$2 AND a=$3",
+        [
+          1,
+          1,
+          1
+        ]
+      ]
+    },
+    "contradiction": {
+      "gsql": [
+        "SELECT id FROM alpha WHERE a=@p1 AND b=@p2 AND a=@p3",
+        [
+          1,
+          1,
+          2
+        ]
+      ],
+      "pg": [
+        "SELECT id FROM alpha WHERE a=$1 AND b=$2 AND a=$3",
+        [
+          1,
+          1,
+          2
+        ]
+      ]
+    },
+    "repeat-conjunct": {
+      "gsql": [
+        "SELECT id FROM alpha WHERE (a=@p1 AND b=@p2) AND (a=@p1 AND b=@p2)",
+        [
+          1,
+          1
+        ]
+      ],
+      "pg": [
+        "SELECT id FROM alpha WHERE (a=$1 AND b=$2) AND (a=$1 AND b=$2)",
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    "repeat-disjunct": {
+      "gsql": [
+        "SELECT id FROM alpha WHERE (a=@p1 AND b=@p2) OR (a=@p1 AND b=@p2)",
+        [
+          1,
+          1
+        ]
+      ],
+      "pg": [
+        "SELECT id FROM alpha WHERE (a=$1 AND b=$2) OR (a=$1 AND b=$2)",
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    "off-twice": {
+      "gsql": [
+        "@{AUTO_PARAMETER='OFF'} SELECT id FROM alpha WHERE a=1 AND b=1 AND a=1",
+        []
+      ],
+      "pg": [
+        "/*@AUTO_PARAMETER=OFF*/ SELECT id FROM alpha WHERE a=1 AND b=1 AND a=1",
+        []
+      ]
+    },
+    "twice": {
+      "gsql": [
+        "SELECT id,a+b AS u,a+b AS v FROM alpha WHERE id BETWEEN 1 AND 8",
+        []
+      ],
+      "pg": [
+        "SELECT id,a+b AS u,a+b AS v FROM alpha WHERE id BETWEEN 1 AND 8",
+        []
+      ]
+    },
+    "once": {
+      "gsql": [
+        "SELECT id,a+b AS u FROM alpha WHERE id BETWEEN 1 AND 8",
+        []
+      ],
+      "pg": [
+        "SELECT id,a+b AS u FROM alpha WHERE id BETWEEN 1 AND 8",
+        []
+      ]
+    },
+    "different": {
+      "gsql": [
+        "SELECT id,a+b AS u,b+a AS v FROM alpha WHERE id BETWEEN 1 AND 8",
+        []
+      ],
+      "pg": [
+        "SELECT id,a+b AS u,b+a AS v FROM alpha WHERE id BETWEEN 1 AND 8",
+        []
+      ]
+    },
+    "reuse": {
+      "gsql": [
+        "SELECT id,u,u AS v FROM (SELECT id,a+b AS u FROM alpha WHERE id BETWEEN 1 AND 8) t",
+        []
+      ],
+      "pg": [
+        "SELECT id,u,u AS v FROM (SELECT id,a+b AS u FROM alpha WHERE id BETWEEN 1 AND 8) t",
+        []
+      ]
+    },
+    "left": {
+      "gsql": [
+        "SELECT x.id FROM alpha x LEFT JOIN bravo y ON x.id=y.id WHERE x.id BETWEEN 1 AND 8",
+        []
+      ],
+      "pg": [
+        "SELECT x.id FROM alpha x LEFT JOIN bravo y ON x.id=y.id WHERE x.id BETWEEN 1 AND 8",
+        []
+      ]
+    },
+    "left-unused": {
+      "gsql": [
+        "SELECT x.id FROM alpha x  WHERE x.id BETWEEN 1 AND 8",
+        []
+      ],
+      "pg": [
+        "SELECT x.id FROM alpha x  WHERE x.id BETWEEN 1 AND 8",
+        []
+      ]
+    },
+    "left-required": {
+      "gsql": [
+        "SELECT x.id,y.b FROM alpha x LEFT JOIN bravo y ON x.id=y.id WHERE x.id BETWEEN 1 AND 8",
+        []
+      ],
+      "pg": [
+        "SELECT x.id,y.b FROM alpha x LEFT JOIN bravo y ON x.id=y.id WHERE x.id BETWEEN 1 AND 8",
+        []
+      ]
+    },
+    "left-many": {
+      "gsql": [
+        "SELECT x.id FROM alpha x LEFT JOIN bravo y ON x.a=y.a WHERE x.id BETWEEN 1 AND 8",
+        []
+      ],
+      "pg": [
+        "SELECT x.id FROM alpha x LEFT JOIN bravo y ON x.a=y.a WHERE x.id BETWEEN 1 AND 8",
+        []
+      ]
+    },
+    "original": {
+      "gsql": [
+        "SELECT id FROM (SELECT id FROM alpha) t WHERE id>=5001 ORDER BY id LIMIT 4",
+        []
+      ],
+      "pg": [
+        "SELECT id FROM (SELECT id FROM alpha) t WHERE id>=5001 ORDER BY id LIMIT 4",
+        []
+      ]
+    },
+    "inside": {
+      "gsql": [
+        "SELECT id FROM (SELECT id FROM alpha WHERE id>=5001) t ORDER BY id LIMIT 4",
+        []
+      ],
+      "pg": [
+        "SELECT id FROM (SELECT id FROM alpha WHERE id>=5001) t ORDER BY id LIMIT 4",
+        []
+      ]
+    },
+    "barrier": {
+      "gsql": [
+        "SELECT id FROM (SELECT id FROM alpha ORDER BY id LIMIT 5002) t WHERE id>=5001 ORDER BY id LIMIT 4",
+        []
+      ],
+      "pg": [
+        "SELECT id FROM (SELECT id FROM alpha ORDER BY id LIMIT 5002) t WHERE id>=5001 ORDER BY id LIMIT 4",
+        []
+      ]
+    },
+    "none": {
+      "gsql": [
+        "SELECT id FROM (SELECT id FROM alpha ORDER BY id LIMIT 8) t WHERE id>=5001 ORDER BY id LIMIT 4",
+        []
+      ],
+      "pg": [
+        "SELECT id FROM (SELECT id FROM alpha ORDER BY id LIMIT 8) t WHERE id>=5001 ORDER BY id LIMIT 4",
+        []
+      ]
+    },
+    "alphabya/key/1": {
+      "gsql": [
+        "SELECT id FROM alpha@{FORCE_INDEX=alphabya} WHERE a=@p1 AND b=@p2 AND a=@p3",
+        [
+          1,
+          1,
+          1
+        ]
+      ],
+      "pg": [
+        "SELECT id FROM alpha /*@FORCE_INDEX=alphabya*/ WHERE a=$1 AND b=$2 AND a=$3",
+        [
+          1,
+          1,
+          1
+        ]
+      ]
+    },
+    "alphabya/key/2": {
+      "gsql": [
+        "SELECT id FROM alpha@{FORCE_INDEX=alphabya} WHERE a=@p1 AND b=@p2 AND a=@p3",
+        [
+          1,
+          1,
+          2
+        ]
+      ],
+      "pg": [
+        "SELECT id FROM alpha /*@FORCE_INDEX=alphabya*/ WHERE a=$1 AND b=$2 AND a=$3",
+        [
+          1,
+          1,
+          2
+        ]
+      ]
+    },
+    "alphabya/other/1": {
+      "gsql": [
+        "SELECT id FROM alpha@{FORCE_INDEX=alphabya} WHERE a=@p1 AND b=@p2 AND b=@p3",
+        [
+          1,
+          1,
+          1
+        ]
+      ],
+      "pg": [
+        "SELECT id FROM alpha /*@FORCE_INDEX=alphabya*/ WHERE a=$1 AND b=$2 AND b=$3",
+        [
+          1,
+          1,
+          1
+        ]
+      ]
+    },
+    "alphabya/other/2": {
+      "gsql": [
+        "SELECT id FROM alpha@{FORCE_INDEX=alphabya} WHERE a=@p1 AND b=@p2 AND b=@p3",
+        [
+          1,
+          1,
+          2
+        ]
+      ],
+      "pg": [
+        "SELECT id FROM alpha /*@FORCE_INDEX=alphabya*/ WHERE a=$1 AND b=$2 AND b=$3",
+        [
+          1,
+          1,
+          2
+        ]
+      ]
+    },
+    "alphabya/guard/1": {
+      "gsql": [
+        "SELECT id FROM alpha@{FORCE_INDEX=alphabya} WHERE a=@p1 AND b=@p2 AND @p1=@p3",
+        [
+          1,
+          1,
+          1
+        ]
+      ],
+      "pg": [
+        "SELECT id FROM alpha /*@FORCE_INDEX=alphabya*/ WHERE a=$1 AND b=$2 AND $1=$3",
+        [
+          1,
+          1,
+          1
+        ]
+      ]
+    },
+    "alphabya/guard/2": {
+      "gsql": [
+        "SELECT id FROM alpha@{FORCE_INDEX=alphabya} WHERE a=@p1 AND b=@p2 AND @p1=@p3",
+        [
+          1,
+          1,
+          2
+        ]
+      ],
+      "pg": [
+        "SELECT id FROM alpha /*@FORCE_INDEX=alphabya*/ WHERE a=$1 AND b=$2 AND $1=$3",
+        [
+          1,
+          1,
+          2
+        ]
+      ]
+    },
+    "alphabyb/key/1": {
+      "gsql": [
+        "SELECT id FROM alpha@{FORCE_INDEX=alphabyb} WHERE a=@p1 AND b=@p2 AND a=@p3",
+        [
+          1,
+          1,
+          1
+        ]
+      ],
+      "pg": [
+        "SELECT id FROM alpha /*@FORCE_INDEX=alphabyb*/ WHERE a=$1 AND b=$2 AND a=$3",
+        [
+          1,
+          1,
+          1
+        ]
+      ]
+    },
+    "alphabyb/key/2": {
+      "gsql": [
+        "SELECT id FROM alpha@{FORCE_INDEX=alphabyb} WHERE a=@p1 AND b=@p2 AND a=@p3",
+        [
+          1,
+          1,
+          2
+        ]
+      ],
+      "pg": [
+        "SELECT id FROM alpha /*@FORCE_INDEX=alphabyb*/ WHERE a=$1 AND b=$2 AND a=$3",
+        [
+          1,
+          1,
+          2
+        ]
+      ]
+    },
+    "alphabyb/other/1": {
+      "gsql": [
+        "SELECT id FROM alpha@{FORCE_INDEX=alphabyb} WHERE a=@p1 AND b=@p2 AND b=@p3",
+        [
+          1,
+          1,
+          1
+        ]
+      ],
+      "pg": [
+        "SELECT id FROM alpha /*@FORCE_INDEX=alphabyb*/ WHERE a=$1 AND b=$2 AND b=$3",
+        [
+          1,
+          1,
+          1
+        ]
+      ]
+    },
+    "alphabyb/other/2": {
+      "gsql": [
+        "SELECT id FROM alpha@{FORCE_INDEX=alphabyb} WHERE a=@p1 AND b=@p2 AND b=@p3",
+        [
+          1,
+          1,
+          2
+        ]
+      ],
+      "pg": [
+        "SELECT id FROM alpha /*@FORCE_INDEX=alphabyb*/ WHERE a=$1 AND b=$2 AND b=$3",
+        [
+          1,
+          1,
+          2
+        ]
+      ]
+    },
+    "alphabyb/guard/1": {
+      "gsql": [
+        "SELECT id FROM alpha@{FORCE_INDEX=alphabyb} WHERE a=@p1 AND b=@p2 AND @p1=@p3",
+        [
+          1,
+          1,
+          1
+        ]
+      ],
+      "pg": [
+        "SELECT id FROM alpha /*@FORCE_INDEX=alphabyb*/ WHERE a=$1 AND b=$2 AND $1=$3",
+        [
+          1,
+          1,
+          1
+        ]
+      ]
+    },
+    "alphabyb/guard/2": {
+      "gsql": [
+        "SELECT id FROM alpha@{FORCE_INDEX=alphabyb} WHERE a=@p1 AND b=@p2 AND @p1=@p3",
+        [
+          1,
+          1,
+          2
+        ]
+      ],
+      "pg": [
+        "SELECT id FROM alpha /*@FORCE_INDEX=alphabyb*/ WHERE a=$1 AND b=$2 AND $1=$3",
+        [
+          1,
+          1,
+          2
+        ]
+      ]
+    },
+    "auto/key/1": {
+      "gsql": [
+        "SELECT id FROM alpha WHERE a=@p1 AND b=@p2 AND a=@p3",
+        [
+          1,
+          1,
+          1
+        ]
+      ],
+      "pg": [
+        "SELECT id FROM alpha WHERE a=$1 AND b=$2 AND a=$3",
+        [
+          1,
+          1,
+          1
+        ]
+      ]
+    },
+    "auto/key/2": {
+      "gsql": [
+        "SELECT id FROM alpha WHERE a=@p1 AND b=@p2 AND a=@p3",
+        [
+          1,
+          1,
+          2
+        ]
+      ],
+      "pg": [
+        "SELECT id FROM alpha WHERE a=$1 AND b=$2 AND a=$3",
+        [
+          1,
+          1,
+          2
+        ]
+      ]
+    },
+    "auto/other/1": {
+      "gsql": [
+        "SELECT id FROM alpha WHERE a=@p1 AND b=@p2 AND b=@p3",
+        [
+          1,
+          1,
+          1
+        ]
+      ],
+      "pg": [
+        "SELECT id FROM alpha WHERE a=$1 AND b=$2 AND b=$3",
+        [
+          1,
+          1,
+          1
+        ]
+      ]
+    },
+    "auto/other/2": {
+      "gsql": [
+        "SELECT id FROM alpha WHERE a=@p1 AND b=@p2 AND b=@p3",
+        [
+          1,
+          1,
+          2
+        ]
+      ],
+      "pg": [
+        "SELECT id FROM alpha WHERE a=$1 AND b=$2 AND b=$3",
+        [
+          1,
+          1,
+          2
+        ]
+      ]
+    },
+    "auto/guard/1": {
+      "gsql": [
+        "SELECT id FROM alpha WHERE a=@p1 AND b=@p2 AND @p1=@p3",
+        [
+          1,
+          1,
+          1
+        ]
+      ],
+      "pg": [
+        "SELECT id FROM alpha WHERE a=$1 AND b=$2 AND $1=$3",
+        [
+          1,
+          1,
+          1
+        ]
+      ]
+    },
+    "auto/guard/2": {
+      "gsql": [
+        "SELECT id FROM alpha WHERE a=@p1 AND b=@p2 AND @p1=@p3",
+        [
+          1,
+          1,
+          2
+        ]
+      ],
+      "pg": [
+        "SELECT id FROM alpha WHERE a=$1 AND b=$2 AND $1=$3",
+        [
+          1,
+          1,
+          2
+        ]
+      ]
+    },
+    "alpha/a": {
+      "gsql": [
+        "SELECT SUM(LENGTH(payload)) FROM alpha WHERE a=@p1",
+        [
+          1
+        ]
+      ],
+      "pg": [
+        "SELECT SUM(LENGTH(payload)) FROM alpha WHERE a=$1",
+        [
+          1
+        ]
+      ]
+    },
+    "alpha/b": {
+      "gsql": [
+        "SELECT SUM(LENGTH(payload)) FROM alpha WHERE b=@p1",
+        [
+          1
+        ]
+      ],
+      "pg": [
+        "SELECT SUM(LENGTH(payload)) FROM alpha WHERE b=$1",
+        [
+          1
+        ]
+      ]
+    },
+    "alpha/both": {
+      "gsql": [
+        "SELECT SUM(LENGTH(payload)) FROM alpha WHERE a=@p1 AND b=@p2",
+        [
+          1,
+          1
+        ]
+      ],
+      "pg": [
+        "SELECT SUM(LENGTH(payload)) FROM alpha WHERE a=$1 AND b=$2",
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    "bravo/a": {
+      "gsql": [
+        "SELECT SUM(LENGTH(payload)) FROM bravo WHERE a=@p1",
+        [
+          1
+        ]
+      ],
+      "pg": [
+        "SELECT SUM(LENGTH(payload)) FROM bravo WHERE a=$1",
+        [
+          1
+        ]
+      ]
+    },
+    "bravo/b": {
+      "gsql": [
+        "SELECT SUM(LENGTH(payload)) FROM bravo WHERE b=@p1",
+        [
+          1
+        ]
+      ],
+      "pg": [
+        "SELECT SUM(LENGTH(payload)) FROM bravo WHERE b=$1",
+        [
+          1
+        ]
+      ]
+    },
+    "bravo/both": {
+      "gsql": [
+        "SELECT SUM(LENGTH(payload)) FROM bravo WHERE a=@p1 AND b=@p2",
+        [
+          1,
+          1
+        ]
+      ],
+      "pg": [
+        "SELECT SUM(LENGTH(payload)) FROM bravo WHERE a=$1 AND b=$2",
+        [
+          1,
+          1
+        ]
+      ]
+    }
+  },
+  "parameter_order": "Bind values as INT64 to p1,p2,p3 in order, omitting unused trailing parameters.",
+  "examples": {
+    "alpha-bound": {
+      "gsql": {
+        "plan": "309eed735da2f8ddfb109c4933a6d96c40b16c8707010a0ef43866e93eb1599b",
+        "count": 5,
+        "read": 10,
+        "scans": [
+          [
+            "alphabya",
+            "10"
+          ]
+        ],
+        "terms": [
+          [
+            "Distributed Union",
+            "Split Range",
+            "($a = @p1)"
+          ],
+          [
+            "Filter Scan",
+            "Residual Condition",
+            "($b = @p2)"
+          ],
+          [
+            "Scan",
+            "Seek Condition",
+            "($a = @p1)"
+          ]
+        ],
+        "adds": [],
+        "stat": [
+          true
+        ]
+      },
+      "pg": {
+        "plan": "309eed735da2f8ddfb109c4933a6d96c40b16c8707010a0ef43866e93eb1599b",
+        "count": 5,
+        "read": 10,
+        "scans": [
+          [
+            "alphabya",
+            "10"
+          ]
+        ],
+        "terms": [
+          [
+            "Distributed Union",
+            "Split Range",
+            "($a = @p1)"
+          ],
+          [
+            "Filter Scan",
+            "Residual Condition",
+            "($b = @p2)"
+          ],
+          [
+            "Scan",
+            "Seek Condition",
+            "($a = @p1)"
+          ]
+        ],
+        "adds": [],
+        "stat": [
+          true
+        ]
+      }
+    },
+    "repeated": {
+      "gsql": {
+        "plan": "309eed735da2f8ddfb109c4933a6d96c40b16c8707010a0ef43866e93eb1599b",
+        "count": 5,
+        "read": 10,
+        "scans": [
+          [
+            "alphabya",
+            "10"
+          ]
+        ],
+        "terms": [
+          [
+            "Distributed Union",
+            "Split Range",
+            "($a = @p1)"
+          ],
+          [
+            "Filter Scan",
+            "Residual Condition",
+            "($b = @p2)"
+          ],
+          [
+            "Scan",
+            "Seek Condition",
+            "($a = @p1)"
+          ]
+        ],
+        "adds": [],
+        "stat": [
+          true
+        ]
+      },
+      "pg": {
+        "plan": "309eed735da2f8ddfb109c4933a6d96c40b16c8707010a0ef43866e93eb1599b",
+        "count": 5,
+        "read": 10,
+        "scans": [
+          [
+            "alphabya",
+            "10"
+          ]
+        ],
+        "terms": [
+          [
+            "Distributed Union",
+            "Split Range",
+            "($a = @p1)"
+          ],
+          [
+            "Filter Scan",
+            "Residual Condition",
+            "($b = @p2)"
+          ],
+          [
+            "Scan",
+            "Seek Condition",
+            "($a = @p1)"
+          ]
+        ],
+        "adds": [],
+        "stat": [
+          true
+        ]
+      }
+    },
+    "distinct": {
+      "gsql": {
+        "plan": "eb5bbfc72ca9661648f09f6bfc236e9c7b378d339a9ebeba9c963a5c06eb4d55",
+        "count": 5,
+        "read": 10,
+        "scans": [
+          [
+            "alphabya",
+            "10"
+          ]
+        ],
+        "terms": [
+          [
+            "Distributed Union",
+            "Split Range",
+            "(($a = @p1) AND (@p1 = @p3))"
+          ],
+          [
+            "Filter Scan",
+            "Residual Condition",
+            "($b = @p2)"
+          ],
+          [
+            "Scan",
+            "Seek Condition",
+            "($a = @p1) AND (@p1 = @p3)"
+          ]
+        ],
+        "adds": [],
+        "stat": [
+          true
+        ]
+      },
+      "pg": {
+        "plan": "eb5bbfc72ca9661648f09f6bfc236e9c7b378d339a9ebeba9c963a5c06eb4d55",
+        "count": 5,
+        "read": 10,
+        "scans": [
+          [
+            "alphabya",
+            "10"
+          ]
+        ],
+        "terms": [
+          [
+            "Distributed Union",
+            "Split Range",
+            "(($a = @p1) AND (@p1 = @p3))"
+          ],
+          [
+            "Filter Scan",
+            "Residual Condition",
+            "($b = @p2)"
+          ],
+          [
+            "Scan",
+            "Seek Condition",
+            "($a = @p1) AND (@p1 = @p3)"
+          ]
+        ],
+        "adds": [],
+        "stat": [
+          true
+        ]
+      }
+    },
+    "contradiction": {
+      "gsql": {
+        "plan": "eb5bbfc72ca9661648f09f6bfc236e9c7b378d339a9ebeba9c963a5c06eb4d55",
+        "count": 0,
+        "read": 0,
+        "scans": [
+          [
+            "alphabya",
+            ""
+          ]
+        ],
+        "terms": [
+          [
+            "Distributed Union",
+            "Split Range",
+            "(($a = @p1) AND (@p1 = @p3))"
+          ],
+          [
+            "Filter Scan",
+            "Residual Condition",
+            "($b = @p2)"
+          ],
+          [
+            "Scan",
+            "Seek Condition",
+            "($a = @p1) AND (@p1 = @p3)"
+          ]
+        ],
+        "adds": [],
+        "stat": [
+          false
+        ]
+      },
+      "pg": {
+        "plan": "eb5bbfc72ca9661648f09f6bfc236e9c7b378d339a9ebeba9c963a5c06eb4d55",
+        "count": 0,
+        "read": 0,
+        "scans": [
+          [
+            "alphabya",
+            ""
+          ]
+        ],
+        "terms": [
+          [
+            "Distributed Union",
+            "Split Range",
+            "(($a = @p1) AND (@p1 = @p3))"
+          ],
+          [
+            "Filter Scan",
+            "Residual Condition",
+            "($b = @p2)"
+          ],
+          [
+            "Scan",
+            "Seek Condition",
+            "($a = @p1) AND (@p1 = @p3)"
+          ]
+        ],
+        "adds": [],
+        "stat": [
+          false
+        ]
+      }
+    },
+    "twice": {
+      "gsql": {
+        "plan": "d696b5801a1224caf3c09ce529cbb315d570f89bd6970dbbb3b0608c59f40360",
+        "count": 8,
+        "read": 8,
+        "scans": [
+          [
+            "alpha",
+            "8"
+          ]
+        ],
+        "terms": [
+          [
+            "Distributed Union",
+            "Split Range",
+            "BETWEEN($id, @_auto_p0_int64_, @_auto_p1_int64_)"
+          ],
+          [
+            "Scan",
+            "Seek Condition",
+            "BETWEEN($id, @_auto_p0_int64_, @_auto_p1_int64_)"
+          ]
+        ],
+        "adds": [
+          "($a + $b)",
+          "($a + $b)"
+        ],
+        "stat": [
+          true
+        ]
+      },
+      "pg": {
+        "plan": "86edbb9995767a5414b578ff19c7a6b499e9c8d5a0263cce64553aa69e2ce734",
+        "count": 8,
+        "read": 8,
+        "scans": [
+          [
+            "alpha",
+            "8"
+          ]
+        ],
+        "terms": [
+          [
+            "Distributed Union",
+            "Split Range",
+            "(($id >= 1) AND ($id <= 8))"
+          ],
+          [
+            "Scan",
+            "Seek Condition",
+            "(($id >= 1) AND ($id <= 8))"
+          ]
+        ],
+        "adds": [
+          "($a + $b)",
+          "($a + $b)"
+        ],
+        "stat": [
+          true
+        ]
+      }
+    },
+    "reuse": {
+      "gsql": {
+        "plan": "d696b5801a1224caf3c09ce529cbb315d570f89bd6970dbbb3b0608c59f40360",
+        "count": 8,
+        "read": 8,
+        "scans": [
+          [
+            "alpha",
+            "8"
+          ]
+        ],
+        "terms": [
+          [
+            "Distributed Union",
+            "Split Range",
+            "BETWEEN($id, @_auto_p0_int64_, @_auto_p1_int64_)"
+          ],
+          [
+            "Scan",
+            "Seek Condition",
+            "BETWEEN($id, @_auto_p0_int64_, @_auto_p1_int64_)"
+          ]
+        ],
+        "adds": [
+          "($a + $b)",
+          "($a + $b)"
+        ],
+        "stat": [
+          true
+        ]
+      },
+      "pg": {
+        "plan": "86edbb9995767a5414b578ff19c7a6b499e9c8d5a0263cce64553aa69e2ce734",
+        "count": 8,
+        "read": 8,
+        "scans": [
+          [
+            "alpha",
+            "8"
+          ]
+        ],
+        "terms": [
+          [
+            "Distributed Union",
+            "Split Range",
+            "(($id >= 1) AND ($id <= 8))"
+          ],
+          [
+            "Scan",
+            "Seek Condition",
+            "(($id >= 1) AND ($id <= 8))"
+          ]
+        ],
+        "adds": [
+          "($a + $b)",
+          "($a + $b)"
+        ],
+        "stat": [
+          true
+        ]
+      }
+    },
+    "original": {
+      "gsql": {
+        "plan": "77e634ef95605b70b9ebefffe960cb44b51db3d5f690e9cd104da3685bc29a10",
+        "count": 4,
+        "read": 4,
+        "scans": [
+          [
+            "alpha",
+            "4"
+          ]
+        ],
+        "terms": [
+          [
+            "Distributed Union",
+            "Split Range",
+            "($id >= 5001)"
+          ],
+          [
+            "Scan",
+            "Seek Condition",
+            "($id >= 5001)"
+          ]
+        ],
+        "adds": [],
+        "stat": [
+          true
+        ]
+      },
+      "pg": {
+        "plan": "77e634ef95605b70b9ebefffe960cb44b51db3d5f690e9cd104da3685bc29a10",
+        "count": 4,
+        "read": 4,
+        "scans": [
+          [
+            "alpha",
+            "4"
+          ]
+        ],
+        "terms": [
+          [
+            "Distributed Union",
+            "Split Range",
+            "($id >= 5001)"
+          ],
+          [
+            "Scan",
+            "Seek Condition",
+            "($id >= 5001)"
+          ]
+        ],
+        "adds": [],
+        "stat": [
+          true
+        ]
+      }
+    },
+    "barrier": {
+      "gsql": {
+        "plan": "e986a0fdb1e8b98017c3cc55c1f68264f5d2b3f9bfc594804d2c8465d6b76267",
+        "count": 2,
+        "read": 5002,
+        "scans": [
+          [
+            "alpha",
+            "5002"
+          ]
+        ],
+        "terms": [
+          [
+            "Distributed Union",
+            "Split Range",
+            "true"
+          ]
+        ],
+        "adds": [],
+        "stat": [
+          true
+        ]
+      },
+      "pg": {
+        "plan": "e986a0fdb1e8b98017c3cc55c1f68264f5d2b3f9bfc594804d2c8465d6b76267",
+        "count": 2,
+        "read": 5002,
+        "scans": [
+          [
+            "alpha",
+            "5002"
+          ]
+        ],
+        "terms": [
+          [
+            "Distributed Union",
+            "Split Range",
+            "true"
+          ]
+        ],
+        "adds": [],
+        "stat": [
+          true
+        ]
+      }
+    },
+    "left": {
+      "gsql": {
+        "plan": "bf466452761c3960949b83a8b7e1b542e1a62259cd54301a6c91e935b1e655b0",
+        "count": 8,
+        "read": 8,
+        "scans": [
+          [
+            "alpha",
+            "8"
+          ]
+        ],
+        "terms": [
+          [
+            "Distributed Union",
+            "Split Range",
+            "BETWEEN($id, 1, 8)"
+          ],
+          [
+            "Scan",
+            "Seek Condition",
+            "BETWEEN($id, 1, 8)"
+          ]
+        ],
+        "adds": [],
+        "stat": [
+          true
+        ]
+      },
+      "pg": {
+        "plan": "95f779ba5f4907be866ba5283dd0ed53e0e5df87df51075caa7326cc1cfd9d30",
+        "count": 8,
+        "read": 8,
+        "scans": [
+          [
+            "alpha",
+            "8"
+          ]
+        ],
+        "terms": [
+          [
+            "Distributed Union",
+            "Split Range",
+            "(($id >= 1) AND ($id <= 8))"
+          ],
+          [
+            "Scan",
+            "Seek Condition",
+            "(($id >= 1) AND ($id <= 8))"
+          ]
+        ],
+        "adds": [],
+        "stat": [
+          true
+        ]
+      }
+    },
+    "left-many": {
+      "gsql": {
+        "plan": "ae80070c05f1d6a80fc7a064cdc8065f901b404eb5615f3321a032cd5beb50bf",
+        "count": 80,
+        "read": 10008,
+        "scans": [
+          [
+            "alpha",
+            "8"
+          ],
+          [
+            "bravobya",
+            "10000"
+          ]
+        ],
+        "terms": [
+          [
+            "Distributed Union",
+            "Split Range",
+            "BETWEEN($id, 1, 8)"
+          ],
+          [
+            "Scan",
+            "Seek Condition",
+            "BETWEEN($id, 1, 8)"
+          ],
+          [
+            "Distributed Union",
+            "Split Range",
+            "true"
+          ],
+          [
+            "Filter Scan",
+            "Residual Condition",
+            "BLOOM_FILTER_MATCH($existence_filter, $a_1)"
+          ]
+        ],
+        "adds": [],
+        "stat": [
+          true,
+          true
+        ]
+      },
+      "pg": {
+        "plan": "4d39d46414638b6a9dc3d467d8b3a8f9c26e702a9cbaad15b7cf74439061add7",
+        "count": 80,
+        "read": 10008,
+        "scans": [
+          [
+            "alpha",
+            "8"
+          ],
+          [
+            "bravobya",
+            "10000"
+          ]
+        ],
+        "terms": [
+          [
+            "Distributed Union",
+            "Split Range",
+            "(($id >= 1) AND ($id <= 8))"
+          ],
+          [
+            "Scan",
+            "Seek Condition",
+            "(($id >= 1) AND ($id <= 8))"
+          ],
+          [
+            "Distributed Union",
+            "Split Range",
+            "true"
+          ],
+          [
+            "Filter Scan",
+            "Residual Condition",
+            "BLOOM_FILTER_MATCH($existence_filter, $a_1)"
+          ]
+        ],
+        "adds": [],
+        "stat": [
+          true,
+          true
+        ]
+      }
+    },
+    "alphabyb/key/1": {
+      "plan": "3d9980d2f0d44071ebfacae0ec64ebe8afab628b4b6adfc340db30694b52dc85",
+      "count": 5,
+      "read": 5000,
+      "scans": [
+        [
+          "alphabyb",
+          "5000"
+        ]
+      ],
+      "terms": [
+        [
+          "Distributed Union",
+          "Split Range",
+          "(($b = @p2) AND (@p1 = @p3))"
+        ],
+        [
+          "Filter Scan",
+          "Residual Condition",
+          "($a = @p1)"
+        ],
+        [
+          "Scan",
+          "Seek Condition",
+          "($b = @p2) AND (@p1 = @p3)"
+        ]
+      ],
+      "adds": [],
+      "stat": [
+        true
+      ]
+    },
+    "alphabyb/key/2": {
+      "plan": "3d9980d2f0d44071ebfacae0ec64ebe8afab628b4b6adfc340db30694b52dc85",
+      "count": 0,
+      "read": 0,
+      "scans": [
+        [
+          "alphabyb",
+          ""
+        ]
+      ],
+      "terms": [
+        [
+          "Distributed Union",
+          "Split Range",
+          "(($b = @p2) AND (@p1 = @p3))"
+        ],
+        [
+          "Filter Scan",
+          "Residual Condition",
+          "($a = @p1)"
+        ],
+        [
+          "Scan",
+          "Seek Condition",
+          "($b = @p2) AND (@p1 = @p3)"
+        ]
+      ],
+      "adds": [],
+      "stat": [
+        false
+      ]
+    },
+    "alphabyb/guard/2": {
+      "plan": "3d9980d2f0d44071ebfacae0ec64ebe8afab628b4b6adfc340db30694b52dc85",
+      "count": 0,
+      "read": 0,
+      "scans": [
+        [
+          "alphabyb",
+          ""
+        ]
+      ],
+      "terms": [
+        [
+          "Distributed Union",
+          "Split Range",
+          "(($b = @p2) AND (@p1 = @p3))"
+        ],
+        [
+          "Filter Scan",
+          "Residual Condition",
+          "($a = @p1)"
+        ],
+        [
+          "Scan",
+          "Seek Condition",
+          "($b = @p2) AND (@p1 = @p3)"
+        ]
+      ],
+      "adds": [],
+      "stat": [
+        false
+      ]
+    }
+  }
+}

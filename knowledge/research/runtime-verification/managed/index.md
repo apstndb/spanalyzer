@@ -97,6 +97,7 @@ observation date.
 | 2026-12-11 20:08–20:12 JST, GoogleSQL | Follow-up | Matched Omni on the FK backing-index controls, 24 measured scan counts and 16 DML and Mutation API commit counts. Confirmed the disposable database was absent after deletion. | [Optimizer-9 PROFILE matrix and FK replay](../managed-profile-181-20261211.md) |
 | 2026-12-12 03:34–03:35 JST, GoogleSQL | Follow-up | At 1% and 90%, matched Omni on all four scan totals for the forced base-table and regular-index paths. Confirmed the disposable database was absent after deletion. | [PROFILE selectivity replay](../managed-profile-184-20261212.md) |
 | 2026-12-12 08:26–08:32 JST, GoogleSQL | Follow-up | Alternating statistics changed self-join scans from 50,010 to 110 at v5. The matched-frequency control switched indexes even at v4 with 110 rows in both cases. | [NDV and index selection](../ndv-index-choice-20261212.md) |
+| 2026-12-12 10:29–10:32 JST, GoogleSQL | Follow-up | Matched Omni r6.1 on all 408 effective versions. With current statistics, v5 read 2 or 24 rows through indexes where Omni scanned 12,000. The PostgreSQL seed timed out. | [Optimizer controls](../omni-optimizer-controls-20261212.md) |
 
 ## Publication and source context
 

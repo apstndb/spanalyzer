@@ -1,0 +1,312 @@
+{
+  "runtime": {
+    "kind": "omni",
+    "version": "2026.r6.1",
+    "image_digest": "sha256:74127626211574f815c09b5cda709ad20edbf9806925ece768e3b7148e821f2c",
+    "source": "runtime_targets"
+  },
+  "starts": [
+    {
+      "started": "2026-12-12T08:45:16.42950953Z",
+      "ready": "2026-12-12T08:45:22.897+00:00"
+    },
+    {
+      "started": "2026-12-12T08:49:35.978883537Z",
+      "ready": "2026-12-12T08:49:52.304+00:00"
+    }
+  ],
+  "databases": {
+    "gsql": {
+      "created": "2026-12-12T08:45:26.982614Z",
+      "ddl": [
+        "CREATE TABLE choice (\n  id INT64 NOT NULL,\n  a INT64 NOT NULL,\n  b INT64 NOT NULL,\n  payload STRING(256) NOT NULL,\n) PRIMARY KEY(id)",
+        "CREATE INDEX by_a ON choice(a) STORING (b)",
+        "CREATE INDEX by_b ON choice(b) STORING (a)"
+      ],
+      "packages": {
+        "rc": "analyze_20261212_08_46_00UTC",
+        "cr": "analyze_20261212_08_48_07UTC",
+        "lc": "analyze_20261212_08_48_18UTC",
+        "cl": "analyze_20261212_08_48_28UTC"
+      },
+      "windows": {
+        "before": [
+          "2026-12-12T08:48:39.232+00:00",
+          "2026-12-12T08:49:08.860+00:00"
+        ],
+        "after": [
+          "2026-12-12T08:49:52.529+00:00",
+          "2026-12-12T08:50:25.163+00:00"
+        ]
+      },
+      "sql": {
+        "bound-none-1": [
+          "SELECT id FROM choice WHERE a=@p1 AND b=@p2",
+          [
+            1,
+            1
+          ]
+        ],
+        "literal-none-1": [
+          "SELECT id FROM choice WHERE a=1 AND b=1",
+          []
+        ],
+        "bound-OFF-1": [
+          "@{AUTO_PARAMETER='OFF'} SELECT id FROM choice WHERE a=@p1 AND b=@p2",
+          [
+            1,
+            1
+          ]
+        ],
+        "literal-OFF-1": [
+          "@{AUTO_PARAMETER='OFF'} SELECT id FROM choice WHERE a=1 AND b=1",
+          []
+        ],
+        "bound-ON-1": [
+          "@{AUTO_PARAMETER='ON'} SELECT id FROM choice WHERE a=@p1 AND b=@p2",
+          [
+            1,
+            1
+          ]
+        ],
+        "literal-ON-1": [
+          "@{AUTO_PARAMETER='ON'} SELECT id FROM choice WHERE a=1 AND b=1",
+          []
+        ],
+        "bound-AUTO-1": [
+          "@{AUTO_PARAMETER='AUTO'} SELECT id FROM choice WHERE a=@p1 AND b=@p2",
+          [
+            1,
+            1
+          ]
+        ],
+        "literal-AUTO-1": [
+          "@{AUTO_PARAMETER='AUTO'} SELECT id FROM choice WHERE a=1 AND b=1",
+          []
+        ],
+        "bound-none-1000": [
+          "SELECT id FROM choice WHERE a=@p1 AND b=@p2",
+          [
+            1000,
+            1000
+          ]
+        ],
+        "literal-none-1000": [
+          "SELECT id FROM choice WHERE a=1000 AND b=1000",
+          []
+        ],
+        "bound-OFF-1000": [
+          "@{AUTO_PARAMETER='OFF'} SELECT id FROM choice WHERE a=@p1 AND b=@p2",
+          [
+            1000,
+            1000
+          ]
+        ],
+        "literal-OFF-1000": [
+          "@{AUTO_PARAMETER='OFF'} SELECT id FROM choice WHERE a=1000 AND b=1000",
+          []
+        ],
+        "bound-ON-1000": [
+          "@{AUTO_PARAMETER='ON'} SELECT id FROM choice WHERE a=@p1 AND b=@p2",
+          [
+            1000,
+            1000
+          ]
+        ],
+        "literal-ON-1000": [
+          "@{AUTO_PARAMETER='ON'} SELECT id FROM choice WHERE a=1000 AND b=1000",
+          []
+        ],
+        "bound-AUTO-1000": [
+          "@{AUTO_PARAMETER='AUTO'} SELECT id FROM choice WHERE a=@p1 AND b=@p2",
+          [
+            1000,
+            1000
+          ]
+        ],
+        "literal-AUTO-1000": [
+          "@{AUTO_PARAMETER='AUTO'} SELECT id FROM choice WHERE a=1000 AND b=1000",
+          []
+        ]
+      }
+    },
+    "pg": {
+      "created": "2026-12-12T08:45:26.688045Z",
+      "ddl": [
+        "CREATE TABLE choice (\n  id bigint NOT NULL,\n  a bigint NOT NULL,\n  b bigint NOT NULL,\n  payload character varying(256) NOT NULL,\n  PRIMARY KEY(id)\n)",
+        "CREATE INDEX by_a ON choice (a) INCLUDE (b)",
+        "CREATE INDEX by_b ON choice (b) INCLUDE (a)"
+      ],
+      "packages": {
+        "rc": "analyze_20261212_08_45_59UTC",
+        "cr": "analyze_20261212_08_47_53UTC",
+        "lc": "analyze_20261212_08_48_04UTC",
+        "cl": "analyze_20261212_08_48_14UTC"
+      },
+      "windows": {
+        "before": [
+          "2026-12-12T08:48:39.261+00:00",
+          "2026-12-12T08:49:15.633+00:00"
+        ],
+        "after": [
+          "2026-12-12T08:49:52.554+00:00",
+          "2026-12-12T08:50:32.481+00:00"
+        ]
+      },
+      "sql": {
+        "bound-none-1": [
+          "SELECT id FROM choice WHERE a=$1 AND b=$2",
+          [
+            1,
+            1
+          ]
+        ],
+        "literal-none-1": [
+          "SELECT id FROM choice WHERE a=1 AND b=1",
+          []
+        ],
+        "bound-OFF-1": [
+          "/*@AUTO_PARAMETER='OFF'*/ SELECT id FROM choice WHERE a=$1 AND b=$2",
+          [
+            1,
+            1
+          ]
+        ],
+        "literal-OFF-1": [
+          "/*@AUTO_PARAMETER='OFF'*/ SELECT id FROM choice WHERE a=1 AND b=1",
+          []
+        ],
+        "bound-ON-1": [
+          "/*@AUTO_PARAMETER='ON'*/ SELECT id FROM choice WHERE a=$1 AND b=$2",
+          [
+            1,
+            1
+          ]
+        ],
+        "literal-ON-1": [
+          "/*@AUTO_PARAMETER='ON'*/ SELECT id FROM choice WHERE a=1 AND b=1",
+          []
+        ],
+        "bound-AUTO-1": [
+          "/*@AUTO_PARAMETER='AUTO'*/ SELECT id FROM choice WHERE a=$1 AND b=$2",
+          [
+            1,
+            1
+          ]
+        ],
+        "literal-AUTO-1": [
+          "/*@AUTO_PARAMETER='AUTO'*/ SELECT id FROM choice WHERE a=1 AND b=1",
+          []
+        ],
+        "bound-none-1000": [
+          "SELECT id FROM choice WHERE a=$1 AND b=$2",
+          [
+            1000,
+            1000
+          ]
+        ],
+        "literal-none-1000": [
+          "SELECT id FROM choice WHERE a=1000 AND b=1000",
+          []
+        ],
+        "bound-OFF-1000": [
+          "/*@AUTO_PARAMETER='OFF'*/ SELECT id FROM choice WHERE a=$1 AND b=$2",
+          [
+            1000,
+            1000
+          ]
+        ],
+        "literal-OFF-1000": [
+          "/*@AUTO_PARAMETER='OFF'*/ SELECT id FROM choice WHERE a=1000 AND b=1000",
+          []
+        ],
+        "bound-ON-1000": [
+          "/*@AUTO_PARAMETER='ON'*/ SELECT id FROM choice WHERE a=$1 AND b=$2",
+          [
+            1000,
+            1000
+          ]
+        ],
+        "literal-ON-1000": [
+          "/*@AUTO_PARAMETER='ON'*/ SELECT id FROM choice WHERE a=1000 AND b=1000",
+          []
+        ],
+        "bound-AUTO-1000": [
+          "/*@AUTO_PARAMETER='AUTO'*/ SELECT id FROM choice WHERE a=$1 AND b=$2",
+          [
+            1000,
+            1000
+          ]
+        ],
+        "literal-AUTO-1000": [
+          "/*@AUTO_PARAMETER='AUTO'*/ SELECT id FROM choice WHERE a=1000 AND b=1000",
+          []
+        ]
+      }
+    }
+  },
+  "procedure": "Use factor.json on a fresh server, with only four builds in the order rc, cr, lc, cl. Reset to the same live rows after cl. Use the SQL and binds below in place of the original queries. Use versions 4, 5 and 9, then repeat after a stop and start as in factor.json.",
+  "stages": [
+    "rc",
+    "cr",
+    "lc",
+    "cl"
+  ],
+  "groups": 1536,
+  "legend": [
+    "scan target",
+    "scanned rows",
+    "Scan Seek Condition",
+    "Filter Scan Residual Condition"
+  ],
+  "shapes": {
+    "Q1": [
+      "by_a",
+      10,
+      "($a = @p1)",
+      "($b = @p2)"
+    ],
+    "Q2": [
+      "by_a",
+      10,
+      "($a = 1)",
+      "($b = 1)"
+    ],
+    "Q3": [
+      "by_a",
+      10,
+      "($a = @_auto_p0_int64_)",
+      "($b = @_auto_p1_int64_)"
+    ],
+    "Q4": [
+      "by_a",
+      10,
+      "($a = 1000)",
+      "($b = 1000)"
+    ],
+    "Q5": [
+      "by_b",
+      5000,
+      "($b = 1)",
+      "($a = 1)"
+    ],
+    "Q6": [
+      "by_b",
+      5000,
+      "($b = @p2)",
+      "($a = @p1)"
+    ],
+    "Q7": [
+      "by_b",
+      5000,
+      "($b = @_auto_p1_int64_)",
+      "($a = @_auto_p0_int64_)"
+    ],
+    "Q8": [
+      "by_b",
+      5000,
+      "($b = 1000)",
+      "($a = 1000)"
+    ]
+  }
+}

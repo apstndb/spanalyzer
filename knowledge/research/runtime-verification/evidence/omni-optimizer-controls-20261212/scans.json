@@ -1,0 +1,329 @@
+{
+  "runtime": {
+    "kind": "omni",
+    "version": "2026.r6.1",
+    "image_digest": "sha256:74127626211574f815c09b5cda709ad20edbf9806925ece768e3b7148e821f2c",
+    "source": "runtime_targets"
+  },
+  "dialects": {
+    "gsql": {
+      "packages": {
+        "small": "analyze_20261212_06_16_10UTC",
+        "full": "analyze_20261212_06_17_54UTC",
+        "large": "analyze_20261212_06_18_56UTC"
+      },
+      "ddl": [
+        [
+          "CREATE TABLE records (id INT64 NOT NULL, grp INT64 NOT NULL, val INT64 NOT NULL) PRIMARY KEY(id)",
+          "CREATE INDEX bygrp ON records(grp)"
+        ],
+        [
+          "ANALYZE"
+        ],
+        [
+          "ALTER STATISTICS analyze_20261212_06_16_10UTC SET OPTIONS (allow_gc=false)"
+        ],
+        [
+          "ANALYZE"
+        ],
+        [
+          "ALTER STATISTICS analyze_20261212_06_17_54UTC SET OPTIONS (allow_gc=false)"
+        ],
+        [
+          "ANALYZE"
+        ],
+        [
+          "ALTER STATISTICS analyze_20261212_06_18_56UTC SET OPTIONS (allow_gc=false)"
+        ],
+        [
+          "CREATE INDEX covergrp ON records(grp) STORING (val)"
+        ]
+      ]
+    },
+    "pg": {
+      "packages": {
+        "small": "analyze_20261212_06_16_10UTC",
+        "full": "analyze_20261212_06_18_02UTC",
+        "large": "analyze_20261212_06_18_56UTC"
+      },
+      "ddl": [
+        [
+          "CREATE TABLE records (id bigint NOT NULL, grp bigint NOT NULL, val bigint NOT NULL, PRIMARY KEY(id))",
+          "CREATE INDEX bygrp ON records(grp)"
+        ],
+        [
+          "ANALYZE"
+        ],
+        [
+          "ALTER STATISTICS spanner.\"analyze_20261212_06_16_10UTC\" SET OPTIONS (allow_gc=false)"
+        ],
+        [
+          "ANALYZE"
+        ],
+        [
+          "ALTER STATISTICS spanner.\"analyze_20261212_06_18_02UTC\" SET OPTIONS (allow_gc=false)"
+        ],
+        [
+          "ANALYZE"
+        ],
+        [
+          "ALTER STATISTICS spanner.\"analyze_20261212_06_18_56UTC\" SET OPTIONS (allow_gc=false)"
+        ],
+        [
+          "CREATE INDEX covergrp ON records(grp) INCLUDE (val)"
+        ]
+      ]
+    }
+  },
+  "paths": {
+    "0": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "-", "-", "-"]],
+    "1": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["DataBlockToRow", "-"], ["Distributed Union", "Batch"], ["RowToDataBlock", "-"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "-", "-", "-"]],
+    "2": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "Row", "true", "-"]],
+    "3": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["DataBlockToRow", "-"], ["Distributed Union", "Batch"], ["RowToDataBlock", "-"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "Row", "true", "-"]],
+    "4": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Batch", "-", "-", "-"]],
+    "5": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["DataBlockToRow", "-"], ["Distributed Union", "Batch"], ["RowToDataBlock", "-"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Batch", "-", "-", "-"]],
+    "6": [["Serialize Result", "Row"], ["DataBlockToRow", "-"], ["Aggregate", "Batch"], ["Distributed Union", "Batch"], ["Aggregate", "Batch"], ["Distributed Union", "Batch"], ["Filter Scan", "Batch"], ["Scan", "Batch", "TableScan", "records", "Batch", "Columnar", "true", "-"]],
+    "7": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Batch", "Columnar", "true", "-"]],
+    "8": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Batch", "Row", "true", "-"]],
+    "9": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Automatic", "-", "-", "true"]],
+    "10": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Cross Apply", "Row"], ["Create Batch", "Batch"], ["RowToDataBlock", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "IndexScan", "bygrp", "Automatic", "-", "-", "-"], ["Aggregate", "Row"], ["Cross Apply", "Row"], ["KeyRangeAccumulator", "Row"], ["DataBlockToRow", "-"], ["Scan", "Batch", "BatchScan", "$v6", "Batch", "-", "-", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "-", "-", "-"]],
+    "11": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Cross Apply", "Row"], ["Create Batch", "Batch"], ["RowToDataBlock", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "IndexScan", "bygrp", "Automatic", "-", "-", "-"], ["Aggregate", "Row"], ["Cross Apply", "Row"], ["KeyRangeAccumulator", "Row"], ["DataBlockToRow", "-"], ["Scan", "Batch", "BatchScan", "$v8", "Batch", "-", "-", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "-", "-", "-"]],
+    "12": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Cross Apply", "Row"], ["Create Batch", "Row"], ["Distributed Union", "Row"], ["Compute Struct", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "IndexScan", "bygrp", "Automatic", "-", "-", "-"], ["Aggregate", "Row"], ["Cross Apply", "Row"], ["KeyRangeAccumulator", "Row"], ["Scan", "Row", "BatchScan", "$v8", "Row", "-", "-", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "-", "-", "-"]],
+    "13": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["DataBlockToRow", "-"], ["Distributed Union", "Batch"], ["RowToDataBlock", "-"], ["Aggregate", "Row"], ["DataBlockToRow", "-"], ["Distributed Cross Apply", "Batch"], ["Create Batch", "Batch"], ["RowToDataBlock", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "IndexScan", "bygrp", "Automatic", "-", "-", "-"], ["RowToDataBlock", "-"], ["Aggregate", "Row"], ["Cross Apply", "Row"], ["KeyRangeAccumulator", "Row"], ["DataBlockToRow", "-"], ["Scan", "Batch", "BatchScan", "$v8", "Batch", "-", "-", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "-", "-", "-"]],
+    "14": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Cross Apply", "Row"], ["Create Batch", "Batch"], ["RowToDataBlock", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "IndexScan", "bygrp", "Row", "Row", "true", "-"], ["Aggregate", "Row"], ["Cross Apply", "Row"], ["KeyRangeAccumulator", "Row"], ["DataBlockToRow", "-"], ["Scan", "Batch", "BatchScan", "$v8", "Batch", "-", "-", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "Row", "true", "-"]],
+    "15": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Cross Apply", "Row"], ["Create Batch", "Row"], ["Distributed Union", "Row"], ["Compute Struct", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "IndexScan", "bygrp", "Row", "Row", "true", "-"], ["Aggregate", "Row"], ["Cross Apply", "Row"], ["KeyRangeAccumulator", "Row"], ["Scan", "Row", "BatchScan", "$v8", "Row", "-", "-", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "Row", "true", "-"]],
+    "16": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["DataBlockToRow", "-"], ["Distributed Union", "Batch"], ["RowToDataBlock", "-"], ["Aggregate", "Row"], ["DataBlockToRow", "-"], ["Distributed Cross Apply", "Batch"], ["Create Batch", "Batch"], ["RowToDataBlock", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "IndexScan", "bygrp", "Row", "Row", "true", "-"], ["RowToDataBlock", "-"], ["Aggregate", "Row"], ["Cross Apply", "Row"], ["KeyRangeAccumulator", "Row"], ["DataBlockToRow", "-"], ["Scan", "Batch", "BatchScan", "$v8", "Batch", "-", "-", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "Row", "true", "-"]],
+    "17": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Cross Apply", "Row"], ["Create Batch", "Batch"], ["RowToDataBlock", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "IndexScan", "bygrp", "Batch", "-", "-", "-"], ["Aggregate", "Row"], ["Cross Apply", "Row"], ["KeyRangeAccumulator", "Row"], ["DataBlockToRow", "-"], ["Scan", "Batch", "BatchScan", "$v8", "Batch", "-", "-", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "-", "-", "-"]],
+    "18": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Cross Apply", "Row"], ["Create Batch", "Row"], ["Distributed Union", "Row"], ["Compute Struct", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "IndexScan", "bygrp", "Batch", "-", "-", "-"], ["Aggregate", "Row"], ["Cross Apply", "Row"], ["KeyRangeAccumulator", "Row"], ["Scan", "Row", "BatchScan", "$v8", "Row", "-", "-", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "-", "-", "-"]],
+    "19": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["DataBlockToRow", "-"], ["Distributed Union", "Batch"], ["RowToDataBlock", "-"], ["Aggregate", "Row"], ["DataBlockToRow", "-"], ["Distributed Cross Apply", "Batch"], ["Create Batch", "Batch"], ["RowToDataBlock", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "IndexScan", "bygrp", "Batch", "-", "-", "-"], ["RowToDataBlock", "-"], ["Aggregate", "Row"], ["Cross Apply", "Row"], ["KeyRangeAccumulator", "Row"], ["DataBlockToRow", "-"], ["Scan", "Batch", "BatchScan", "$v8", "Batch", "-", "-", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "-", "-", "-"]],
+    "20": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Cross Apply", "Row"], ["Create Batch", "Batch"], ["RowToDataBlock", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "IndexScan", "bygrp", "Batch", "Columnar", "true", "-"], ["Aggregate", "Row"], ["Cross Apply", "Row"], ["KeyRangeAccumulator", "Row"], ["DataBlockToRow", "-"], ["Scan", "Batch", "BatchScan", "$v8", "Batch", "-", "-", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "Row", "true", "-"]],
+    "21": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Cross Apply", "Row"], ["Create Batch", "Row"], ["Distributed Union", "Row"], ["Compute Struct", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "IndexScan", "bygrp", "Batch", "Columnar", "true", "-"], ["Aggregate", "Row"], ["Cross Apply", "Row"], ["KeyRangeAccumulator", "Row"], ["Scan", "Row", "BatchScan", "$v8", "Row", "-", "-", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "Row", "true", "-"]],
+    "22": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["DataBlockToRow", "-"], ["Distributed Union", "Batch"], ["RowToDataBlock", "-"], ["Aggregate", "Row"], ["DataBlockToRow", "-"], ["Distributed Cross Apply", "Batch"], ["Create Batch", "Batch"], ["RowToDataBlock", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "IndexScan", "bygrp", "Batch", "Columnar", "true", "-"], ["RowToDataBlock", "-"], ["Aggregate", "Row"], ["Cross Apply", "Row"], ["KeyRangeAccumulator", "Row"], ["DataBlockToRow", "-"], ["Scan", "Batch", "BatchScan", "$v8", "Batch", "-", "-", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "Row", "true", "-"]],
+    "23": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Cross Apply", "Row"], ["Create Batch", "Batch"], ["RowToDataBlock", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "IndexScan", "bygrp", "Automatic", "Row", "true", "-"], ["Aggregate", "Row"], ["Cross Apply", "Row"], ["KeyRangeAccumulator", "Row"], ["DataBlockToRow", "-"], ["Scan", "Batch", "BatchScan", "$v8", "Batch", "-", "-", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "Row", "true", "-"]],
+    "24": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Cross Apply", "Row"], ["Create Batch", "Row"], ["Distributed Union", "Row"], ["Compute Struct", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "IndexScan", "bygrp", "Automatic", "Row", "true", "-"], ["Aggregate", "Row"], ["Cross Apply", "Row"], ["KeyRangeAccumulator", "Row"], ["Scan", "Row", "BatchScan", "$v8", "Row", "-", "-", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "Row", "true", "-"]],
+    "25": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["DataBlockToRow", "-"], ["Distributed Union", "Batch"], ["RowToDataBlock", "-"], ["Aggregate", "Row"], ["DataBlockToRow", "-"], ["Distributed Cross Apply", "Batch"], ["Create Batch", "Batch"], ["RowToDataBlock", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "IndexScan", "bygrp", "Automatic", "Row", "true", "-"], ["RowToDataBlock", "-"], ["Aggregate", "Row"], ["Cross Apply", "Row"], ["KeyRangeAccumulator", "Row"], ["DataBlockToRow", "-"], ["Scan", "Batch", "BatchScan", "$v8", "Batch", "-", "-", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "Row", "true", "-"]],
+    "26": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Cross Apply", "Row"], ["Create Batch", "Batch"], ["RowToDataBlock", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "IndexScan", "bygrp", "Batch", "Row", "true", "-"], ["Aggregate", "Row"], ["Cross Apply", "Row"], ["KeyRangeAccumulator", "Row"], ["DataBlockToRow", "-"], ["Scan", "Batch", "BatchScan", "$v8", "Batch", "-", "-", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "Row", "true", "-"]],
+    "27": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["DataBlockToRow", "-"], ["Distributed Union", "Batch"], ["RowToDataBlock", "-"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Batch", "Columnar", "true", "-"]],
+    "28": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Scan", "Row", "TableScan", "records", "Automatic", "-", "-", "true"]],
+    "29": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["DataBlockToRow", "-"], ["Distributed Union", "Batch"], ["RowToDataBlock", "-"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Scan", "Row", "TableScan", "records", "Automatic", "-", "-", "true"]],
+    "30": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "Row", "true", "true"]],
+    "31": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["DataBlockToRow", "-"], ["Distributed Union", "Batch"], ["RowToDataBlock", "-"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "Row", "true", "true"]],
+    "32": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Scan", "Row", "TableScan", "records", "Batch", "-", "-", "true"]],
+    "33": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["DataBlockToRow", "-"], ["Distributed Union", "Batch"], ["RowToDataBlock", "-"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Scan", "Row", "TableScan", "records", "Batch", "-", "-", "true"]],
+    "34": [["Serialize Result", "Row"], ["DataBlockToRow", "-"], ["Aggregate", "Batch"], ["Distributed Union", "Batch"], ["Aggregate", "Batch"], ["Distributed Union", "Batch"], ["Scan", "Batch", "TableScan", "records", "Batch", "Columnar", "true", "true"]],
+    "35": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Scan", "Row", "TableScan", "records", "Batch", "Columnar", "true", "true"]],
+    "36": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Scan", "Row", "TableScan", "records", "Automatic", "Row", "true", "true"]],
+    "37": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["DataBlockToRow", "-"], ["Distributed Union", "Batch"], ["RowToDataBlock", "-"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Scan", "Row", "TableScan", "records", "Automatic", "Row", "true", "true"]],
+    "38": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Scan", "Row", "TableScan", "records", "Batch", "Row", "true", "true"]],
+    "39": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["DataBlockToRow", "-"], ["Distributed Union", "Batch"], ["RowToDataBlock", "-"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Automatic", "-", "-", "true"]],
+    "40": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "Row", "true", "true"]],
+    "41": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["DataBlockToRow", "-"], ["Distributed Union", "Batch"], ["RowToDataBlock", "-"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "Row", "true", "true"]],
+    "42": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Batch", "-", "-", "true"]],
+    "43": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["DataBlockToRow", "-"], ["Distributed Union", "Batch"], ["RowToDataBlock", "-"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Batch", "-", "-", "true"]],
+    "44": [["Serialize Result", "Row"], ["DataBlockToRow", "-"], ["Aggregate", "Batch"], ["Distributed Union", "Batch"], ["Aggregate", "Batch"], ["Distributed Union", "Batch"], ["Filter Scan", "Batch"], ["Scan", "Batch", "TableScan", "records", "Batch", "Columnar", "true", "true"]],
+    "45": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Batch", "Columnar", "true", "true"]],
+    "46": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Automatic", "Row", "true", "true"]],
+    "47": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["DataBlockToRow", "-"], ["Distributed Union", "Batch"], ["RowToDataBlock", "-"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Automatic", "Row", "true", "true"]],
+    "48": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Batch", "Row", "true", "true"]],
+    "49": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "IndexScan", "bygrp", "Automatic", "-", "-", "-"]],
+    "50": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Cross Apply", "Row"], ["Create Batch", "Batch"], ["RowToDataBlock", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "IndexScan", "bygrp", "Batch", "-", "-", "-"], ["Aggregate", "Row"], ["Cross Apply", "Row"], ["KeyRangeAccumulator", "Row"], ["DataBlockToRow", "-"], ["Scan", "Batch", "BatchScan", "$v6", "Batch", "-", "-", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "-", "-", "-"]],
+    "51": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "IndexScan", "bygrp", "Batch", "-", "-", "-"]],
+    "52": [["Serialize Result", "Row"], ["DataBlockToRow", "-"], ["Aggregate", "Batch"], ["Distributed Union", "Batch"], ["Aggregate", "Batch"], ["Distributed Union", "Batch"], ["Filter Scan", "Batch"], ["Scan", "Batch", "IndexScan", "bygrp", "Batch", "Columnar", "true", "-"]],
+    "53": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Cross Apply", "Row"], ["Create Batch", "Batch"], ["RowToDataBlock", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "IndexScan", "bygrp", "Row", "Row", "true", "-"], ["Aggregate", "Row"], ["Cross Apply", "Row"], ["KeyRangeAccumulator", "Row"], ["DataBlockToRow", "-"], ["Scan", "Batch", "BatchScan", "$v6", "Batch", "-", "-", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "Row", "true", "-"]],
+    "54": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "IndexScan", "bygrp", "Row", "Row", "true", "-"]],
+    "55": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Cross Apply", "Row"], ["Create Batch", "Batch"], ["RowToDataBlock", "-"], ["Distributed Union", "Row"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "IndexScan", "bygrp", "Automatic", "-", "-", "-"], ["Aggregate", "Row"], ["Cross Apply", "Row"], ["KeyRangeAccumulator", "Row"], ["DataBlockToRow", "-"], ["Scan", "Batch", "BatchScan", "$v6", "Batch", "-", "-", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "-", "-", "-"]],
+    "56": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Cross Apply", "Row"], ["Create Batch", "Batch"], ["RowToDataBlock", "-"], ["Distributed Union", "Row"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "IndexScan", "bygrp", "Batch", "-", "-", "-"], ["Aggregate", "Row"], ["Cross Apply", "Row"], ["KeyRangeAccumulator", "Row"], ["DataBlockToRow", "-"], ["Scan", "Batch", "BatchScan", "$v6", "Batch", "-", "-", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "-", "-", "-"]],
+    "57": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Cross Apply", "Row"], ["Create Batch", "Batch"], ["RowToDataBlock", "-"], ["Distributed Union", "Row"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "IndexScan", "bygrp", "Row", "Row", "true", "-"], ["Aggregate", "Row"], ["Cross Apply", "Row"], ["KeyRangeAccumulator", "Row"], ["DataBlockToRow", "-"], ["Scan", "Batch", "BatchScan", "$v6", "Batch", "-", "-", "-"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "TableScan", "records", "Row", "Row", "true", "-"]],
+    "58": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "IndexScan", "covergrp", "Automatic", "-", "-", "-"]],
+    "59": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "IndexScan", "covergrp", "Batch", "-", "-", "-"]],
+    "60": [["Serialize Result", "Row"], ["DataBlockToRow", "-"], ["Aggregate", "Batch"], ["Distributed Union", "Batch"], ["Aggregate", "Batch"], ["Distributed Union", "Batch"], ["Filter Scan", "Batch"], ["Scan", "Batch", "IndexScan", "covergrp", "Batch", "Columnar", "true", "-"]],
+    "61": [["Serialize Result", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Aggregate", "Row"], ["Distributed Union", "Row"], ["Filter Scan", "Row"], ["Scan", "Row", "IndexScan", "covergrp", "Row", "Row", "true", "-"]]
+  },
+  "errors": {
+    "E0": ["INVALID_ARGUMENT", "Hint {scan_method=batch} is not supported on the right side of apply join, residual condition of merge join and hash join."],
+    "E1": ["INVALID_ARGUMENT", "Invalid hint value for: scan_method hint: AUTO."],
+    "E2": ["INVALID_ARGUMENT", "Syntax error: Unexpected keyword DEFAULT [at 1:20]"],
+    "E3": ["INVALID_ARGUMENT", "Invalid hint value for: execution_method hint: DEFAULT."],
+    "E4": ["INVALID_ARGUMENT", "Invalid hint value for: scan_method hint: WRONG."],
+    "E5": ["INVALID_ARGUMENT", "Invalid hint value for: execution_method hint: WRONG."],
+    "E6": ["INVALID_ARGUMENT", "Invalid hint value for: scan_method hint: auto."],
+    "E7": ["INVALID_ARGUMENT", "[ERROR] DEFAULT is not allowed in this context"],
+    "E8": ["INVALID_ARGUMENT", "Invalid hint value for: scan_method hint: wrong."],
+    "E9": ["INVALID_ARGUMENT", "Invalid hint value for: execution_method hint: wrong."]
+  },
+  "results": {
+    "10000": {
+      "point": [
+        [
+          "1",
+          "246"
+        ]
+      ],
+      "lookup": [
+        [
+          "10",
+          "92460"
+        ]
+      ],
+      "ten": [
+        [
+          "10",
+          "2110"
+        ]
+      ],
+      "half": [
+        [
+          "5000",
+          "24995000"
+        ]
+      ],
+      "all": [
+        [
+          "10000",
+          "99990000"
+        ]
+      ],
+      "filter": [
+        [
+          "2000",
+          "19994000"
+        ]
+      ]
+    },
+    "100000": {
+      "point": [
+        [
+          "1",
+          "246"
+        ]
+      ],
+      "lookup": [
+        [
+          "100",
+          "9924600"
+        ]
+      ],
+      "ten": [
+        [
+          "10",
+          "2110"
+        ]
+      ],
+      "half": [
+        [
+          "5000",
+          "24995000"
+        ]
+      ],
+      "all": [
+        [
+          "100000",
+          "9999900000"
+        ]
+      ],
+      "filter": [
+        [
+          "20000",
+          "1999940000"
+        ]
+      ],
+      "cover": [
+        [
+          "100",
+          "4962300"
+        ]
+      ]
+    }
+  },
+  "hints": {
+    "//": {"gsql": "SELECT COUNT(*) AS n, SUM(val) AS total FROM records", "pg": "SELECT COUNT(*) AS n, SUM(val) AS total FROM records"},
+    "/ROW/": {"gsql": "@{EXECUTION_METHOD=ROW} SELECT COUNT(*) AS n, SUM(val) AS total FROM records", "pg": "/*@EXECUTION_METHOD=ROW*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records"},
+    "/BATCH/": {"gsql": "@{EXECUTION_METHOD=BATCH} SELECT COUNT(*) AS n, SUM(val) AS total FROM records", "pg": "/*@EXECUTION_METHOD=BATCH*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records"},
+    "ROW//": {"gsql": "@{SCAN_METHOD=ROW} SELECT COUNT(*) AS n, SUM(val) AS total FROM records", "pg": "/*@SCAN_METHOD=ROW*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records"},
+    "ROW/ROW/": {"gsql": "@{SCAN_METHOD=ROW, EXECUTION_METHOD=ROW} SELECT COUNT(*) AS n, SUM(val) AS total FROM records", "pg": "/*@SCAN_METHOD=ROW, EXECUTION_METHOD=ROW*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records"},
+    "ROW/BATCH/": {"gsql": "@{SCAN_METHOD=ROW, EXECUTION_METHOD=BATCH} SELECT COUNT(*) AS n, SUM(val) AS total FROM records", "pg": "/*@SCAN_METHOD=ROW, EXECUTION_METHOD=BATCH*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records"},
+    "BATCH//": {"gsql": "@{SCAN_METHOD=BATCH} SELECT COUNT(*) AS n, SUM(val) AS total FROM records", "pg": "/*@SCAN_METHOD=BATCH*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records"},
+    "BATCH/ROW/": {"gsql": "@{SCAN_METHOD=BATCH, EXECUTION_METHOD=ROW} SELECT COUNT(*) AS n, SUM(val) AS total FROM records", "pg": "/*@SCAN_METHOD=BATCH, EXECUTION_METHOD=ROW*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records"},
+    "BATCH/BATCH/": {"gsql": "@{SCAN_METHOD=BATCH, EXECUTION_METHOD=BATCH} SELECT COUNT(*) AS n, SUM(val) AS total FROM records", "pg": "/*@SCAN_METHOD=BATCH, EXECUTION_METHOD=BATCH*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records"},
+    "COLUMNAR//": {"gsql": "@{SCAN_METHOD=COLUMNAR} SELECT COUNT(*) AS n, SUM(val) AS total FROM records", "pg": "/*@SCAN_METHOD=COLUMNAR*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records"},
+    "COLUMNAR/ROW/": {"gsql": "@{SCAN_METHOD=COLUMNAR, EXECUTION_METHOD=ROW} SELECT COUNT(*) AS n, SUM(val) AS total FROM records", "pg": "/*@SCAN_METHOD=COLUMNAR, EXECUTION_METHOD=ROW*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records"},
+    "COLUMNAR/BATCH/": {"gsql": "@{SCAN_METHOD=COLUMNAR, EXECUTION_METHOD=BATCH} SELECT COUNT(*) AS n, SUM(val) AS total FROM records", "pg": "/*@SCAN_METHOD=COLUMNAR, EXECUTION_METHOD=BATCH*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records"},
+    "NO_COLUMNAR//": {"gsql": "@{SCAN_METHOD=NO_COLUMNAR} SELECT COUNT(*) AS n, SUM(val) AS total FROM records", "pg": "/*@SCAN_METHOD=NO_COLUMNAR*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records"},
+    "NO_COLUMNAR/ROW/": {"gsql": "@{SCAN_METHOD=NO_COLUMNAR, EXECUTION_METHOD=ROW} SELECT COUNT(*) AS n, SUM(val) AS total FROM records", "pg": "/*@SCAN_METHOD=NO_COLUMNAR, EXECUTION_METHOD=ROW*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records"},
+    "NO_COLUMNAR/BATCH/": {"gsql": "@{SCAN_METHOD=NO_COLUMNAR, EXECUTION_METHOD=BATCH} SELECT COUNT(*) AS n, SUM(val) AS total FROM records", "pg": "/*@SCAN_METHOD=NO_COLUMNAR, EXECUTION_METHOD=BATCH*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records"},
+    "//ROW": {"gsql": "SELECT COUNT(*) AS n, SUM(val) AS total FROM records@{SCAN_METHOD=ROW}", "pg": "SELECT COUNT(*) AS n, SUM(val) AS total FROM records /*@SCAN_METHOD=ROW*/"},
+    "ROW//ROW": {"gsql": "@{SCAN_METHOD=ROW} SELECT COUNT(*) AS n, SUM(val) AS total FROM records@{SCAN_METHOD=ROW}", "pg": "/*@SCAN_METHOD=ROW*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records /*@SCAN_METHOD=ROW*/"},
+    "BATCH//ROW": {"gsql": "@{SCAN_METHOD=BATCH} SELECT COUNT(*) AS n, SUM(val) AS total FROM records@{SCAN_METHOD=ROW}", "pg": "/*@SCAN_METHOD=BATCH*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records /*@SCAN_METHOD=ROW*/"},
+    "//BATCH": {"gsql": "SELECT COUNT(*) AS n, SUM(val) AS total FROM records@{SCAN_METHOD=BATCH}", "pg": "SELECT COUNT(*) AS n, SUM(val) AS total FROM records /*@SCAN_METHOD=BATCH*/"},
+    "ROW//BATCH": {"gsql": "@{SCAN_METHOD=ROW} SELECT COUNT(*) AS n, SUM(val) AS total FROM records@{SCAN_METHOD=BATCH}", "pg": "/*@SCAN_METHOD=ROW*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records /*@SCAN_METHOD=BATCH*/"},
+    "BATCH//BATCH": {"gsql": "@{SCAN_METHOD=BATCH} SELECT COUNT(*) AS n, SUM(val) AS total FROM records@{SCAN_METHOD=BATCH}", "pg": "/*@SCAN_METHOD=BATCH*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records /*@SCAN_METHOD=BATCH*/"},
+    "//COLUMNAR": {"gsql": "SELECT COUNT(*) AS n, SUM(val) AS total FROM records@{SCAN_METHOD=COLUMNAR}", "pg": "SELECT COUNT(*) AS n, SUM(val) AS total FROM records /*@SCAN_METHOD=COLUMNAR*/"},
+    "ROW//COLUMNAR": {"gsql": "@{SCAN_METHOD=ROW} SELECT COUNT(*) AS n, SUM(val) AS total FROM records@{SCAN_METHOD=COLUMNAR}", "pg": "/*@SCAN_METHOD=ROW*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records /*@SCAN_METHOD=COLUMNAR*/"},
+    "BATCH//COLUMNAR": {"gsql": "@{SCAN_METHOD=BATCH} SELECT COUNT(*) AS n, SUM(val) AS total FROM records@{SCAN_METHOD=COLUMNAR}", "pg": "/*@SCAN_METHOD=BATCH*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records /*@SCAN_METHOD=COLUMNAR*/"},
+    "//NO_COLUMNAR": {"gsql": "SELECT COUNT(*) AS n, SUM(val) AS total FROM records@{SCAN_METHOD=NO_COLUMNAR}", "pg": "SELECT COUNT(*) AS n, SUM(val) AS total FROM records /*@SCAN_METHOD=NO_COLUMNAR*/"},
+    "ROW//NO_COLUMNAR": {"gsql": "@{SCAN_METHOD=ROW} SELECT COUNT(*) AS n, SUM(val) AS total FROM records@{SCAN_METHOD=NO_COLUMNAR}", "pg": "/*@SCAN_METHOD=ROW*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records /*@SCAN_METHOD=NO_COLUMNAR*/"},
+    "BATCH//NO_COLUMNAR": {"gsql": "@{SCAN_METHOD=BATCH} SELECT COUNT(*) AS n, SUM(val) AS total FROM records@{SCAN_METHOD=NO_COLUMNAR}", "pg": "/*@SCAN_METHOD=BATCH*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records /*@SCAN_METHOD=NO_COLUMNAR*/"},
+    "AUTO//": {"gsql": "@{SCAN_METHOD=AUTO} SELECT COUNT(*) AS n, SUM(val) AS total FROM records", "pg": "/*@SCAN_METHOD=AUTO*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records"},
+    "'AUTO'//": {"gsql": "@{SCAN_METHOD='AUTO'} SELECT COUNT(*) AS n, SUM(val) AS total FROM records", "pg": "/*@SCAN_METHOD='AUTO'*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records"},
+    "/DEFAULT/": {"gsql": "@{EXECUTION_METHOD=DEFAULT} SELECT COUNT(*) AS n, SUM(val) AS total FROM records", "pg": "/*@EXECUTION_METHOD=DEFAULT*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records"},
+    "/'DEFAULT'/": {"gsql": "@{EXECUTION_METHOD='DEFAULT'} SELECT COUNT(*) AS n, SUM(val) AS total FROM records", "pg": "/*@EXECUTION_METHOD='DEFAULT'*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records"},
+    "//AUTO": {"gsql": "SELECT COUNT(*) AS n, SUM(val) AS total FROM records@{SCAN_METHOD=AUTO}", "pg": "SELECT COUNT(*) AS n, SUM(val) AS total FROM records /*@SCAN_METHOD=AUTO*/"},
+    "/BATCH/AUTO": {"gsql": "@{EXECUTION_METHOD=BATCH} SELECT COUNT(*) AS n, SUM(val) AS total FROM records@{SCAN_METHOD=AUTO}", "pg": "/*@EXECUTION_METHOD=BATCH*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records /*@SCAN_METHOD=AUTO*/"},
+    "WRONG//": {"gsql": "@{SCAN_METHOD=WRONG} SELECT COUNT(*) AS n, SUM(val) AS total FROM records", "pg": "/*@SCAN_METHOD=WRONG*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records"},
+    "/WRONG/": {"gsql": "@{EXECUTION_METHOD=WRONG} SELECT COUNT(*) AS n, SUM(val) AS total FROM records", "pg": "/*@EXECUTION_METHOD=WRONG*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records"},
+    "none": {"gsql": "SELECT COUNT(*) AS n, SUM(val) AS total FROM records WHERE grp=123", "pg": "SELECT COUNT(*) AS n, SUM(val) AS total FROM records WHERE grp=123"},
+    "statement": {"gsql": "@{SCAN_METHOD=BATCH} SELECT COUNT(*) AS n, SUM(val) AS total FROM records WHERE grp=123", "pg": "/*@SCAN_METHOD=BATCH*/ SELECT COUNT(*) AS n, SUM(val) AS total FROM records WHERE grp=123"},
+    "table": {"gsql": "SELECT COUNT(*) AS n, SUM(val) AS total FROM records@{SCAN_METHOD=BATCH} WHERE grp=123", "pg": "SELECT COUNT(*) AS n, SUM(val) AS total FROM records /*@SCAN_METHOD=BATCH*/ WHERE grp=123"},
+    "columnar": {"gsql": "SELECT COUNT(*) AS n, SUM(val) AS total FROM records@{SCAN_METHOD=COLUMNAR} WHERE grp=123", "pg": "SELECT COUNT(*) AS n, SUM(val) AS total FROM records /*@SCAN_METHOD=COLUMNAR*/ WHERE grp=123"},
+    "row": {"gsql": "SELECT COUNT(*) AS n, SUM(val) AS total FROM records@{SCAN_METHOD=ROW} WHERE grp=123", "pg": "SELECT COUNT(*) AS n, SUM(val) AS total FROM records /*@SCAN_METHOD=ROW*/ WHERE grp=123"}
+  },
+  "definitions": {
+    "scan": [
+      "operator",
+      "execution_method",
+      "scan_type",
+      "scan_target",
+      "scan_method",
+      "scan_format",
+      "is_scan_format_hinted",
+      "Full scan"
+    ],
+    "other": [
+      "operator",
+      "execution_method"
+    ],
+    "missing": "-",
+    "order": "Relational nodes in plan order",
+    "match": "Ordered PLAN nodes match PROFILE after removing executionStats for each success. Each effective version and package matched the request."
+  },
+  "shapes": {
+    "point": "WHERE id=123",
+    "lookup": "WHERE grp=123",
+    "ten": "WHERE id BETWEEN 101 AND 110",
+    "half": "WHERE id<5000",
+    "all": "",
+    "filter": "WHERE MOD(val,10)=2"
+  },
+  "repeat_package_order": [
+    "full",
+    "large",
+    "small",
+    "large",
+    "large",
+    "small",
+    "large",
+    "full",
+    "full",
+    "large",
+    "small",
+    "large",
+    "large",
+    "small",
+    "large",
+    "full"
+  ],
+  "force_examples": {
+    "gsql": "SELECT COUNT(*) AS n, SUM(val) AS total FROM records@{FORCE_INDEX=bygrp, SCAN_METHOD=BATCH} WHERE grp=123",
+    "pg": "SELECT COUNT(*) AS n, SUM(val) AS total FROM records /*@FORCE_INDEX=bygrp, SCAN_METHOD=BATCH*/ WHERE grp=123"
+  }
+}

@@ -1,0 +1,62 @@
+case,versions,join,aggregate_position,aggregate_executions,input_sort_limit_output,concerts_scanned,venues_scanned,venues_output,batch_variables
+and/both/comparison/inner,1/2/3/4/5/6/7/8/9,Distributed Cross Apply,-,-,-,10000,10000,10000,"batched_ConcertDate,batched_TicketPrices,batched_VenueId"
+and/both/comparison/left,1/2/3/4,Hash Join,-,-,-,10000,1000,1000,
+and/both/comparison/left,5/6/7/8/9,Distributed Outer Apply,-,-,-,10000,10000,10000,"batched_ConcertDate,batched_TicketPrices,batched_VenueId,batched___row_id"
+and/input/comparison/inner,1/2/3/4/5/6/7/8/9,Distributed Cross Apply,-,-,-,10000,10000,10000,"batched_ConcertDate,batched_VenueId,batched_val"
+and/input/comparison/left,1/2/3/4,Hash Join,-,-,2,10000,1000,2,
+and/input/comparison/left,5/6/7/8/9,Distributed Outer Apply,-,-,2,10000,2,2,"batched_ConcertDate,batched_VenueId,batched_val,batched___row_id"
+both/inner/flat,1/2/3/4/5/6/7/8/9,Distributed Cross Apply,-,-,-,10000,10000,10000,"batched_ConcertDate,batched_TicketPrices,batched_VenueId"
+both/inner/pair,1/2/3/4/5/6/7/8/9,Distributed Cross Apply,-,-,-,10000,10000,10000,"batched_ConcertDate,batched_TicketPrices,batched_VenueId"
+both/left/flat,1/2/3/4/5/6/7/8/9,Distributed Outer Apply,-,-,-,10000,10000,10000,"batched_ConcertDate,batched_TicketPrices,batched_VenueId,batched___row_id"
+both/left/pair,1/2/3/4/5/6/7/8/9,Distributed Outer Apply,-,-,-,10000,10000,10000,"batched_ConcertDate,batched_TicketPrices,batched_VenueId,batched___row_id"
+dependent/inner/date,1/2/3/4/5/6/7/8/9,Distributed Cross Apply,outside,2,-,10000,10000,10000,"batched_ConcertDate,batched_TicketPrices,batched_VenueId"
+dependent/inner/date/apply,1/2/3/4/5/6/7/8/9,Distributed Cross Apply,outside,2,-,10000,10000,10000,"batched_ConcertDate,batched_TicketPrices,batched_VenueId"
+dependent/inner/metric,1/2/3/4/5/6/7/8/9,Distributed Cross Apply,outside,10000,-,10000,10000,10000,"batched_ConcertDate,batched_TicketPrices,batched_VenueId"
+dependent/inner/metric/apply,1/2/3/4/5/6/7/8/9,Distributed Cross Apply,outside,10000,-,10000,10000,10000,"batched_ConcertDate,batched_TicketPrices,batched_VenueId"
+dependent/left/date,1/2/3/4,Hash Join,outside,2,2,10000,1000,2,
+dependent/left/date,5/6/7/8/9,Distributed Outer Apply,outside,2,2,10000,2,2,"batched_ConcertDate,batched_TicketPrices,batched_VenueId,batched___row_id"
+dependent/left/date/apply,1/2/3/4/5/6/7/8/9,Distributed Outer Apply,outside,2,2,10000,2,2,"batched_ConcertDate,batched_TicketPrices,batched_VenueId,batched___row_id"
+dependent/left/metric,1/2/3/4,Hash Join,outside,10000,-,10000,1000,1000,
+dependent/left/metric,5/6/7/8/9,Distributed Outer Apply,outside,10000,-,10000,10000,10000,"batched_ConcertDate,batched_TicketPrices,batched_VenueId,batched___row_id"
+dependent/left/metric/apply,1/2/3/4/5/6/7/8/9,Distributed Outer Apply,outside,10000,-,10000,10000,10000,"batched_ConcertDate,batched_TicketPrices,batched_VenueId,batched___row_id"
+input/inner/flat,1/2/3/4/5/6/7/8/9,Distributed Cross Apply,-,-,-,10000,10000,10000,"batched_ConcertDate,batched_VenueId,batched_price"
+input/inner/pair,1/2/3/4/5/6/7/8/9,Distributed Cross Apply,-,-,-,10000,10000,10000,"batched_ConcertDate,batched_VenueId,batched_price"
+input/left/flat,1/2/3/4/5/6/7/8/9,Distributed Outer Apply,-,-,2,10000,2,2,"batched_ConcertDate,batched_VenueId,batched_price,batched___row_id"
+input/left/pair,1/2/3/4/5/6/7/8/9,Distributed Outer Apply,-,-,2,10000,2,2,"batched_ConcertDate,batched_VenueId,batched_price,batched___row_id"
+missing/inner,1/2,Distributed Cross Apply,outside,9990,-,10000,9990,9990,"batched_ConcertDate,batched_TicketPrices,batched_VenueId"
+missing/inner,3/4/5/6/7/8/9,Distributed Cross Apply,input,9990,-,10000,9990,9990,"batched_ConcertDate,batched_VenueId,batched_agg1"
+missing/inner/apply,1/2,Distributed Cross Apply,outside,9990,-,10000,9990,9990,"batched_ConcertDate,batched_TicketPrices,batched_VenueId"
+missing/inner/apply,3/4/5/6/7/8/9,Distributed Cross Apply,input,9990,-,10000,9990,9990,"batched_ConcertDate,batched_VenueId,batched_agg1"
+missing/left,1/2,Hash Join,outside,10000,-,10000,999,999,
+missing/left,3/4,Hash Join,input,10000,2,10000,999,1,
+missing/left,5/6/7/8/9,Distributed Outer Apply,input,10000,2,10000,1,1,"batched_ConcertDate,batched_VenueId,batched_agg1,batched___row_id"
+missing/left/apply,1/2,Distributed Outer Apply,outside,10000,-,10000,9990,9990,"batched_ConcertDate,batched_TicketPrices,batched_VenueId,batched___row_id"
+missing/left/apply,3/4/5/6/7/8/9,Distributed Outer Apply,input,10000,2,10000,1,1,"batched_ConcertDate,batched_VenueId,batched_agg1,batched___row_id"
+published,1/2,Distributed Cross Apply,outside,10000,-,10000,10000,10000,"batched_ConcertDate,batched_TicketPrices,batched_VenueId"
+published,3/4/5/6/7/8/9,Distributed Cross Apply,input,10000,-,10000,10000,10000,"batched_ConcertDate,batched_VenueId,batched_agg1"
+scalar/inner/date,1/2/3/4/5/6/7/8/9,Distributed Cross Apply,-,-,-,10000,10000,10000,"batched_ConcertDate,batched_TicketPrices,batched_VenueId"
+scalar/inner/metric,1/2/3/4/5/6/7/8/9,Distributed Cross Apply,-,-,-,10000,10000,10000,"batched_ConcertDate,batched_VenueId,batched_expensive_tickets"
+scalar/left/date,1/2/3/4,Hash Join,-,-,2,10000,1000,2,
+scalar/left/date,5/6/7/8/9,Distributed Outer Apply,-,-,2,10000,2,2,"batched_ConcertDate,batched_TicketPrices,batched_VenueId,batched___row_id"
+scalar/left/metric,1/2/3/4,Hash Join,-,-,2,10000,1000,2,
+scalar/left/metric,5/6/7/8/9,Distributed Outer Apply,-,-,2,10000,2,2,"batched_ConcertDate,batched_VenueId,batched_expensive_tickets,batched___row_id"
+struct/both/comparison/inner,1/2/3/4/5/6/7/8/9,Distributed Cross Apply,-,-,-,10000,10000,10000,"batched_ConcertDate,batched_TicketPrices,batched_VenueId"
+struct/both/comparison/left,1/2/3/4,Hash Join,-,-,-,10000,1000,1000,
+struct/both/comparison/left,5/6/7/8/9,Distributed Outer Apply,-,-,-,10000,10000,10000,"batched_ConcertDate,batched_TicketPrices,batched_VenueId,batched___row_id"
+struct/input/comparison/inner,1/2/3/4/5/6/7/8/9,Distributed Cross Apply,-,-,-,10000,10000,10000,"batched_ConcertDate,batched_VenueId,batched_val"
+struct/input/comparison/left,1/2/3/4,Hash Join,-,-,2,10000,1000,2,
+struct/input/comparison/left,5/6/7/8/9,Distributed Outer Apply,-,-,2,10000,2,2,"batched_ConcertDate,batched_VenueId,batched_val,batched___row_id"
+tickets/inner/date,1/2/3/4/5/6/7/8/9,Distributed Cross Apply,outside,2,-,10000,10000,10000,"batched_ConcertDate,batched_TicketPrices,batched_VenueId"
+tickets/inner/date/apply,1/2/3/4/5/6/7/8/9,Distributed Cross Apply,outside,2,-,10000,10000,10000,"batched_ConcertDate,batched_TicketPrices,batched_VenueId"
+tickets/inner/metric,1/2,Distributed Cross Apply,outside,10000,-,10000,10000,10000,"batched_ConcertDate,batched_TicketPrices,batched_VenueId"
+tickets/inner/metric,3/4/5/6/7/8/9,Distributed Cross Apply,input,10000,-,10000,10000,10000,"batched_ConcertDate,batched_VenueId,batched_agg1"
+tickets/inner/metric/apply,1/2,Distributed Cross Apply,outside,10000,-,10000,10000,10000,"batched_ConcertDate,batched_TicketPrices,batched_VenueId"
+tickets/inner/metric/apply,3/4/5/6/7/8/9,Distributed Cross Apply,input,10000,-,10000,10000,10000,"batched_ConcertDate,batched_VenueId,batched_agg1"
+tickets/left/date,1/2/3/4,Hash Join,outside,2,2,10000,1000,2,
+tickets/left/date,5/6/7/8/9,Distributed Outer Apply,outside,2,2,10000,2,2,"batched_ConcertDate,batched_TicketPrices,batched_VenueId,batched___row_id"
+tickets/left/date/apply,1/2/3/4/5/6/7/8/9,Distributed Outer Apply,outside,2,2,10000,2,2,"batched_ConcertDate,batched_TicketPrices,batched_VenueId,batched___row_id"
+tickets/left/metric,1/2,Hash Join,outside,10000,-,10000,1000,1000,
+tickets/left/metric,3/4,Hash Join,input,10000,2,10000,1000,2,
+tickets/left/metric,5/6/7/8/9,Distributed Outer Apply,input,10000,2,10000,2,2,"batched_ConcertDate,batched_VenueId,batched_agg1,batched___row_id"
+tickets/left/metric/apply,1/2,Distributed Outer Apply,outside,10000,-,10000,10000,10000,"batched_ConcertDate,batched_TicketPrices,batched_VenueId,batched___row_id"
+tickets/left/metric/apply,3/4/5/6/7/8/9,Distributed Outer Apply,input,10000,2,10000,2,2,"batched_ConcertDate,batched_VenueId,batched_agg1,batched___row_id"
