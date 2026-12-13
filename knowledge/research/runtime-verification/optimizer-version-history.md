@@ -73,7 +73,7 @@ See the [managed Spanner replay](managed-optimizer-replay-20261213.md) for 48 se
 In the three managed Spanner examples below, each pair used the same GoogleSQL, bindings and statistics package and returned the same multiset of rows. Compare the operators in PLAN with their counters in PROFILE.
 
 - Node IDs are local to each tree. `…` skips intermediate operators.
-- `Read` counts rows or index entries scanned, excluding deleted rows. `Seek` is the reported Seek Count.
+- `Read` shows the scan's `scanned_rows` counter. `Deleted` shows `deleted_rows` separately. `Seek` is the reported Seek Count.
 - In a shared tree, a single value applies to both versions. A dash (`—`) marks an absent counter.
 
 **Seek Count changed** ([3.4](#v3)). For `SELECT a,b FROM GroupSlim GROUP BY a,b`, the PLAN nodes were identical. PROFILE showed 512 fewer seeks at v3 for the same 512 rows scanned.
@@ -232,7 +232,9 @@ The first two commands render both versions for S1, then S2. Use `--json N` to e
 | [v8](evidence/optimizer-version-history-20261213/trees/v8.json) | Managed three-table join, replay 29–30 |
 | [v9](evidence/optimizer-version-history-20261213/trees/v9.json) | Bound `Id>=@lo` on managed Spanner and Omni 2026.r6.1, replay 3–4 |
 
-Replay numbers refer to the [60-setting comparison](evidence/managed-optimizer-replay-20261213/comparison.csv). Each capture records the requested API version and the effective version and package from PROFILE. Each file stores identical PLANs once. Within each capture, PLAN and PROFILE nodes matched after removing `executionStats`. To reconstruct PROFILE, the script replaces per-node statistics and restores any PROFILE-only `queryAdvice`. Specify the mode explicitly when rendering the v5 UPDATE. Even its PLAN had statistics on the root node.
+Replay numbers refer to the [60-setting comparison](evidence/managed-optimizer-replay-20261213/comparison.csv). Each capture records the requested API version and the effective version and package from PROFILE. Each file stores identical PLANs once. Within each capture, PLAN and PROFILE nodes matched after removing `executionStats`. To reconstruct PROFILE, the script replaces per-node statistics and restores any PROFILE-only `queryAdvice`.
+
+In the UPDATE comparison (`replay.py v6`), the v5 and v6 PLANs both reported zero rows and one execution on the root node. Each PROFILE reported 12 rows there. The script sets the rendering mode explicitly because [rendertree’s AUTO mode](https://github.com/apstndb/spannerplan/blob/v0.3.4/queryplan.go#L482-L491) checks the first node for statistics and displays PROFILE columns even for these PLANs.
 
 ## Source and scope
 
