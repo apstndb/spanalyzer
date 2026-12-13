@@ -73,6 +73,8 @@ func TestSeparateTrees(t *testing.T) {
 		{"new target", leftPlan, strings.Replace(rightPlan, "ByA", "ByB", 1)},
 		{"new role", leftPlan, strings.Replace(leftPlan, `"childIndex":1`, `"childIndex":1,"type":"Map"`, 1)},
 		{"new topology", leftPlan, union},
+		{"unrecognized metadata", leftPlan, strings.Replace(leftPlan, `"scan_target":"ByA"`, `"scan_target":"ByA","extra":"X"`, 1)},
+		{"unexpected attribute type", leftPlan, strings.Replace(leftPlan, `"scan_target":"ByA"`, `"scan_target":"ByA","Full scan":true`, 1)},
 		{"ambiguous siblings", union, union},
 		{"shared node", shared, shared},
 	} {
@@ -99,6 +101,25 @@ func TestASCIIBranchesPreserveSQL(t *testing.T) {
 	after := strings.Replace(rightPlan, "$Id > 0", expression, 1)
 	if got := render(t, leftPlan, after, "PLAN", ""); !strings.Contains(got, "+ Seek Condition  "+expression) {
 		t.Fatalf("lost original SQL in %q", got)
+	}
+}
+
+func TestScanAttributesAndSeparatePredicates(t *testing.T) {
+	left := strings.Replace(leftPlan, `"scan_target":"ByA"`, `"scan_target":"ByA","scan_method":"Row","Full scan":"true"`, 1)
+	paired := render(t, left, rightPlan, "PLAN", "")
+	if !strings.Contains(paired, "Index Scan on ByA  method Row -> absent  full true -> absent\n") {
+		t.Fatalf("missing attribute changes:\n%s", paired)
+	}
+
+	right := strings.Replace(rightPlan, "ByA", "ByB", 1)
+	want := "Before\n#0 Filter Scan  k 0\n" +
+		"  Residual Condition  $Id > 0\n" +
+		"`-- #1 Index Scan on ByA  method Row  full true\n" +
+		"After\n#0 Filter Scan  k 2\n" +
+		"`-- #2 Index Scan on ByB\n" +
+		"      Seek Condition  $Id > 0\n"
+	if got := render(t, left, right, "PLAN", ""); got != want {
+		t.Errorf("separate trees:\n%swant:\n%s", got, want)
 	}
 }
 

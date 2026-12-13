@@ -159,17 +159,19 @@ func difference(left, right []string) []string {
 func fields(a, b capture, x, y *node, metrics []counter) []string {
 	var result []string
 	am := a.metadata(x)
+	var bm map[string]any
 	if y != nil {
-		bm := b.metadata(y)
-		for _, attr := range attributes {
-			l, _ := am[attr.key].(string)
-			r, _ := bm[attr.key].(string)
-			if l != r {
-				result = append(result, attr.label+" "+transition(l, r))
-			}
+		bm = b.metadata(y)
+	}
+	for _, attr := range attributes {
+		l, ok := am[attr.key].(string)
+		r, _ := bm[attr.key].(string)
+		switch {
+		case y == nil && ok:
+			result = append(result, attr.label+" "+l)
+		case y != nil && l != r:
+			result = append(result, attr.label+" "+transition(l, r))
 		}
-	} else if k, ok := am["seekable_key_size"].(string); ok {
-		result = append(result, "k "+k)
 	}
 	for _, m := range metrics {
 		value := count(m.value(&x.ExecutionStats))

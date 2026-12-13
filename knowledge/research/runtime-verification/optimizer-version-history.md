@@ -74,7 +74,7 @@ In the three managed Spanner examples below, each pair used the same GoogleSQL, 
 
 - Node IDs are local to each tree. `...` skips intermediate operators.
 - `Read` shows the scan's `scanned_rows` counter. `Deleted` shows `deleted_rows` separately. `Seek` is the reported Seek Count.
-- In a shared tree, a single value applies to both versions. `absent` marks a missing counter or metadata value. The first two trees come from `--diff --counters Read,Seek`. The third example shows only the relevant branches.
+- In a shared tree, a single value applies to both versions. `absent` marks a missing counter or metadata value. The first two trees come from `--diff --counters Read,Seek`. The v9 excerpt uses `--diff --counters Read,Deleted` and omits intermediate operators and predicates.
 
 **Seek Count changed** ([3.4](#v3)). For `SELECT a,b FROM GroupSlim GROUP BY a,b`, the PLAN nodes were identical. PROFILE showed 512 fewer seeks at v3 for the same 512 rows scanned.
 
@@ -109,15 +109,17 @@ Rows scanned 10,011 -> 22 | result rows 11
 
 ```text
 v8
-... #5 Filter Scan
-`-- #6 Table Scan on Sales.Items  Read 4,858  Deleted 0
+... #5 Filter Scan  k 1
+`-- #6 Table Scan on Sales.Items  method Row  Read 4,858  Deleted 0
 
 v9
 ... #3 Union All
 |-- #4 Union Input
-|   `-- ... #8 Index Scan on Sales.ItemsByA  Read 20  Deleted 4,980
+|   `-- ... #7 Filter Scan  k 2
+|       `-- #8 Index Scan on Sales.ItemsByA  method Row  Read 20  Deleted 4,980
 `-- #26 Union Input
-    `-- ... #30 Index Scan on Sales.ItemsByB  Read 20  Deleted 5,000
+    `-- ... #29 Filter Scan  k 2
+        `-- #30 Index Scan on Sales.ItemsByB  method Row  Read 20  Deleted 5,000
 ```
 
 See [Replay the saved plans](#replay-the-saved-plans) for full trees, predicates, and per-node counters.
@@ -225,7 +227,7 @@ python3 "$trees/replay.py" v7 --mode PROFILE
 python3 "$trees/replay.py" v7 --mode PROFILE --json 2
 ```
 
-The `--diff` flag runs [optimizer-tree-diff](../../../tools/optimizer-tree-diff/main.go), which uses `plantree.ProcessPlanTree` to compare pairs such as v6 with v7 (`S1`, then `S2`) or v8 with v9 (managed Spanner, then Omni). It compares adjacent versions within each runtime and statistics package. A shared tree requires matching roles, operators and targets in the same order. Changed paths, ambiguous siblings and reused nodes produce separate trees.
+The `--diff` flag runs [optimizer-tree-diff](../../../tools/optimizer-tree-diff/main.go), which uses `plantree.ProcessPlanTree` to compare pairs such as v6 with v7 (`S1`, then `S2`) or v8 with v9 (managed Spanner, then Omni). It compares adjacent versions within each runtime and statistics package. A shared tree requires matching roles, operators, targets and metadata in the same order. The comparison ignores the local `subquery_cluster_node` ID and shows changes to three string attributes inline. These are `seekable_key_size` (`k`), `scan_method` (`method`) and `Full scan` (`full`). Other metadata differences, changed paths, ambiguous siblings and reused nodes produce separate trees, each showing the available attributes.
 
 The diff uses ASCII for tree branches and change markers so terminal width settings do not shift the columns. SQL text and identifiers retain their original characters. In a shared tree, `...` skips unchanged intermediate steps. A minus (`-`) or plus (`+`) marks a removed or added predicate under its operator. A reported zero stays `0`.
 
