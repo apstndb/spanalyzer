@@ -8,7 +8,7 @@ require (
 	github.com/apstndb/spanalyzer v0.2.2-0.20261112111131-7c70c0d08054
 	github.com/apstndb/spanalyzer/plancontract v0.1.1-0.20261203080223-28727262551d
 	github.com/apstndb/spanemuboost v0.4.12
-	github.com/apstndb/spannerplan v0.3.3
+	github.com/apstndb/spannerplan v0.3.5
 	github.com/cloudspannerecosystem/memefish v0.9.0
 	github.com/goccy/go-yaml v1.19.2
 	google.golang.org/api v0.317.0
@@ -30,7 +30,7 @@ require (
 	github.com/GoogleCloudPlatform/opentelemetry-operations-go/detectors/gcp v1.35.0 // indirect
 	github.com/Microsoft/go-winio v0.6.2 // indirect
 	github.com/antlr4-go/antlr/v4 v4.13.1 // indirect
-	github.com/apstndb/go-tabwrap v0.1.3 // indirect
+	github.com/apstndb/go-tabwrap v0.2.0 // indirect
 	github.com/apstndb/protoyaml v0.1.1 // indirect
 	github.com/cenkalti/backoff/v4 v4.3.0 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect

@@ -3021,7 +3021,7 @@
     "unnamed-generated-reads-20261203/observations.json": "8fc949604e92e5dc08e108966b5e7a38daef95344835a70a525faf1a8484f133",
     "unnamed-generated-reads-20261203/queries.yaml": "37c5d2fa972782f14a6baf78d2c86e45f68896b2d88e9bcb7381cffdee05976c",
     "optimizer-version-history-20261213/trees/columns.yaml": "6c8d1bb622ac1d10b25696ca6f10567294662b4bde4095c4773be81e4711b3a2",
-    "optimizer-version-history-20261213/trees/replay.py": "46772b784120d9f52732b62d669d6b17d05054969af551dd7d4feb392eac87f3",
+    "optimizer-version-history-20261213/trees/replay.py": "83ca33014128504f52ce836a170517c0e23906f7f7ff42cf69571b8e39756564",
     "optimizer-version-history-20261213/trees/v2.json": "dde0961daee8beb4830db547c67ccbb0d943da87ec5ac26aeb55ca505cea9ff3",
     "optimizer-version-history-20261213/trees/v3.json": "2300adc0f7b235db6773563662961760c43e5022aa8238017d00f748f7a524f4",
     "optimizer-version-history-20261213/trees/v4.json": "9049d392b269aa5b87e40cb017ae0a3da211bbaf3b461046640185003e1739d6",
