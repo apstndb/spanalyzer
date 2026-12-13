@@ -12,7 +12,7 @@ require (
 	github.com/cloudspannerecosystem/memefish v0.9.0
 	github.com/goccy/go-yaml v1.19.2
 	google.golang.org/api v0.317.0
-	google.golang.org/grpc v1.85.0
+	google.golang.org/grpc v1.85.1
 	google.golang.org/protobuf v1.36.12
 )
 
