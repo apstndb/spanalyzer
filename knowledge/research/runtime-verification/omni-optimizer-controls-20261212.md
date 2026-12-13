@@ -301,6 +301,8 @@ The two-row path reads the `ByK` entry and fetches `V` from Docs. Selecting only
 
 ### Checks by optimizer version
 
+For every release-history entry, see [Spanner query optimizer versions and observed behavior](optimizer-version-history.md). The table below summarizes the December 12 controls.
+
 Use the [version history](https://docs.cloud.google.com/spanner/docs/query-optimizer/versions) to choose controls. The examples below measure selected behaviors on Omni. A version boundary in one fixture cannot identify the internal cost rule.
 
 | Version | What the comparison established | Limit or counterexample |

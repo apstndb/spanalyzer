@@ -565,6 +565,12 @@
       "document_kind": "navigation"
     },
     {
+      "entry_id": "research/runtime-verification/optimizer-version-history",
+      "path": "knowledge/research/runtime-verification/optimizer-version-history.md",
+      "parent_entry_id": "research/runtime-verification/index",
+      "document_kind": "concept"
+    },
+    {
       "entry_id": "research/runtime-verification/organization",
       "path": "knowledge/research/runtime-verification/organization.md",
       "parent_entry_id": "research/runtime-verification/index",

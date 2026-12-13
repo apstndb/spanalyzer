@@ -13,6 +13,7 @@ and Research Notes outside this subtree are rejected by the repository gate.
 
 - [Runtime verification](runtime-verification/index.md): Emulator releases,
   source audits, Spanner Omni captures and managed-runtime comparisons.
+  For a version-by-version reference, see [Spanner query optimizer versions and observed behavior](runtime-verification/optimizer-version-history.md).
 - [Write analysis](write-analysis/index.md): Mutation API and DML count models,
   schema reconciliation and data-dependent bounds.
 

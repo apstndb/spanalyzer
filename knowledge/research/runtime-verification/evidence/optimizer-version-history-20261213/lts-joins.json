@@ -1,0 +1,186 @@
+{
+  "observed": "2026-12-12 JST",
+  "runtime": {
+    "kind": "omni",
+    "version": "2026.r4-lts.3",
+    "image_digest": "sha256:e1ee15b1b1f9e2f32ce9b9935998ce96f584ef60d3abe550d67dbc2a5eca521b",
+    "source": "runtime_targets"
+  },
+  "dialect": "GoogleSQL",
+  "protocol": [
+    "Use a fresh database per fixture. The DDL omits unrelated tables from the original databases. Execute the seed statements in order, waiting for any DDL and committing each INSERT separately.",
+    "Run ANALYZE after the specified load. Pin the resulting local analyze_* name in QueryOptions.optimizer_statistics_package and select the version through QueryOptions.optimizer_version. The recorded package names identify the original runs only.",
+    "For each combination execute PLAN followed by PROFILE in a read-only transaction. A PLAN rejection ends the trial. Verify the version, package and rows_scanned on successful PROFILE calls. Values below held for two trials per combination. A rejection has no effective version.",
+    "For each successful hint trial, observed_count is the COUNT(*) value verified against the PROFILE result digest. For Albums, follow the first Apply operator down its input branch to Scan and check for Sort Limit in PLAN and PROFILE.",
+    "The Albums query orders by a1.AlbumId alone. Ten rows tie at the boundary. Any two distinct rows from SingerId 1 are valid. No output order among those ties is assumed."
+  ],
+  "hints": {
+    "ddl": [
+      "CREATE TABLE RootT (P INT64 NOT NULL) PRIMARY KEY(P)",
+      "CREATE TABLE Fact (Id INT64 NOT NULL, P INT64 NOT NULL, K INT64 NOT NULL, V INT64 NOT NULL, Payload STRING(512), CONSTRAINT FactRoot FOREIGN KEY(P) REFERENCES RootT(P)) PRIMARY KEY(Id)",
+      "CREATE INDEX ByK ON Fact(K)"
+    ],
+    "seed": [
+      "ANALYZE",
+      "INSERT INTO RootT(P) SELECT n FROM UNNEST(GENERATE_ARRAY(1,100)) AS n",
+      "INSERT INTO Fact(Id,P,K,V,Payload) SELECT n,MOD(n,100)+1,MOD(n*4903,10000)+1,0,REPEAT('x',128) FROM UNNEST(GENERATE_ARRAY(1,2500)) AS n",
+      "INSERT INTO Fact(Id,P,K,V,Payload) SELECT n,MOD(n,100)+1,MOD(n*4903,10000)+1,0,REPEAT('x',128) FROM UNNEST(GENERATE_ARRAY(2501,5000)) AS n",
+      "INSERT INTO Fact(Id,P,K,V,Payload) SELECT n,MOD(n,100)+1,MOD(n*4903,10000)+1,0,REPEAT('x',128) FROM UNNEST(GENERATE_ARRAY(5001,7500)) AS n",
+      "INSERT INTO Fact(Id,P,K,V,Payload) SELECT n,MOD(n,100)+1,MOD(n*4903,10000)+1,0,REPEAT('x',128) FROM UNNEST(GENERATE_ARRAY(7501,10000)) AS n"
+    ],
+    "package": "analyze_20261211_22_41_15UTC",
+    "cases": [
+      {
+        "sql": "SELECT COUNT(*) FROM Fact f JOIN@{join_method=merge_join} RootT r ON f.K=r.P",
+        "expected": "COUNT(*) = 100",
+        "observations": [
+          {
+            "requested": 1,
+            "effective": 1,
+            "rows_scanned": 201,
+            "operator": "Merge Join",
+            "observed_count": 100
+          },
+          {
+            "requested": 2,
+            "effective": 2,
+            "rows_scanned": 201,
+            "operator": "Merge Join",
+            "observed_count": 100
+          },
+          {
+            "requested": 3,
+            "effective": 3,
+            "rows_scanned": 201,
+            "operator": "Merge Join",
+            "observed_count": 100
+          },
+          {
+            "requested": 4,
+            "effective": 4,
+            "rows_scanned": 201,
+            "operator": "Merge Join",
+            "observed_count": 100
+          },
+          {
+            "requested": 5,
+            "effective": 5,
+            "rows_scanned": 201,
+            "operator": "Merge Join",
+            "observed_count": 100
+          }
+        ]
+      },
+      {
+        "sql": "SELECT COUNT(*) FROM Fact f JOIN@{join_method=push_broadcast_hash_join} RootT r ON f.K=r.P",
+        "expected": "COUNT(*) = 100",
+        "observations": [
+          {
+            "requested": 1,
+            "plan_error": "InvalidArgument: Invalid value for join_type/join_method hint: push_broadcast_hash_join."
+          },
+          {
+            "requested": 2,
+            "plan_error": "InvalidArgument: Invalid value for join_type/join_method hint: push_broadcast_hash_join."
+          },
+          {
+            "requested": 3,
+            "effective": 3,
+            "rows_scanned": 10100,
+            "operator": "Push Broadcast Hash Join",
+            "observed_count": 100
+          }
+        ]
+      }
+    ]
+  },
+  "albums": {
+    "ddl": [
+      "CREATE TABLE Albums(SingerId INT64 NOT NULL, AlbumId INT64 NOT NULL, AlbumTitle STRING(50)) PRIMARY KEY(SingerId,AlbumId)"
+    ],
+    "seed": [
+      "INSERT INTO Albums(SingerId,AlbumId,AlbumTitle) SELECT DIV(n-1,10)+1,n,CAST(n AS STRING) FROM UNNEST(GENERATE_ARRAY(1,10000)) n"
+    ],
+    "package": "analyze_20261211_23_15_58UTC",
+    "cases": [
+      {
+        "sql": "SELECT a2.* FROM Albums@{FORCE_INDEX=_BASE_TABLE} a1 JOIN Albums@{FORCE_INDEX=_BASE_TABLE} a2 USING(SingerId) ORDER BY a1.AlbumId LIMIT 2",
+        "expected": "Two of the ten rows for SingerId 1",
+        "observations": [
+          {
+            "requested": 1,
+            "effective": 1,
+            "rows_scanned": 10020,
+            "root": "Serialize Result",
+            "apply": "Distributed Cross Apply",
+            "sort_limit_on_apply_input": true
+          },
+          {
+            "requested": 2,
+            "effective": 2,
+            "rows_scanned": 10020,
+            "root": "Serialize Result",
+            "apply": "Distributed Cross Apply",
+            "sort_limit_on_apply_input": true
+          },
+          {
+            "requested": 3,
+            "effective": 3,
+            "rows_scanned": 10020,
+            "root": "Limit",
+            "apply": "Distributed Cross Apply",
+            "sort_limit_on_apply_input": true
+          },
+          {
+            "requested": 4,
+            "effective": 4,
+            "rows_scanned": 10020,
+            "root": "Limit",
+            "apply": "Distributed Cross Apply",
+            "sort_limit_on_apply_input": true
+          },
+          {
+            "requested": 5,
+            "effective": 5,
+            "rows_scanned": 10002,
+            "root": "Serialize Result",
+            "apply": "Cross Apply",
+            "sort_limit_on_apply_input": true
+          },
+          {
+            "requested": 6,
+            "effective": 6,
+            "rows_scanned": 10002,
+            "root": "Limit",
+            "apply": "Cross Apply",
+            "sort_limit_on_apply_input": true
+          },
+          {
+            "requested": 7,
+            "effective": 7,
+            "rows_scanned": 10002,
+            "root": "Limit",
+            "apply": "Cross Apply",
+            "sort_limit_on_apply_input": true
+          },
+          {
+            "requested": 8,
+            "effective": 8,
+            "rows_scanned": 10002,
+            "root": "Limit",
+            "apply": "Cross Apply",
+            "sort_limit_on_apply_input": true
+          },
+          {
+            "requested": 9,
+            "effective": 9,
+            "rows_scanned": 10002,
+            "root": "Limit",
+            "apply": "Cross Apply",
+            "sort_limit_on_apply_input": true
+          }
+        ]
+      }
+    ]
+  }
+}

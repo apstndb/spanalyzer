@@ -15,6 +15,12 @@ explain how to append observations without rewriting earlier conclusions.
 Each selected investigation retains its own observation dates and engine
 scopes. A later report does not refresh unrelated cases or engines.
 
+## Query optimizer versions
+
+Start with [Spanner query optimizer versions and observed behavior](optimizer-version-history.md)
+to look up a change by version. Each entry links the original passage to the
+query, measurements and remaining questions.
+
 ## Selected investigations
 
 These are selected dated observations, not a claim about every deployment or
@@ -27,7 +33,7 @@ the latest public release. Use the engine histories for a chronological view.
 | Omni r6.1 GoogleSQL, 2026-12-12 JST | [Large IN lists](omni-large-in-20261212.md). Cached PROFILE timings at v7 and v8, with a separate test of reordered literals. |
 | Omni r6.1, 2026-12-12 JST | [Statistics across schema changes](omni-statistics-lifecycle-20261212.md). Statistics built before index creation led to a full scan only at v5. Rebuilding one index reproduced the drop in seeks after restore while preserving the original plans. Includes delete controls in both dialects. |
 | Omni r6.1, both dialects, 2026-12-12 JST | [Grouping and joins](omni-optimizer-joins-20261212.md). Same PLAN and 21 seeks, 800 versus 10 rows at v8 and v9. Includes full outer join pushdown, index order and pinned statistics. |
-| Managed GoogleSQL and Omni r4 LTS.3 and r6.1 linux/arm64, 2026-12-12 JST | [Optimizer controls](omni-optimizer-controls-20261212.md). Requested versus effective v5, non-covering lookups, client precedence, package adoption, index unions and hash join probe scans. See [checks by optimizer version](omni-optimizer-controls-20261212.md#checks-by-optimizer-version) and [remaining checks](omni-optimizer-controls-20261212.md#package-adoption-and-remaining-checks). |
+| Managed GoogleSQL and Omni r4 LTS.3 and r6.1 linux/arm64, 2026-12-12 JST | [Optimizer controls](omni-optimizer-controls-20261212.md). Requested versus effective v5, non-covering lookups, client precedence, package adoption, index unions and hash join probe scans. See [the December 12 summary](omni-optimizer-controls-20261212.md#checks-by-optimizer-version) and [remaining checks](omni-optimizer-controls-20261212.md#package-adoption-and-remaining-checks). |
 | Managed GoogleSQL and Omni r4 LTS.3 and r6.1, 2026-12-12 JST | [NDV and self-join index selection](ndv-index-choice-20261212.md). Alternating explicit statistics packages changed the inner index at v5 in the initial runs. Managed changed indexes at v4 in the matched-frequency control. Omni r6.1 showed both v4 patterns across restarts. |
 | Omni r4 LTS.3 linux/arm64, 2026-12-12 JST | [Optimizer and statistics matrix](omni-optimizer-statistics-matrix-20261212.md). Compared 59 cases across optimizer versions 1 through 9 before and after explicitly selecting an ANALYZE-generated package. |
 | Managed GoogleSQL, 2026-12-12 JST, and Omni r4 LTS.3, 2026-12-11 JST | [PROFILE selectivity replay](managed-profile-184-20261212.md). Matched scan counts for forced base-table and index paths at 1% and 90% selectivity. |
