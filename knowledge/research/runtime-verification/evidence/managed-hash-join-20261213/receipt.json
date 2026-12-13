@@ -1,0 +1,186 @@
+{
+  "date": "2026-12-13",
+  "dialect": "GoogleSQL",
+  "source_commit": "a2e106eb2c0bc2a1ecb9b1521e5f45430aed630d",
+  "client": {
+    "python": "3.15.3",
+    "google-cloud-spanner": "3.72.3",
+    "grpcio": "1.86.0",
+    "protobuf": "7.37.0"
+  },
+  "runs": {
+    "managed": {
+      "runtime": "managed Spanner",
+      "analyze_package": "analyze_20261213_11_38_52UTC",
+      "package_confirmed_utc": "2026-12-13T11:40:44.780+00:00",
+      "profiles": 140,
+      "first_query_utc": "2026-12-13T11:41:18.448+00:00",
+      "last_response_utc": "2026-12-13T11:47:31.948+00:00",
+      "seed_rows_out_of_spec": 0,
+      "dedicated_databases": 1,
+      "cleanup": {
+        "verified_absent_utc": "2026-12-13T11:48:28.850+00:00",
+        "method": "database describe NotFound"
+      },
+      "region": "asia-northeast1"
+    },
+    "r61": {
+      "runtime": "Spanner Omni 2026.r6.1",
+      "analyze_package": "analyze_20261213_11_18_07UTC",
+      "package_confirmed_utc": "2026-12-13T11:19:58.579+00:00",
+      "profiles": 45,
+      "pair_ids": "m001..m045",
+      "image_id": "sha256:74127626211574f815c09b5cda709ad20edbf9806925ece768e3b7148e821f2c",
+      "first_profile_logged_utc": "2026-12-13T11:19:58.994+00:00",
+      "last_profile_logged_utc": "2026-12-13T11:20:39.564+00:00",
+      "v4_v9_n12_count_logged_utc": {
+        "first": "2026-12-13T11:19:59.696+00:00",
+        "last": "2026-12-13T11:20:38.130+00:00"
+      }
+    },
+    "lts": {
+      "runtime": "Spanner Omni 2026.r4-lts.3",
+      "analyze_package": "analyze_20261213_11_23_30UTC",
+      "package_confirmed_utc": "2026-12-13T11:25:17.182+00:00",
+      "profiles": 32,
+      "pair_ids": "m046..m077",
+      "image_id": "sha256:e1ee15b1b1f9e2f32ce9b9935998ce96f584ef60d3abe550d67dbc2a5eca521b",
+      "first_profile_logged_utc": "2026-12-13T11:25:17.763+00:00",
+      "last_profile_logged_utc": "2026-12-13T11:26:13.153+00:00"
+    },
+    "r61_limits": {
+      "runtime": "Spanner Omni 2026.r6.1",
+      "analyze_package": "analyze_20261213_11_27_45UTC",
+      "package_confirmed_utc": "2026-12-13T11:29:56.638+00:00",
+      "profiles": 42,
+      "pair_ids": "m078..m119",
+      "image_id": "sha256:74127626211574f815c09b5cda709ad20edbf9806925ece768e3b7148e821f2c",
+      "first_profile_logged_utc": "2026-12-13T11:29:57.181+00:00",
+      "last_profile_logged_utc": "2026-12-13T11:30:30.038+00:00"
+    },
+    "r61_boundary": {
+      "runtime": "Spanner Omni 2026.r6.1",
+      "analyze_package": "analyze_20261213_11_43_09UTC",
+      "package_confirmed_utc": "2026-12-13T11:44:53.204+00:00",
+      "profiles": 21,
+      "pair_ids": "b001..b021",
+      "image_id": "sha256:74127626211574f815c09b5cda709ad20edbf9806925ece768e3b7148e821f2c",
+      "first_profile_logged_utc": "2026-12-13T11:44:55.996+00:00",
+      "last_profile_logged_utc": "2026-12-13T11:45:13.094+00:00"
+    }
+  },
+  "rejected_control": {
+    "pair_id": "m120",
+    "targets": [
+      "managed",
+      "lts"
+    ],
+    "requested_version": 3,
+    "n": 12,
+    "mode": "ONE_PASS",
+    "variant": "count",
+    "phase": "PLAN",
+    "code": "INVALID_ARGUMENT",
+    "message": "Invalid value for hash_join_execution hint: ONE_PASS.",
+    "profile_obtained": false
+  },
+  "checks": {
+    "pairs": 140,
+    "distinct_sql_and_version": 86,
+    "normalized_plan_digests": 25,
+    "paired_result_or_counter_mismatches": 0,
+    "requested_vs_reported_version_mismatches": 0,
+    "requested_vs_reported_package_mismatches": 0,
+    "plan_vs_profile_mismatches": 0,
+    "cross_runtime_normalized_plan_mismatches": 0,
+    "hash_join_disk_and_spool_fields_per_side": {
+      "absent": 94,
+      "reported_zero": 10,
+      "positive": 36
+    },
+    "version_width_variant_groups": 29,
+    "hash_join_disk_write_latency_present_per_side": 46,
+    "disk_write_latency_totals_compared": false
+  },
+  "columns": {
+    "version": "Requested version on both calls and effective version from PROFILE on each runtime.",
+    "r61, lts, r61_limits, r61_boundary": "Each series column counts matched pairs with a fresh Omni database and the same managed database. Pair IDs refer to managed request order within each series. A zero means no pair in that series.",
+    "result": "COUNT(*) returned by the query.",
+    "join, build, probe, build_scan, probe_scan": "PlanNode IDs for the Hash Join, children identified by link type and the single scan below each child.",
+    "*_runs": "execution_summary.num_executions.",
+    "extra": "HashJoin Extra Build Passes.total on Hash Join.",
+    "build_rows, probe_rows": "scanned_rows.total on the named scan.",
+    "scanned": "QueryStats rows_scanned.",
+    "disk, spooled": "Hash Join totals of Disk Usage (KBytes) and Rows Spooled. The disk counter reports unit \"KiB\". Empty means absent.",
+    "plan_id": "QueryPlan SHA-256 after clearing each execution_stats and any nonempty query_advice, using deterministic protobuf serialization."
+  },
+  "node_time_examples": {
+    "m008": {
+      "optimizer_version": 9,
+      "n": 24,
+      "variant": "count",
+      "mode": "MULTI_PASS",
+      "latency": {
+        "managed": {
+          "join": "529.17 msecs",
+          "probe": "113.73 msecs"
+        },
+        "r61": {
+          "join": "443.85 msecs",
+          "probe": "25.72 msecs"
+        }
+      },
+      "local_union_runs_by_node": {
+        "4": 1,
+        "10": 3
+      }
+    },
+    "m009": {
+      "optimizer_version": 9,
+      "n": 24,
+      "variant": "count",
+      "mode": "ONE_PASS",
+      "latency": {
+        "managed": {
+          "join": "6.13 secs",
+          "probe": "20.76 msecs"
+        },
+        "r61": {
+          "join": "2.67 secs",
+          "probe": "14.35 msecs"
+        }
+      },
+      "local_union_runs_by_node": {
+        "4": 1,
+        "10": 1
+      }
+    }
+  },
+  "plan_sha256": {
+    "P01": "794767c39eb9c69d36d27fd73c65ce06c5361c28d9e1af0189311ebb70e1aa43",
+    "P02": "0a59e4ae1fe3a916bde9c463fa2496cbf057d2a91c060fef684fd3bff27a8653",
+    "P03": "98dd4b78dbfa71f86350f5537407d9c2c13b29eef7aad94bf7df1095341101a4",
+    "P04": "cef0512f4078bfd7e8a3527857569029697c989d9e61371f273df4b95ba7cd26",
+    "P05": "ad7dfdbf505185ebc03f0b0614ced0b20a733a5833b0ac704327e1ef8aa83aad",
+    "P06": "503a4533835210a4c34e95b0a4092db56d81e96e91510dff33ff95adaa766145",
+    "P07": "e9ae51e54cec567248edc11a1ff221af2b2f70933b2bff8aeb1bb52e798389f9",
+    "P08": "3d1bc4a1150eedcbb4fa5914a3081ce2ddb4e108e92a2b2e0c5a1a1665fd1eb2",
+    "P09": "4648ea5c56f09df1c1dd78c6ee0ddee6602eb37bb696f0b0b5ec479e7f33007b",
+    "P10": "e17798059f4920c4463653208f6379dfd3cf62d6df88fc392065f164274f5ca5",
+    "P11": "8dca05e2eb3cbe832025774d4acddcbd4188b9f766dc17349f5f91447b332c94",
+    "P12": "dbac43f752690b4cf935d7f4d9664fdf6331f5141680c033f070afebf16a1571",
+    "P13": "87f330f3c42f081493013b6c100667bdc45d0472504b6e1a9cb1aa0b1d979ae8",
+    "P14": "19b2fe76538397d1d50a8d8d1a314a1f3c915b42a6f8a13cdcc107182fa028eb",
+    "P15": "c52d1a1f2acb22058f7dbad8aa55f7b593a4c96b59283068d0b813f08a39635d",
+    "P16": "c54ba43ae19b383bcfe4c85e5373683f2bd9d872c6f9d5e5645d6a1f752c60df",
+    "P17": "1f51f1b4573878ca3312a2801c46165c9b9dbb1e97a8bc74d54ac3d78f863182",
+    "P18": "63d3cd269fd29b9f614ec5edd426951a86154fc347fa836d5be89faad33b399b",
+    "P19": "eceb416fded1f6ed01c163189c187f15794ed5c45b80a245c91f5ee3aaea9555",
+    "P20": "0c5ef99f2b1fad70171135408ff11d7851ab043694c57f6f8f0d03a50f30049a",
+    "P21": "f05faddee54b2992fc734b52c9af750ba99865436cf875abe585374e82e59576",
+    "P22": "72e6bcaeb2add0c6596739de65a833a138efa40f0d68961a46f00d10331f9ca7",
+    "P23": "d68dc16c792301e78918fc24fee5d483461e9cce7bbfe0e6b12fb0eb6c601b6c",
+    "P24": "24876f5e9bd987bbcfd58ede042f99f8d5466799e30942e121e308f922d5a5d2",
+    "P25": "132a83f4a5cf2f4990e200c1115c06fbb3e1814fa51ad4ab7450599f2e8fd47c"
+  }
+}

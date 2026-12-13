@@ -127,6 +127,8 @@ See the [managed Spanner replay](managed-optimizer-replay-20261213.md) for 48 se
 | [4.2b](https://github.com/apstndb/spanner-docs-mirror/blob/efdf260b1a9e77b8ffdf9ed130ba09b1a70dbcf9/docs/docs.cloud.google.com/spanner/docs/query-optimizer/versions.md?plain=1#L127) Right child latency | [At v9 with repeat count 12](evidence/optimizer-version-history-20261213/hash-children.csv), total child latency was 13.94 ms in the default mode and 24.25 ms with `ONE_PASS`. The join reported 231.41 ms and 3.12 s respectively. | One sample per mode cannot define high latency or predict a speedup. Check the child time as well as the number of executions. |
 | [4.3](https://github.com/apstndb/spanner-docs-mirror/blob/efdf260b1a9e77b8ffdf9ed130ba09b1a70dbcf9/docs/docs.cloud.google.com/spanner/docs/query-optimizer/versions.md?plain=1#L131) Seek key count | [Nine key predicates](omni-optimizer-controls-20261212.md#where-the-sort-runs) showed no change in reported seek width at v3 → v4. | For `K BETWEEN 10 AND 90 AND Id=7012` a later change at v7 reduced seeks from 163 to 1 while reads rose from 1 to 810. |
 
+The [managed and Omni replay of 4.2–4.2b](managed-hash-join-20261213.md) found the same normalized plan across execution modes. With one Hash Join execution, the Probe child ran once plus the extra build pass count. At v9, [two LIMIT boundaries](managed-hash-join-20261213.md#where-limit-changes-the-work) changed the number of scans. [Node timings](managed-hash-join-20261213.md#does-one-probe-run-make-the-join-faster) show why fewer Probe runs alone cannot predict a faster join.
+
 ## v3
 
 | History passage | Observation | Scope and counterexamples |
