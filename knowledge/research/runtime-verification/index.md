@@ -28,6 +28,7 @@ the latest public release. Use the engine histories for a chronological view.
 
 | Runtime and observation scope | Research Note |
 | --- | --- |
+| Managed and Omni r6.1 GoogleSQL, 2026-12-13 JST | [Optimizer versions on the same data](managed-optimizer-replay-20261213.md). All 60 effective versions matched. Six scan totals differed initially and a seventh differed after a new `ANALYZE`. Includes four LTS join controls. |
 | Omni r6.1 GoogleSQL, 2026-12-13 JST | [Effective versions and scan counts](omni-optimizer-access-20261213.md). A CTE query reported v4 or v5 by request method. Switching packages changed scans with an unchanged plan. |
 | Omni r6.1 GoogleSQL, 2026-12-13 JST | [Regular expressions, aggregation and back joins](omni-optimizer-patterns-20261213.md). Literal patterns changed seeks at v2. At v9 a small LIMIT changed the back join without changing scan counts. |
 | Omni r6.1 GoogleSQL, 2026-12-12 JST | [Large IN lists](omni-large-in-20261212.md). Cached PROFILE timings at v7 and v8, with a separate test of reordered literals. |
