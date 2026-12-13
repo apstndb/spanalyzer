@@ -152,9 +152,12 @@ managed deployment identities to make old runs appear more comparable.
 
 ## Appending the next verification
 
-1. Retain the new raw capture/receipt with its real time and exact runtime scope.
-   Preserve previous captures and hashes; update the artifact manifest for new
-   research evidence. Producer-owned captures keep their producer format.
+1. Retain the new raw capture or receipt with its actual observation time and
+   exact runtime scope. Preserve previous captures and hashes. Keep producer-owned
+   captures in their original format. Register new evidence in the
+   [artifact manifest](evidence/artifact-sha256.json). The assets gate in
+   `--gate all` checks tracked files and non-ignored new files against the
+   manifest and reports missing entries, stale entries and SHA-256 mismatches.
 2. Compare against a named earlier observation of the same case. Classify each
    material result as Change, First coverage, Recheck, or Correction. Keep
    publication/source-only information separate from runtime results.

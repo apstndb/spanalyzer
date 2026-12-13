@@ -11,7 +11,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"net/url"
 	"os"
 	"os/exec"
@@ -19,6 +18,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/apstndb/spanalyzer/tools/internal/strictjson"
 )
 
 var managedCapturePathPattern = regexp.MustCompile(`^survey/infoschem/evidence/managed/[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}\.json$`)
@@ -266,7 +267,7 @@ func run(args []string) error {
 		return fmt.Errorf("read INFORMATION_SCHEMA manifest: %w", err)
 	}
 	var decoded manifest
-	if err := decodeStrict(committed, &decoded, "INFORMATION_SCHEMA manifest"); err != nil {
+	if err := strictjson.Decode(committed, &decoded, "INFORMATION_SCHEMA manifest"); err != nil {
 		return err
 	}
 	if err := validateManifest(&decoded); err != nil {
@@ -317,97 +318,10 @@ func regularFile(path string) bool {
 
 func decodeProjectionSource(data []byte) (*projectionSource, error) {
 	var policy projectionSource
-	if err := decodeStrict(data, &policy, "INFORMATION_SCHEMA projection source"); err != nil {
+	if err := strictjson.Decode(data, &policy, "INFORMATION_SCHEMA projection source"); err != nil {
 		return nil, err
 	}
 	return &policy, nil
-}
-
-func decodeStrict(data []byte, destination any, label string) error {
-	if err := rejectDuplicateKeys(data); err != nil {
-		return fmt.Errorf("decode %s: %w", label, err)
-	}
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(destination); err != nil {
-		return fmt.Errorf("decode %s: %w", label, err)
-	}
-	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		if err == nil {
-			return fmt.Errorf("decode %s: multiple JSON values", label)
-		}
-		return fmt.Errorf("decode %s trailer: %w", label, err)
-	}
-	return nil
-}
-
-func rejectDuplicateKeys(data []byte) error {
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	if err := scanJSONValue(decoder, "$"); err != nil {
-		return fmt.Errorf("validate JSON keys: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		if err == nil {
-			return errors.New("validate JSON keys: multiple JSON values")
-		}
-		return fmt.Errorf("validate JSON trailer: %w", err)
-	}
-	return nil
-}
-
-func scanJSONValue(decoder *json.Decoder, path string) error {
-	token, err := decoder.Token()
-	if err != nil {
-		return err
-	}
-	delimiter, ok := token.(json.Delim)
-	if !ok {
-		return nil
-	}
-	switch delimiter {
-	case '{':
-		keys := make(map[string]bool)
-		for decoder.More() {
-			keyToken, err := decoder.Token()
-			if err != nil {
-				return err
-			}
-			key, ok := keyToken.(string)
-			if !ok {
-				return fmt.Errorf("object %s contains a non-string key", path)
-			}
-			if keys[key] {
-				return fmt.Errorf("object %s contains duplicate key %q", path, key)
-			}
-			keys[key] = true
-			if err := scanJSONValue(decoder, path+"."+key); err != nil {
-				return err
-			}
-		}
-		closing, err := decoder.Token()
-		if err != nil {
-			return err
-		}
-		if closing != json.Delim('}') {
-			return fmt.Errorf("object %s has invalid closing token %v", path, closing)
-		}
-	case '[':
-		for index := 0; decoder.More(); index++ {
-			if err := scanJSONValue(decoder, fmt.Sprintf("%s[%d]", path, index)); err != nil {
-				return err
-			}
-		}
-		closing, err := decoder.Token()
-		if err != nil {
-			return err
-		}
-		if closing != json.Delim(']') {
-			return fmt.Errorf("array %s has invalid closing token %v", path, closing)
-		}
-	default:
-		return fmt.Errorf("value %s starts with unexpected delimiter %q", path, delimiter)
-	}
-	return nil
 }
 
 func validateProjectionSource(policy *projectionSource) error {
@@ -495,7 +409,7 @@ func exportSurveyModule(surveyRoot, capturePath string) (*surveyExport, error) {
 		return nil, fmt.Errorf("run survey exporter in %q: %w\n%s", root, err, output)
 	}
 	var exported surveyExport
-	if err := decodeStrict(output, &exported, "survey export"); err != nil {
+	if err := strictjson.Decode(output, &exported, "survey export"); err != nil {
 		return nil, err
 	}
 	return &exported, nil
