@@ -3008,6 +3008,10 @@
     "omni-optimizer-access-20261213/reanalysis.csv": "4fb0effd30b55e76efd6eae97fe3f8205450413de96ccde7b4f5b8f9321f5566",
     "optimizer-version-history-20261213/lts-joins.json": "289525ddcbd11743346004901f315d2224936bb43c2232633c1a588697f46079",
     "optimizer-version-history-20261213/hash-children.csv": "931e712087a1fd4d04ea7f8058b07b32173adc54334e317ea779a7c665a2d06b",
-    "optimizer-version-history-20261213/v1-plan-fields.csv": "f8af6515b8ec7a9e2628ce13511b059ff5a1293b518b33b28ef2e96d49b071f0"
+    "optimizer-version-history-20261213/v1-plan-fields.csv": "f8af6515b8ec7a9e2628ce13511b059ff5a1293b518b33b28ef2e96d49b071f0",
+    "managed-optimizer-replay-20261213/comparison.csv": "5a7fd96d82327eb5f90c2a7d8482f4bd35e4321f5745ed032e8e8f595b9c7d23",
+    "managed-optimizer-replay-20261213/plans.json": "15e2eb7327bac32b7a84885511cda12f2a56aa89810304d7157d1b15460f3cee",
+    "managed-optimizer-replay-20261213/receipt.json": "9158836e00f2fb0dc5c38dd50bcc5005f369f22ae81bd4289857373ed5714e09",
+    "managed-optimizer-replay-20261213/workload.json": "14b724fe5e6ea9d63426b3c0dda55b15cd04ea428c9e61daeff62bae4fd2b923"
   }
 }
