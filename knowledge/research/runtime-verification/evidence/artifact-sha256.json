@@ -3005,6 +3005,9 @@
     "omni-optimizer-access-20261213/packages.csv": "498c7f3e03282e196e9a723670d62af0e37bf8b13a6497c69f47de299e0dc9b6",
     "omni-optimizer-access-20261213/scans.csv": "2dcc67bce76a1b1947a820b85345b53a3a97ee040a842ae0d3a41afc16984bc5",
     "omni-optimizer-access-20261213/versions.csv": "e7ec7dab59a0f1ab0f2906c921f885b097db2e382340442b8734c186d16d94ce",
-    "omni-optimizer-access-20261213/reanalysis.csv": "4fb0effd30b55e76efd6eae97fe3f8205450413de96ccde7b4f5b8f9321f5566"
+    "omni-optimizer-access-20261213/reanalysis.csv": "4fb0effd30b55e76efd6eae97fe3f8205450413de96ccde7b4f5b8f9321f5566",
+    "optimizer-version-history-20261213/lts-joins.json": "289525ddcbd11743346004901f315d2224936bb43c2232633c1a588697f46079",
+    "optimizer-version-history-20261213/hash-children.csv": "931e712087a1fd4d04ea7f8058b07b32173adc54334e317ea779a7c665a2d06b",
+    "optimizer-version-history-20261213/v1-plan-fields.csv": "f8af6515b8ec7a9e2628ce13511b059ff5a1293b518b33b28ef2e96d49b071f0"
   }
 }
