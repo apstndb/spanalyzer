@@ -1,5 +1,5 @@
 {
-  "recorded_on": "2026-12-13",
+  "recorded_on": "2026-12-14",
   "scope": "All regular retained evidence files below this directory, excluding this manifest; hashes are integrity checks, not execution attestations.",
   "files": {
     "singers-mutation-count-managed-20261204/observations.json": "79944cc84fe551ce909d8a8a8c725a77b49f908fc537a6f28b75ada1cc452e7b",
@@ -3019,6 +3019,16 @@
     "managed-hash-join-20261213/workload.json": "4421e0a48c9db678f6fb99475603c851fd60764a238bf3ce19359cf30e4c9496",
     "unnamed-generated-reads-20261203/nested-result-shapes.json": "3d32cf3b64a080795df4518cbafd3bc74d0e703819125abd2c2e16c0fd48ab59",
     "unnamed-generated-reads-20261203/observations.json": "8fc949604e92e5dc08e108966b5e7a38daef95344835a70a525faf1a8484f133",
-    "unnamed-generated-reads-20261203/queries.yaml": "37c5d2fa972782f14a6baf78d2c86e45f68896b2d88e9bcb7381cffdee05976c"
+    "unnamed-generated-reads-20261203/queries.yaml": "37c5d2fa972782f14a6baf78d2c86e45f68896b2d88e9bcb7381cffdee05976c",
+    "optimizer-version-history-20261213/trees/columns.yaml": "6c8d1bb622ac1d10b25696ca6f10567294662b4bde4095c4773be81e4711b3a2",
+    "optimizer-version-history-20261213/trees/replay.py": "46772b784120d9f52732b62d669d6b17d05054969af551dd7d4feb392eac87f3",
+    "optimizer-version-history-20261213/trees/v2.json": "dde0961daee8beb4830db547c67ccbb0d943da87ec5ac26aeb55ca505cea9ff3",
+    "optimizer-version-history-20261213/trees/v3.json": "2300adc0f7b235db6773563662961760c43e5022aa8238017d00f748f7a524f4",
+    "optimizer-version-history-20261213/trees/v4.json": "9049d392b269aa5b87e40cb017ae0a3da211bbaf3b461046640185003e1739d6",
+    "optimizer-version-history-20261213/trees/v5.json": "3899c20cbc7d185e77f0e17c044ff16eafe70044572b8ebdc664fb5e22a5d138",
+    "optimizer-version-history-20261213/trees/v6.json": "4b0edd57b7a0cfc063689ababd9db10379140d27ca18d5444ef3648b22a978b8",
+    "optimizer-version-history-20261213/trees/v7.json": "f9cb89e0dd21e1fd548a406991701b0fe7c65a0e9357733bd955c0cb00ba7843",
+    "optimizer-version-history-20261213/trees/v8.json": "deb4995049ff9be7beaca52fd2b64486ec2b3087b5e8b20c7bf97b837512a94a",
+    "optimizer-version-history-20261213/trees/v9.json": "080d9a0ea8f8595f2127b3271d023e06bb032d022327da4798c795d0fe4eb4c6"
   }
 }

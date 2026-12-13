@@ -1,0 +1,66 @@
+{
+  "int64_params": {},
+  "result_rows": 512,
+  "result_multiset_sha256": "cdd6be5c7fef7f88c508a3067022cb2ad37e8afd34f66a278a2702c81f167c58",
+  "captures": [
+    {
+      "case": "replay 51",
+      "runtime": "managed",
+      "observed_at": "2026-12-13T03:51:27.721+00:00",
+      "sql": "SELECT a,b FROM GroupSlim GROUP BY a,b",
+      "api_version": 2,
+      "optimizer_version": 2,
+      "package": "A",
+      "optimizer_statistics_package": "analyze_20261213_03_50_30UTC",
+      "rows_scanned": 512,
+      "plan": 0,
+      "profile_stats": {
+        "0": {"cpu_time":{"total":"1.6","unit":"msecs"},"execution_summary":{"execution_end_timestamp":"1797133887.809988","execution_start_timestamp":"1797133887.808312","num_executions":"1"},"latency":{"total":"1.6","unit":"msecs"},"rows":{"total":"512","unit":"rows"}},
+        "1": {"cpu_time":{"total":"1.51","unit":"msecs"},"execution_summary":{"execution_end_timestamp":"1797133887.809976","execution_start_timestamp":"1797133887.808322","num_executions":"1"},"latency":{"total":"1.5","unit":"msecs"},"rows":{"total":"512","unit":"rows"}},
+        "2": {"cpu_time":{"total":"1.47","unit":"msecs"},"execution_summary":{"execution_end_timestamp":"1797133887.809976","execution_start_timestamp":"1797133887.808322","num_executions":"1"},"latency":{"total":"1.46","unit":"msecs"},"remote_calls":{"total":"0","unit":"calls"},"rows":{"total":"512","unit":"rows"}},
+        "3": {"cpu_time":{"total":"1.4","unit":"msecs"},"execution_summary":{"execution_end_timestamp":"1797133887.809976","execution_start_timestamp":"1797133887.808333","num_executions":"1"},"latency":{"total":"1.39","unit":"msecs"},"rows":{"total":"512","unit":"rows"}},
+        "4": {"cpu_time":{"total":"1.36","unit":"msecs"},"execution_summary":{"execution_end_timestamp":"1797133887.809976","execution_start_timestamp":"1797133887.808335","num_executions":"1"},"latency":{"total":"1.36","unit":"msecs"},"remote_calls":{"total":"0","unit":"calls"},"rows":{"total":"512","unit":"rows"}},
+        "5": {"Seek Count":{"total":"1153","unit":"times"},"cpu_time":{"total":"1.33","unit":"msecs"},"deleted_rows":{"total":"0","unit":"rows"},"execution_summary":{"execution_end_timestamp":"1797133887.809976","execution_start_timestamp":"1797133887.808342","num_executions":"1"},"filesystem_delay_seconds":{"total":"0","unit":"msecs"},"filtered_rows":{"total":"0","unit":"rows"},"latency":{"total":"1.32","unit":"msecs"},"rows":{"total":"512","unit":"rows"},"scanned_rows":{"total":"512","unit":"rows"}}
+      }
+    },
+    {
+      "case": "replay 52",
+      "runtime": "managed",
+      "observed_at": "2026-12-13T03:51:27.852+00:00",
+      "sql": "SELECT a,b FROM GroupSlim GROUP BY a,b",
+      "api_version": 3,
+      "optimizer_version": 3,
+      "package": "A",
+      "optimizer_statistics_package": "analyze_20261213_03_50_30UTC",
+      "rows_scanned": 512,
+      "plan": 0,
+      "profile_stats": {
+        "0": {"cpu_time":{"total":"0.84","unit":"msecs"},"execution_summary":{"execution_end_timestamp":"1797133887.911036","execution_start_timestamp":"1797133887.910139","num_executions":"1"},"latency":{"total":"0.83","unit":"msecs"},"rows":{"total":"512","unit":"rows"}},
+        "1": {"cpu_time":{"total":"0.74","unit":"msecs"},"execution_summary":{"execution_end_timestamp":"1797133887.911027","execution_start_timestamp":"1797133887.910149","num_executions":"1"},"latency":{"total":"0.73","unit":"msecs"},"rows":{"total":"512","unit":"rows"}},
+        "2": {"cpu_time":{"total":"0.7","unit":"msecs"},"execution_summary":{"execution_end_timestamp":"1797133887.911027","execution_start_timestamp":"1797133887.910149","num_executions":"1"},"latency":{"total":"0.69","unit":"msecs"},"remote_calls":{"total":"0","unit":"calls"},"rows":{"total":"512","unit":"rows"}},
+        "3": {"cpu_time":{"total":"0.61","unit":"msecs"},"execution_summary":{"execution_end_timestamp":"1797133887.911027","execution_start_timestamp":"1797133887.910168","num_executions":"1"},"latency":{"total":"0.6","unit":"msecs"},"rows":{"total":"512","unit":"rows"}},
+        "4": {"cpu_time":{"total":"0.55","unit":"msecs"},"execution_summary":{"execution_end_timestamp":"1797133887.911027","execution_start_timestamp":"1797133887.910173","num_executions":"1"},"latency":{"total":"0.54","unit":"msecs"},"remote_calls":{"total":"0","unit":"calls"},"rows":{"total":"512","unit":"rows"}},
+        "5": {"Seek Count":{"total":"641","unit":"times"},"cpu_time":{"total":"0.51","unit":"msecs"},"deleted_rows":{"total":"0","unit":"rows"},"execution_summary":{"execution_end_timestamp":"1797133887.911027","execution_start_timestamp":"1797133887.910178","num_executions":"1"},"filesystem_delay_seconds":{"total":"0","unit":"msecs"},"filtered_rows":{"total":"0","unit":"rows"},"latency":{"total":"0.5","unit":"msecs"},"rows":{"total":"512","unit":"rows"},"scanned_rows":{"total":"512","unit":"rows"}}
+      }
+    }
+  ],
+  "plans": [
+    {"planNodes": [
+      {"childLinks":[{"childIndex":1},{"childIndex":13},{"childIndex":14}],"displayName":"Serialize Result","kind":"RELATIONAL","metadata":{"execution_method":"Row"}},
+      {"childLinks":[{"childIndex":2},{"childIndex":11,"type":"Key","variable":"group_a'"},{"childIndex":12,"type":"Key","variable":"group_b'"}],"displayName":"Aggregate","index":1,"kind":"RELATIONAL","metadata":{"call_type":"Global","execution_method":"Row","iterator_type":"Stream"}},
+      {"childLinks":[{"childIndex":3},{"childIndex":10,"type":"Split Range"}],"displayName":"Distributed Union","index":2,"kind":"RELATIONAL","metadata":{"distribution_table":"GroupSlim","execution_method":"Row","split_ranges_aligned":"false","subquery_cluster_node":"3"}},
+      {"childLinks":[{"childIndex":4},{"childIndex":8,"type":"Key","variable":"group_a"},{"childIndex":9,"type":"Key","variable":"group_b"}],"displayName":"Aggregate","index":3,"kind":"RELATIONAL","metadata":{"call_type":"Local","execution_method":"Row","iterator_type":"Stream"}},
+      {"childLinks":[{"childIndex":5}],"displayName":"Distributed Union","index":4,"kind":"RELATIONAL","metadata":{"call_type":"Local","execution_method":"Row","subquery_cluster_node":"5"}},
+      {"childLinks":[{"childIndex":6,"variable":"a"},{"childIndex":7,"variable":"b"}],"displayName":"Scan","index":5,"kind":"RELATIONAL","metadata":{"Full scan":"true","execution_method":"Row","scan_method":"Row","scan_target":"GroupSlim","scan_type":"TableScan"}},
+      {"displayName":"Reference","index":6,"kind":"SCALAR","shortRepresentation":{"description":"a"}},
+      {"displayName":"Reference","index":7,"kind":"SCALAR","shortRepresentation":{"description":"b"}},
+      {"displayName":"Reference","index":8,"kind":"SCALAR","shortRepresentation":{"description":"$a"}},
+      {"displayName":"Reference","index":9,"kind":"SCALAR","shortRepresentation":{"description":"$b"}},
+      {"displayName":"Constant","index":10,"kind":"SCALAR","shortRepresentation":{"description":"true"}},
+      {"displayName":"Reference","index":11,"kind":"SCALAR","shortRepresentation":{"description":"$group_a"}},
+      {"displayName":"Reference","index":12,"kind":"SCALAR","shortRepresentation":{"description":"$group_b"}},
+      {"displayName":"Reference","index":13,"kind":"SCALAR","shortRepresentation":{"description":"$group_a'"}},
+      {"displayName":"Reference","index":14,"kind":"SCALAR","shortRepresentation":{"description":"$group_b'"}}
+    ]}
+  ]
+}
