@@ -906,7 +906,7 @@ func checkAssets(root string) error {
 			return fmt.Errorf("%s: tracked asset %q belongs to multiple families: %s", assetInventoryPath, trackedPath, strings.Join(ids, ", "))
 		}
 	}
-	return nil
+	return checkEvidence(root)
 }
 
 func validateAssetPattern(pattern string) error {

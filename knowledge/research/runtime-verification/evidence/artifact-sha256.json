@@ -3016,6 +3016,9 @@
     "managed-hash-join-20261213/columns.yaml": "18e20fcef52cc7677576b368e6c6cf8228f5a369ed3b0aeedbe3f187a6446388",
     "managed-hash-join-20261213/comparison.csv": "d066bae5e1d716fff8837c4caf2a842eea8ee43a1d483e57a7ca06e1ad2f4b9c",
     "managed-hash-join-20261213/receipt.json": "4ca1e1bccae789c2e787db3ece9e92a708eecbfedb5d178f0e0032b6b52e9147",
-    "managed-hash-join-20261213/workload.json": "4421e0a48c9db678f6fb99475603c851fd60764a238bf3ce19359cf30e4c9496"
+    "managed-hash-join-20261213/workload.json": "4421e0a48c9db678f6fb99475603c851fd60764a238bf3ce19359cf30e4c9496",
+    "unnamed-generated-reads-20261203/nested-result-shapes.json": "3d32cf3b64a080795df4518cbafd3bc74d0e703819125abd2c2e16c0fd48ab59",
+    "unnamed-generated-reads-20261203/observations.json": "8fc949604e92e5dc08e108966b5e7a38daef95344835a70a525faf1a8484f133",
+    "unnamed-generated-reads-20261203/queries.yaml": "37c5d2fa972782f14a6baf78d2c86e45f68896b2d88e9bcb7381cffdee05976c"
   }
 }
