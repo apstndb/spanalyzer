@@ -71,17 +71,19 @@ func TestAssetsGateEvidence(t *testing.T) {
 	writeTestFile(t, root, dir+file, "abc")
 	// Inspect new evidence both before staging and in the index, including
 	// paths Git would normally quote in human-readable output.
-	const added = "batch/new é.txt"
+	const added = " new é.txt"
 	writeTestFile(t, root, dir+added, "abc")
 	check(t, "unregistered", added)
 	runGitTestCommand(t, root, "add", "--", dir+added)
 	check(t, "unregistered", added)
-	writeTestFile(t, root, manifest, `{"files":{`+entry+`,"batch/new é.txt":"`+abc+`"}}`)
+	writeTestFile(t, root, manifest, `{"files":{`+entry+`," new é.txt":"`+abc+`"}}`)
 	check(t)
 	if err := os.Remove(filepath.Join(root, dir, file)); err != nil {
 		t.Fatal(err)
 	}
-	check(t, file)
+	// A missing tracked file must not hide other problems.
+	writeTestFile(t, root, dir+added, "changed")
+	check(t, file, "mismatch", added)
 	writeTestFile(t, root, dir+file, "abc")
 	if err := os.Remove(filepath.Join(root, manifest)); err != nil {
 		t.Fatal(err)

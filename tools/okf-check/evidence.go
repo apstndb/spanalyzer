@@ -21,7 +21,10 @@ const (
 func checkEvidence(root string) error {
 	// Include new files before git add, but leave ignored local scratch alone.
 	// Use Git paths, never manifest keys, to choose which files to open.
-	names, err := gitOutput(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", evidencePrefix)
+	// One working-tree path can have several index stages during a conflict.
+	// The fixed prefix and final NUL protect filename whitespace from gitOutput's trim.
+	names, err := gitOutput(root, "ls-files", "-z", "--deduplicate",
+		"--cached", "--others", "--exclude-standard", "--", evidencePrefix)
 	if err != nil {
 		return fmt.Errorf("%s: list evidence: %w", evidenceManifest, err)
 	}
@@ -55,7 +58,8 @@ func checkEvidence(root string) error {
 		delete(files, key)
 		content, err := readEvidence(repo, name)
 		if err != nil {
-			return fmt.Errorf("%s: %w", evidenceManifest, err)
+			problems = append(problems, err.Error())
+			continue
 		}
 		got := fmt.Sprintf("%x", sha256.Sum256(content))
 		switch {
