@@ -3012,6 +3012,10 @@
     "managed-optimizer-replay-20261213/comparison.csv": "5a7fd96d82327eb5f90c2a7d8482f4bd35e4321f5745ed032e8e8f595b9c7d23",
     "managed-optimizer-replay-20261213/plans.json": "15e2eb7327bac32b7a84885511cda12f2a56aa89810304d7157d1b15460f3cee",
     "managed-optimizer-replay-20261213/receipt.json": "9158836e00f2fb0dc5c38dd50bcc5005f369f22ae81bd4289857373ed5714e09",
-    "managed-optimizer-replay-20261213/workload.json": "14b724fe5e6ea9d63426b3c0dda55b15cd04ea428c9e61daeff62bae4fd2b923"
+    "managed-optimizer-replay-20261213/workload.json": "14b724fe5e6ea9d63426b3c0dda55b15cd04ea428c9e61daeff62bae4fd2b923",
+    "managed-hash-join-20261213/columns.yaml": "18e20fcef52cc7677576b368e6c6cf8228f5a369ed3b0aeedbe3f187a6446388",
+    "managed-hash-join-20261213/comparison.csv": "d066bae5e1d716fff8837c4caf2a842eea8ee43a1d483e57a7ca06e1ad2f4b9c",
+    "managed-hash-join-20261213/receipt.json": "4ca1e1bccae789c2e787db3ece9e92a708eecbfedb5d178f0e0032b6b52e9147",
+    "managed-hash-join-20261213/workload.json": "4421e0a48c9db678f6fb99475603c851fd60764a238bf3ce19359cf30e4c9496"
   }
 }
