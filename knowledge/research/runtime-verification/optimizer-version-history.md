@@ -1,7 +1,7 @@
 ---
 type: Research Note
 title: Spanner query optimizer versions and observed behavior
-description: Each entry in Google's v1–v9 optimizer history links to a version comparison, a counterexample or a specific measurement still missing. Includes catalog dates, effective versions and PROFILE scan counts.
+description: Each entry in Google's v1–v9 optimizer history links to a version comparison, a counterexample or a specific measurement still missing. Includes short tree comparisons and replayable PLAN and PROFILE captures for all eight adjacent version pairs.
 tags: [optimizer, query-plan, profile, statistics, spanner-omni, managed-spanner, googlesql, postgresql]
 status: draft
 sources:
@@ -23,6 +23,9 @@ sources:
   - id: v1-plan-fields
     resource: evidence/optimizer-version-history-20261213/v1-plan-fields.csv
     title: v1 relational operators, seek predicates, limits and serialized expressions on LTS and r6.1
+  - id: trees
+    resource: evidence/optimizer-version-history-20261213/trees/replay.py
+    title: Replay saved PLAN and PROFILE trees for adjacent versions
 ---
 
 # Spanner query optimizer versions and observed behavior
@@ -64,6 +67,62 @@ Unless marked otherwise, observations come from GoogleSQL on single-server Spann
 The numbers follow the 37 entries in document order. Letters mark the six nested points. Each arrow compares the preceding version with the heading version unless the row specifies another comparison. Counts report PROFILE `rows_scanned` across the statement unless labeled as index entries, branch reads, seeks, or another unit. A different plan can support several explanations, and scan counts alone cannot establish a speedup.
 
 See the [managed Spanner replay](managed-optimizer-replay-20261213.md) for 48 settings across eight entries and 12 additional controls. It compares effective versions, plan shapes and scan counts on the same GoogleSQL data.
+
+## Read the changes in the trees
+
+In the three managed Spanner examples below, each pair used the same GoogleSQL, bindings and statistics package and returned the same multiset of rows. Compare the operators in PLAN with their counters in PROFILE.
+
+- Node IDs are local to each tree. `...` skips intermediate operators.
+- `Read` shows the scan's `scanned_rows` counter. `Deleted` shows `deleted_rows` separately. `Seek` is the reported Seek Count.
+- In a shared tree, a single value applies to both versions. `absent` marks a missing counter or metadata value. The first two trees come from `--diff --counters Read,Seek`. The v9 excerpt uses `--diff --counters Read,Deleted` and omits intermediate operators and predicates.
+
+**Seek Count changed** ([3.4](#v3)). For `SELECT a,b FROM GroupSlim GROUP BY a,b`, the PLAN nodes were identical. PROFILE showed 512 fewer seeks at v3 for the same 512 rows scanned.
+
+```text
+v2 -> v3 | managed A | PROFILE | analyze_20261213_03_50_30UTC
+Rows scanned 512 -> 512 | result rows 512
+... #5 Table Scan on GroupSlim  Read 512  Seek 1,153 -> 641
+```
+
+**The predicate moved** ([7.2](#v7)). This query forced `ChoiceByA` and filtered only on the trailing key under [package S1](ndv-index-choice-20261212.md#where-the-boundary-changes), which described two distinct leading-key values. Node 0 kept the same Split Range at both versions. The leaf scan gained the range as a Seek Condition at v7.
+
+```text
+v6 -> v7 | managed S1 | PROFILE | analyze_20261211_23_28_34UTC
+Rows scanned 10,011 -> 22 | result rows 11
+... #1 Distributed Cross Apply
+|-- #2 [Input] Create Batch
+|   `-- ... #5 Filter Scan  k 0 -> 2
+|       - Residual Condition  BETWEEN($Id, 5000, 5010)
+|       `-- #6 Index Scan on ChoiceByA  full true -> absent  Read 10,000 -> 11  Seek absent -> 2,001
+|           + Seek Condition  BETWEEN($Id, 5000, 5010)
+`-- #14 [Map] Serialize Result
+    `-- #15 Cross Apply
+        |-- #16 [Input] KeyRangeAccumulator
+        |   `-- ... #18 Batch Scan on $v2
+        `-- #21 [Map] Local Distributed Union
+            `-- ... #23 Table Scan on Choice  Read 11
+```
+
+`k` is Filter Scan's `seekable_key_size` metadata. The index scan reported `Full scan` only at v6. At v7, total reads dropped from 10,011 to 22 (11 index entries plus 11 table rows). With S2, which described 1,000 distinct leading values, both versions read 10,011.
+
+**An index union replaced the table scan** ([9.6](#v9)). With `(A=0 OR B=2) AND Id>=@lo`, `lo=0`, and `ORDER BY Id LIMIT 10`, both versions returned the same ten IDs. The v9 index scans read 40 entries in total and reported 9,980 deleted rows separately. In the [Omni 2026.r6.1](managed-optimizer-replay-20261213.md#where-the-scans-diverged) control, both versions scanned 4,858 table rows.
+
+```text
+v8
+... #5 Filter Scan  k 1
+`-- #6 Table Scan on Sales.Items  method Row  Read 4,858  Deleted 0
+
+v9
+... #3 Union All
+|-- #4 Union Input
+|   `-- ... #7 Filter Scan  k 2
+|       `-- #8 Index Scan on Sales.ItemsByA  method Row  Read 20  Deleted 4,980
+`-- #26 Union Input
+    `-- ... #29 Filter Scan  k 2
+        `-- #30 Index Scan on Sales.ItemsByB  method Row  Read 20  Deleted 5,000
+```
+
+See [Replay the saved plans](#replay-the-saved-plans) for full trees, predicates, and per-node counters.
 
 ## v9
 
@@ -154,6 +213,44 @@ The [managed and Omni replay of 4.2–4.2b](managed-hash-join-20261213.md) found
 | --- | --- | --- |
 | [1.1](https://github.com/apstndb/spanner-docs-mirror/blob/efdf260b1a9e77b8ffdf9ed130ba09b1a70dbcf9/docs/docs.cloud.google.com/spanner/docs/query-optimizer/versions.md?plain=1#L279) Pushdown and “redundant join” removal | In [batch 1](evidence/omni-optimizer-controls-20261212/fixture.json), `eq` pushed the equality into Scan, `top` placed `LIMIT 3` below the outer union, and `elide` dropped the left join. They [read 1, 3 and 10 rows](evidence/omni-optimizer-controls-20261212/matrix.csv) respectively. | In [`dup`](evidence/optimizer-version-history-20261213/v1-plan-fields.csv), the Scan had one `BETWEEN` for two identical predicates. Both `G+1` outputs remained visible. The plan does not give their evaluation count. |
 | [1.2](https://github.com/apstndb/spanner-docs-mirror/blob/efdf260b1a9e77b8ffdf9ed130ba09b1a70dbcf9/docs/docs.cloud.google.com/spanner/docs/query-optimizer/versions.md?plain=1#L281) Statistics and index choice | [LTS competing indexes](omni-optimizer-statistics-matrix-20261212.md#version-boundaries-and-release-history). After selecting the generated package, six equality cases used the index on `A` instead of a table scan. | Where `B` was more selective, the optimizer read 9,010 through `A`. Forcing `B` read 20 for the same result multiset. |
+
+## Replay the saved plans
+
+From the repository root, pass the later version of a pair (`v2` through `v9`) to the [replay script](evidence/optimizer-version-history-20261213/trees/replay.py). The script reads saved captures without connecting to Spanner. It requires Python 3.7 or later and invokes [rendertree v0.3.5](https://github.com/apstndb/spannerplan/releases/tag/v0.3.5) via Go for full trees.
+
+```sh
+trees=knowledge/research/runtime-verification/evidence/optimizer-version-history-20261213/trees
+python3 "$trees/replay.py" v7 --diff --mode PLAN
+python3 "$trees/replay.py" v7 --diff --counters Read,Seek
+python3 "$trees/replay.py" v9 --diff --counters Read,Deleted
+python3 "$trees/replay.py" v7 --mode PROFILE
+python3 "$trees/replay.py" v7 --mode PROFILE --json 2
+```
+
+The `--diff` flag runs [optimizer-tree-diff](../../../tools/optimizer-tree-diff/main.go), which uses `plantree.ProcessPlanTree` to compare pairs such as v6 with v7 (`S1`, then `S2`) or v8 with v9 (managed Spanner, then Omni). It compares adjacent versions within each runtime and statistics package. A shared tree requires matching roles, operators, targets and metadata in the same order. The comparison ignores the local `subquery_cluster_node` ID and shows changes to three string attributes inline. These are `seekable_key_size` (`k`), `scan_method` (`method`) and `Full scan` (`full`). Other metadata differences, changed paths, ambiguous siblings and reused nodes produce separate trees, each showing the available attributes.
+
+The diff uses ASCII for tree branches and change markers so terminal width settings do not shift the columns. SQL text and identifiers retain their original characters. In a shared tree, `...` skips unchanged intermediate steps. A minus (`-`) or plus (`+`) marks a removed or added predicate under its operator. A reported zero stays `0`.
+
+`PLAN` omits execution counters. The default `PROFILE` diff shows `Read,Seek,Deleted`. Use `--counters` to select any of these or `Filtered,Rows,Exec,Passes` (filtered rows, output rows, executions, and Hash Join extra build passes).
+
+Omit `--diff` to print the SQL, bindings, and full trees using [custom PROFILE columns](evidence/optimizer-version-history-20261213/trees/columns.yaml). The last command uses `--json N` to extract a single QueryPlan with Python alone. Capture 2 is v7 under S1 in this example.
+
+For offline rendering, point `OPTIMIZER_TREE_DIFF` and `RENDERTREE` to local executables. Build the diff tool from this checkout with `go -C tools build -o /tmp/optimizer-tree-diff ./optimizer-tree-diff`.
+
+| Later version | Saved comparison |
+| --- | --- |
+| [v2](evidence/optimizer-version-history-20261213/trees/v2.json) | Managed `LIKE` prefix, replay 49–50 |
+| [v3](evidence/optimizer-version-history-20261213/trees/v3.json) | Managed `GroupSlim`, replay 51–52 |
+| [v4](evidence/optimizer-version-history-20261213/trees/v4.json) | [Omni 2026.r6.1 non-covering range](omni-optimizer-joins-20261212.md#compare-index-selection-and-scan-work-separately) |
+| [v5](evidence/optimizer-version-history-20261213/trees/v5.json) | [Managed `Choice` self-join](ndv-index-choice-20261212.md) with S1 |
+| [v6](evidence/optimizer-version-history-20261213/trees/v6.json) | Omni 2026.r6.1 rolled-back UPDATE, replay 19–20 (only v5 used a statement hint to keep v5 effective) |
+| [v7](evidence/optimizer-version-history-20261213/trees/v7.json) | Managed trailing `Id` range with S1 and S2 |
+| [v8](evidence/optimizer-version-history-20261213/trees/v8.json) | Managed three-table join, replay 29–30 |
+| [v9](evidence/optimizer-version-history-20261213/trees/v9.json) | Bound `Id>=@lo` on managed Spanner and Omni 2026.r6.1, replay 3–4 |
+
+Replay numbers refer to the [60-setting comparison](evidence/managed-optimizer-replay-20261213/comparison.csv). Each capture records the requested API version and the effective version and package from PROFILE. Each file stores identical PLANs once. Within each capture, PLAN and PROFILE nodes matched after removing `executionStats`. To reconstruct PROFILE, the script replaces per-node statistics and restores any PROFILE-only `queryAdvice`.
+
+In the UPDATE comparison (`replay.py v6`), the v5 and v6 PLANs both reported zero rows and one execution on the root node. Each PROFILE reported 12 rows there. The script sets the rendering mode explicitly because [rendertree’s AUTO mode](https://github.com/apstndb/spannerplan/blob/v0.3.5/queryplan.go#L482-L491) checks the first node for statistics and displays PROFILE columns even for these PLANs.
 
 ## Source and scope
 
