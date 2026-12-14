@@ -1,0 +1,28 @@
+{
+  "version": "v1alpha1",
+  "scenarios": [
+    {
+      "case_id": "insert",
+      "mutations": [
+        {
+          "op": "insert",
+          "table": "Events",
+          "columns": [
+            "Id",
+            "Tenant",
+            "Occurred",
+            "Payload"
+          ],
+          "values": [
+            [
+              "1001",
+              "0",
+              "2026-01-02T00:00:00Z",
+              "new"
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

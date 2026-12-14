@@ -112,14 +112,14 @@ func TestProfileOptimizerObserver(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got := receipt(unpinned, false); got != `{"requested":{"version":"not_pinned","source":"none"},"effective":{"version":"9","basis":"profile_query_stats"}}` {
+	if got := receipt(unpinned, false); got != `{"requested":{"version":"not_pinned","source":"none","statistics_package":"not_pinned","statistics_package_source":"none"},"effective":{"version":"9","statistics_package":"not_recorded","basis":"profile_query_stats"}}` {
 		t.Fatalf("unpinned %s", got)
 	}
 	if err := unpinned.observe(load("8")); err != nil {
 		t.Fatal(err)
 	}
 	if got := receipt(unpinned, true); !strings.Contains(got, `"effective":{"version":"mixed"`) ||
-		!strings.Contains(got, `"commit_probes":{"version_sent":"not_pinned","effective":"not_recorded"}`) {
+		!strings.Contains(got, `"commit_probes":{"version_sent":"not_pinned","statistics_package_sent":"not_pinned","effective":"not_recorded"}`) {
 		t.Fatalf("mixed %s", got)
 	}
 
@@ -137,7 +137,7 @@ func TestProfileOptimizerObserver(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got := receipt(missing, true); got != `{"requested":{"version":"8","source":"environment"},"effective":{"version":"not_recorded","basis":"profile_query_stats"},"commit_probes":{"version_sent":"8","effective":"not_recorded"}}` {
+	if got := receipt(missing, true); got != `{"requested":{"version":"8","source":"environment","statistics_package":"not_pinned","statistics_package_source":"none"},"effective":{"version":"not_recorded","statistics_package":"not_recorded","basis":"profile_query_stats"},"commit_probes":{"version_sent":"8","statistics_package_sent":"not_pinned","effective":"not_recorded"}}` {
 		t.Fatalf("missing %s", got)
 	}
 	var none *profileOptimizerObserver

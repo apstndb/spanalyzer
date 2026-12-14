@@ -61,6 +61,9 @@ type profileSideSummary struct {
 	// "incomplete" when any sample is missing or invalid while at least one
 	// is valid; and "unavailable" when none is valid.
 	RowsScannedStability string `json:"rows_scanned_stability"`
+	// DeletedRowsScanned summarizes query_stats.deleted_rows_scanned like
+	// rows_scanned; a capture that did not report it counts as missing.
+	DeletedRowsScanned profileStatSummary `json:"deleted_rows_scanned"`
 }
 
 // profileStatSummary counts each sample once: valid, missing (null in the
@@ -193,6 +196,7 @@ func summarizeProfileSamples(samples []profileSample) *profileSampleSummary {
 		out.CPUTimeMS, ranges.cpu = summarizeProfileStat(samples, func(s profileSample) *structpb.Value { return pick(s).CPUTime }, profileDurationMS)
 		out.RowsScanned, rows = summarizeProfileStat(samples, func(s profileSample) *structpb.Value { return pick(s).RowsScanned }, profileCount)
 		out.RowsScannedStability = profileRowsScannedStability(out.RowsScanned, rows)
+		out.DeletedRowsScanned, _ = summarizeProfileStat(samples, func(s profileSample) *structpb.Value { return pick(s).DeletedRowsScanned }, profileCount)
 		return out, ranges
 	}
 	baseline, baselineRanges := side(func(s profileSample) profileMetrics { return s.Baseline })

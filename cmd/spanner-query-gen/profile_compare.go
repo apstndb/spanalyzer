@@ -50,6 +50,9 @@ type profileScanMetrics struct {
 	ScanType    string          `json:"scan_type,omitempty"`
 	ScannedRows *structpb.Value `json:"scanned_rows"`
 	SeekCount   *structpb.Value `json:"seek_count"`
+	// DeletedRows is the scan's deleted_rows total: deleted rows it read
+	// past. Null when the capture did not report it; an explicit 0 stays.
+	DeletedRows *structpb.Value `json:"deleted_rows"`
 	// Access is the structural PLAN reading of this scan node, joined by its
 	// plan node index. It is omitted when the access-path classifier does not
 	// recognize the node.
@@ -73,8 +76,16 @@ type profileMetrics struct {
 	SQLSHA256          string          `json:"sql_sha256"`
 	ExecutionSQLSHA256 string          `json:"execution_sql_sha256,omitempty"`
 	RowsScanned        *structpb.Value `json:"rows_scanned"`
+	// DeletedRowsScanned is query_stats.deleted_rows_scanned, null when
+	// absent; an explicit 0 stays.
+	DeletedRowsScanned *structpb.Value `json:"deleted_rows_scanned"`
 	CPUTime            *structpb.Value `json:"cpu_time"`
 	ElapsedTime        *structpb.Value `json:"elapsed_time"`
+	// OptimizerVersion and OptimizerStatisticsPackage are what this capture
+	// reported in query_stats, recorded or live; null when absent or, for
+	// the package, empty.
+	OptimizerVersion           *structpb.Value `json:"optimizer_version"`
+	OptimizerStatisticsPackage *structpb.Value `json:"optimizer_statistics_package"`
 	// RowsReturnedReceipt is set for returning DML: "consistent" when
 	// queryStats.rows_returned equals the returned rows, "reported_zero" when
 	// it is 0 although rows were returned, and "absent" without the field.
@@ -197,6 +208,7 @@ func runProfileCompare(args []string, stdout, stderr io.Writer) error {
 	measureCommitStats := fs.Bool("measure-commit-stats", false, "with --baseline-ddl and --candidate-ddl, commit each INSERT, UPDATE or DELETE case once per schema in a fresh fixture database and report CommitStats mutation counts")
 	commitStatsPolicy := fs.String("commit-stats-policy", "", "with --measure-commit-stats: strict (default) requires every INSERT, UPDATE or DELETE pair to execute the same DML on both sides; eligible skips the commit probe of pairs that do not and reports commit_stats null with a reason")
 	optimizerVersion := fs.String("optimizer-version", "", "with --fixture or --database, optimizer version sent with every PROFILE capture and commit probe; defaults to SPANNER_OPTIMIZER_VERSION, then the runtime default")
+	optimizerStatisticsPackage := fs.String("optimizer-statistics-package", "", "with --fixture or --database, optimizer statistics package sent with every PROFILE capture and commit probe; defaults to SPANNER_OPTIMIZER_STATISTICS_PACKAGE, then none; conflicts with a fixture that sets analyze")
 	runtimeTargets := fs.String("runtime-targets", "", "with --fixture, runtime target registry file for the cold-started Omni; default uses pins bundled with this binary")
 	warmup := fs.Int("warmup", 0, "unreported warmup rounds per --capture pair")
 	repeat := fs.Int("repeat", 1, "measured rounds per --capture pair; even rounds run the candidate first")
@@ -252,6 +264,9 @@ func runProfileCompare(args []string, stdout, stderr io.Writer) error {
 	if *optimizerVersion != "" && fixture == "" && strings.TrimSpace(*database) == "" {
 		return errors.New("--optimizer-version requires --capture with --fixture or --database")
 	}
+	if *optimizerStatisticsPackage != "" && fixture == "" && strings.TrimSpace(*database) == "" {
+		return errors.New("--optimizer-statistics-package requires --capture with --fixture or --database")
+	}
 	if *rollbackDML && (workload == "" || strings.TrimSpace(*database) == "") {
 		return errors.New("--rollback-dml requires --capture and --database")
 	}
@@ -272,6 +287,9 @@ func runProfileCompare(args []string, stdout, stderr io.Writer) error {
 		var optimizer profileOptimizerRequest
 		if fixture != "" || strings.TrimSpace(*database) != "" {
 			if optimizer, err = resolveProfileOptimizer(*optimizerVersion, os.Getenv); err != nil {
+				return err
+			}
+			if err = optimizer.resolveStatisticsPackage(*optimizerStatisticsPackage, os.Getenv); err != nil {
 				return err
 			}
 		}
@@ -658,7 +676,7 @@ func profileDMLVerb(sql string) (string, error) {
 
 // profileThenReturn reports whether a DML statement has a THEN RETURN clause.
 func profileThenReturn(sql string) (bool, error) {
-	stmt, err := memefish.ParseStatement("", sql)
+	stmt, _, err := parseWithIntervalOperands(sql, memefish.ParseStatement)
 	if err != nil {
 		return false, errors.New("cannot parse capture DML to check THEN RETURN")
 	}
@@ -886,7 +904,10 @@ func compareProfiles(a, b *loadedProfile) (profileComparison, error) {
 
 func (p *loadedProfile) metrics() profileMetrics {
 	stats := p.result.Stats.QueryStats.GetFields()
-	m := profileMetrics{SQLSHA256: planReportDigest(p.capture.SQL), RowsScanned: profileMetric(stats["rows_scanned"]), CPUTime: profileMetric(stats["cpu_time"]), ElapsedTime: profileMetric(stats["elapsed_time"]), RowsReturnedReceipt: p.rowsReturned, Scans: []profileScanMetrics{}}
+	m := profileMetrics{SQLSHA256: planReportDigest(p.capture.SQL), RowsScanned: profileMetric(stats["rows_scanned"]),
+		DeletedRowsScanned: profileMetric(stats["deleted_rows_scanned"]), CPUTime: profileMetric(stats["cpu_time"]), ElapsedTime: profileMetric(stats["elapsed_time"]),
+		OptimizerVersion: profileMetric(stats["optimizer_version"]), OptimizerStatisticsPackage: profileMetric(stats["optimizer_statistics_package"]),
+		RowsReturnedReceipt: p.rowsReturned, Scans: []profileScanMetrics{}}
 	if p.capture.ExecutionSQL != "" {
 		m.ExecutionSQLSHA256 = planReportDigest(p.capture.ExecutionSQL)
 	}
@@ -898,7 +919,7 @@ func (p *loadedProfile) metrics() profileMetrics {
 		}
 		values := n.GetExecutionStats().GetFields()
 		total := func(k string) *structpb.Value { return profileMetric(values[k].GetStructValue().GetFields()["total"]) }
-		m.Scans = append(m.Scans, profileScanMetrics{Index: n.Index, Target: meta["scan_target"].GetStringValue(), ScanType: meta["scan_type"].GetStringValue(), ScannedRows: total("scanned_rows"), SeekCount: total("Seek Count"), Access: access[n.Index]})
+		m.Scans = append(m.Scans, profileScanMetrics{Index: n.Index, Target: meta["scan_target"].GetStringValue(), ScanType: meta["scan_type"].GetStringValue(), ScannedRows: total("scanned_rows"), SeekCount: total("Seek Count"), DeletedRows: total("deleted_rows"), Access: access[n.Index]})
 	}
 	return m
 }

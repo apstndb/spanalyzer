@@ -110,7 +110,7 @@ func prepareSchemaFixtureRun(opts profileSchemaPairOptions, candidates []string,
 			return profileFixtureRun{}, err
 		}
 		return profileFixtureRun{digest: pairs[0].fixture.digest, run: func(ctx context.Context, selected planReportRuntimeSelection) (any, error) {
-			return runSchemaProfileComparisons(ctx, pairs, deps, selected)
+			return runSchemaProfileComparisons(ctx, pairs, deps, selected, false)
 		}}, nil
 	}
 }

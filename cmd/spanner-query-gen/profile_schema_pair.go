@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -28,6 +29,10 @@ type profileSchemaReceipt struct {
 	// IndexObservation reports this side's index snapshot used for the
 	// scan readings; each side observes only its own database.
 	IndexObservation *profileIndexObservation `json:"index_observation,omitempty"`
+	// StatisticsPackage is set under fixture analyze: the package this
+	// side's PROFILE database generated and every capture of this side
+	// requested. A reused matrix baseline keeps its source's package.
+	StatisticsPackage string `json:"statistics_package,omitempty"`
 }
 
 type profileSchemaPairReceipt struct {
@@ -166,6 +171,9 @@ func prepareProfileSchemaPair(opts profileSchemaPairOptions) (preparedProfileSch
 	if len(pairs) == 0 && opts.MutationScenariosPath == "" {
 		return preparedProfileSchemaPair{}, errors.New("schema-pair capture requires --capture, --cases or --mutation-scenarios")
 	}
+	if opts.Optimizer, err = opts.Optimizer.withFixtureAnalyze(fixture.Analyze); err != nil {
+		return preparedProfileSchemaPair{}, err
+	}
 	if err := opts.Optimizer.checkHints(pairs); err != nil {
 		return preparedProfileSchemaPair{}, err
 	}
@@ -276,12 +284,18 @@ func runProfileSchemaPair(ctx context.Context, prepared preparedProfileSchemaPai
 			// The replayed baseline ran on a database that was seeded,
 			// checked and dropped by the recording candidate.
 			seeds[0] = shared.seed
+			sideReceipts[0].StatisticsPackage = shared.statisticsPackage
 			continue
 		}
 		if dbs[side], err = openProfileSeededDB(ctx, deps, selected.Runtime, ddls[side].statements, fixture.Seed); err != nil {
 			return report, fmt.Errorf("%s: %w", names[side], err)
 		}
 		work.addDatabase(side)
+		if fixture.Analyze {
+			if sideReceipts[side].StatisticsPackage, err = deps.Analyze(ctx, dbs[side].clients); err != nil {
+				return report, fmt.Errorf("%s: %w", names[side], err)
+			}
+		}
 		if seeds[side], err = runProfileSeedCheck(ctx, dbs[side].clients.Client, fixture); err != nil {
 			return report, fmt.Errorf("%s seed check before the workload: %w", names[side], err)
 		}
@@ -293,18 +307,19 @@ func runProfileSchemaPair(ctx context.Context, prepared preparedProfileSchemaPai
 	observer := newProfileOptimizerObserver(opts.Optimizer)
 	var targets [2]profileCaptureTarget
 	for side, db := range dbs {
+		statisticsPackage := sideReceipts[side].StatisticsPackage
 		if db == nil {
-			targets[side] = profileCaptureTarget{optimizer: observer, baseline: shared.recording}
+			targets[side] = profileCaptureTarget{optimizer: observer, baseline: shared.recording, statisticsPackage: statisticsPackage}
 			sideReceipts[side].IndexObservation = shared.indexObservation
 			continue
 		}
-		db.writer.options = opts.Optimizer.queryOptions()
+		db.writer.options = opts.Optimizer.queryOptionsFor(cmp.Or(statisticsPackage, opts.Optimizer.StatisticsPackage))
 		var scanTargets []plancontract.ScanTarget
 		scanTargets, sideReceipts[side].IndexObservation = profileObservedScanTargets(ctx, deps.ObserveIndexes, db.clients.Client, ddls[side].statements)
 		targets[side] = profileCaptureTarget{
 			client: db.clients.Client, writer: db.writer, fixtureDigest: sideReceipts[side].FixtureSHA256,
-			queryOptions: opts.Optimizer.queryOptions(), optimizer: observer,
-			scanTargets: scanTargets,
+			queryOptions: db.writer.options, optimizer: observer,
+			scanTargets: scanTargets, statisticsPackage: statisticsPackage,
 		}
 		if side == 0 && shared != nil {
 			targets[side].baseline = shared.recording
@@ -326,6 +341,7 @@ func runProfileSchemaPair(ctx context.Context, prepared preparedProfileSchemaPai
 	}
 	if shared != nil && !replay {
 		shared.seed, shared.indexObservation = seeds[0], sideReceipts[0].IndexObservation
+		shared.statisticsPackage = sideReceipts[0].StatisticsPackage
 	}
 	// Release the PROFILE databases before the commit probes create more.
 	for side, db := range dbs {

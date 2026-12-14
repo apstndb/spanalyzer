@@ -55,6 +55,8 @@ variant while preserving its identifying SQL. An omitted `seek_count` appears
 as `null`, including on some base-table back-lookups. Compare latency using
 representative data and bindings.
 
+To compare an index hint, optimizer versions, stored columns, index overlap and replacement on seeded Omni databases, see [Compare index alternatives across a migration](https://github.com/apstndb/spanalyzer/blob/main/cmd/spanner-query-gen/README.md#compare-index-alternatives-across-a-migration).
+
 **Capture DML.** Use saved captures from isolated ordinary read-write DML,
 such as transactions that roll back. Prefer low-level `ExecuteSql` to
 preserve the exact `rowCountExact` field. Go `RowIterator.RowCount` reports
