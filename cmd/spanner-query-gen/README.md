@@ -1102,19 +1102,22 @@ Per-side metrics include `optimizer_version`, `optimizer_statistics_package`,
 `query_plan_cached`, `deleted_rows_scanned` for the query,
 `scans[].deleted_rows` and `scans[].executions`
 (`execution_summary.num_executions`) for each scan, and `hash_joins[]` keyed
-by node `index` when Hash Join nodes appear. Each `hash_joins[]` entry records
+by node `index` (present only for `RELATIONAL` nodes named `Hash Join`, and
+omitted without a match). Each `hash_joins[]` entry records
 `extra_build_passes` (`HashJoin Extra Build Passes.total`), `disk_usage`
 (`Disk Usage (KBytes).total`, KiB in our examples), `rows_spooled`
 (`Rows Spooled.total`), and `rows_spilled` (`Rows Spilled.total`). Only an
-explicit `Rows Spilled` counter supplies the last value. Each `samples[]`
-entry records the same per-side fields for its round.
+explicit `Rows Spilled` counter supplies `rows_spilled` (a pass-through
+verified only with a synthetic case). Each `samples[]` entry records the same
+per-side fields for its round.
 
 Read the query total directly, because summing scan counters need not
 reproduce it. These per-node and cache fields are not aggregated across nodes
 or repeat samples. `query_plan_cached` (`queryStats.query_plan_cached`)
-preserves its string or boolean value and stays `null` when absent, so never
-assume a miss from an absent field. Missing values stay `null`, explicit zeros
-stay `0`, and `Rows Spooled` is distinct from `Rows Spilled`.
+accepts booleans and the exact strings `"true"` and `"false"`, preserving
+representation, while missing and unrecognized values yield `null` (never
+infer a miss). Missing values stay `null`, explicit zeros stay `0`, and
+`Rows Spooled` is distinct from `Rows Spilled`.
 
 In an offline comparison of 140 raw managed captures from the
 [Hash Join study](../../knowledge/research/runtime-verification/managed-hash-join-20261213.md),

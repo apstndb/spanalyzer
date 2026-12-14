@@ -204,6 +204,23 @@ func TestProfileCompareNodeCounters(t *testing.T) {
 	}
 }
 
+func TestProfileCompareCacheWireValues(t *testing.T) {
+	for _, tc := range []struct{ raw, want string }{
+		{`true`, `true`}, {`false`, `false`}, {`"true"`, `"true"`}, {`"false"`, `"false"`},
+		{`"TRUE"`, `null`}, {`"1"`, `null`}, {`1`, `null`}, {`null`, `null`},
+	} {
+		input := strings.Replace(exampleProfile, `"queryStats":{`, `"queryStats":{"query_plan_cached":`+tc.raw+`,`, 1)
+		p, err := decodeProfile([]byte(input))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := json.Marshal(p.metrics().QueryPlanCached)
+		if err != nil || string(got) != tc.want {
+			t.Errorf("query_plan_cached %s: got %s, %v, want %s", tc.raw, got, err, tc.want)
+		}
+	}
+}
+
 func TestProfileCompareCacheIsNotExecutionEvidence(t *testing.T) {
 	p, err := decodeProfile([]byte(exampleProfile))
 	if err != nil {
