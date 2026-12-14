@@ -87,6 +87,12 @@ func (r *profileOptimizerRequest) resolveStatisticsPackage(flagValue string, get
 	if r.StatisticsPackage != "" && !profileOptimizerVersionPattern.MatchString(r.StatisticsPackage) {
 		return fmt.Errorf("%s %q is not a valid optimizer statistics package", name, r.StatisticsPackage)
 	}
+	// Reject report labels and version aliases before starting a runtime.
+	// The server validates names and resolves the package alias latest.
+	switch strings.ToLower(r.StatisticsPackage) {
+	case "not_pinned", "not_recorded", profileStatisticsPackagePerDatabase, "mixed", "latest_version", "default_version":
+		return fmt.Errorf("%s %q is not an optimizer statistics package (use a package name or latest)", name, r.StatisticsPackage)
+	}
 	return nil
 }
 

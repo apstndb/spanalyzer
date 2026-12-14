@@ -45,6 +45,35 @@ func TestResolveProfileStatisticsPackage(t *testing.T) {
 	if err := r.resolveStatisticsPackage("", env("a b")); err == nil || !strings.Contains(err.Error(), profileStatisticsPackageEnv) {
 		t.Fatalf("err = %v", err)
 	}
+	// Report-only values and version aliases cannot select a package, in any
+	// case. The alias latest is valid. An invalid flag takes precedence over the environment.
+	for _, tc := range []struct{ flag, env, err string }{
+		{"not_pinned", "", "--optimizer-statistics-package"},
+		{"NOT_RECORDED", "", "--optimizer-statistics-package"},
+		{"per_database", "", "--optimizer-statistics-package"},
+		{"Mixed", "", "--optimizer-statistics-package"},
+		{"latest_version", "", "--optimizer-statistics-package"},
+		{"DEFAULT_VERSION", "", "--optimizer-statistics-package"},
+		{"", "not_pinned", profileStatisticsPackageEnv},
+		{"", "latest_version", profileStatisticsPackageEnv},
+		{"mixed", "analyze_ok", "--optimizer-statistics-package"},
+		{"latest", "not_pinned", ""},
+		{"LATEST", "", ""},
+		{"", "latest", ""},
+		{"auto_future_name", "", ""},
+	} {
+		var r profileOptimizerRequest
+		err := r.resolveStatisticsPackage(tc.flag, env(tc.env))
+		if tc.err == "" {
+			if err != nil {
+				t.Errorf("%q/%q: %v", tc.flag, tc.env, err)
+			}
+			continue
+		}
+		if err == nil || !strings.Contains(err.Error(), tc.err+" ") || !strings.Contains(err.Error(), "not an optimizer statistics package") {
+			t.Errorf("%q/%q: err = %v", tc.flag, tc.env, err)
+		}
+	}
 	// Neither a version nor a package sends no options at all.
 	if opts := (profileOptimizerRequest{}).queryOptions(); opts != nil {
 		t.Fatalf("options = %v", opts)

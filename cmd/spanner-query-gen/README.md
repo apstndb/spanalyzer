@@ -1298,8 +1298,10 @@ version sent, because `CommitStats` does not expose the effective version.
 For live `profile-compare` captures, request a statistics package with
 `--optimizer-statistics-package`. The flag takes precedence over
 `SPANNER_OPTIMIZER_STATISTICS_PACKAGE`. Without either, no package is pinned.
-A fixed name must match what each capture reports or the command fails
-without a report. The alias `latest` can resolve to a different name.
+The command compares fixed package names case-insensitively and fails
+without a report on a mismatch. The alias `latest` can resolve to a different
+name. Report labels such as `not_pinned` and `per_database` and version
+aliases such as `latest_version` are invalid package selections.
 A flag cannot create a package in a fresh database. The command never runs
 statistics DDL on an attached database.
 
