@@ -256,6 +256,7 @@ func runProfileSchemaPair(ctx context.Context, prepared preparedProfileSchemaPai
 		work = &profileMatrixWork{}
 	}
 	replay := shared != nil && shared.recording.replaying
+	setup := fixture.captureSetup(len(pairs) > 0)
 	var receipts profileSchemaPairReceipt
 	sideReceipts := [2]*profileSchemaReceipt{&receipts.Baseline, &receipts.Candidate}
 	for side, ddl := range ddls {
@@ -287,15 +288,11 @@ func runProfileSchemaPair(ctx context.Context, prepared preparedProfileSchemaPai
 			sideReceipts[0].StatisticsPackage = shared.statisticsPackage
 			continue
 		}
-		if dbs[side], err = openProfileSeededDB(ctx, deps, selected.Runtime, ddls[side].statements, fixture.commits); err != nil {
+		if dbs[side], err = openProfileSeededDB(ctx, deps, selected.Runtime, ddls[side].statements, fixture.commits, setup.AnalyzeAfterSeedCommit); err != nil {
 			return report, fmt.Errorf("%s: %w", names[side], err)
 		}
 		work.addDatabase(side)
-		if fixture.Analyze {
-			if sideReceipts[side].StatisticsPackage, err = deps.Analyze(ctx, dbs[side].clients); err != nil {
-				return report, fmt.Errorf("%s: %w", names[side], err)
-			}
-		}
+		sideReceipts[side].StatisticsPackage = dbs[side].statisticsPackage
 		if seeds[side], err = runProfileSeedCheck(ctx, dbs[side].clients.Client, fixture); err != nil {
 			return report, fmt.Errorf("%s seed check before the workload: %w", names[side], err)
 		}
@@ -426,7 +423,8 @@ func runProfileSchemaPair(ctx context.Context, prepared preparedProfileSchemaPai
 	report.Optimizer = observer.schemaReceipt(eligible > 0)
 	report.Config = configReceipt
 	report.Schemas = &receipts
-	report.Fixture = &profileFixtureReceipt{SHA256: fixture.digest, SeedStatements: fixture.seedStatements, SeedCommitCount: len(fixture.commits), SeedCheck: &seed}
+	setup.SeedCheck = &seed
+	report.Fixture = setup
 	return report, nil
 }
 

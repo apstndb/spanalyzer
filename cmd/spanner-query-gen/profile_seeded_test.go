@@ -300,3 +300,90 @@ func TestProfileSeedCommits(t *testing.T) {
 		t.Fatalf("split: %+v, %v", split, err)
 	}
 }
+
+func TestProfileFixtureAnalyzeBoundary(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "fixture.json")
+	const ddl = `"ddl":["CREATE TABLE T (Id INT64) PRIMARY KEY (Id)"]`
+	const insert = `"INSERT INTO T(Id) VALUES (1)"`
+	const del = `"DELETE FROM T WHERE Id=1"`
+	const split = `"seed_commits":[[` + insert + `],[` + del + `]]`
+	const staged = split + `,"analyze":true`
+	const field = `,"analyze_after_seed_commit":`
+	read := func(schema, body string) (preparedProfileFixture, error) {
+		t.Helper()
+		writeTestFile(t, path, `{"version":"v1alpha1",`+schema+","+body+"}")
+		return readProfileFixture(path, false)
+	}
+	for _, tc := range []struct{ body, want string }{
+		{split + field + "1", "requires analyze"},
+		{split + `,"analyze":false` + field + "1", "requires analyze"},
+		{`"seed":[],"analyze":true` + field + "0", "seed_commits"},
+		{staged + field + "-1", "from 0 to 2"},
+		{staged + field + "3", "from 0 to 2"},
+		{staged + field + "null", "from 0 to 2"},
+		{staged + field + "1.5", "analyze_after_seed_commit"},
+		{staged + field + "9223372036854775808", "analyze_after_seed_commit"},
+		{staged + field + `"1"`, "analyze_after_seed_commit"},
+		{staged + field + `0,"ANALYZE_AFTER_SEED_COMMIT":1`, "duplicate field"},
+		{staged + field + `0,"analyze_after_\u017feed_commit":1`, "duplicate field"},
+	} {
+		if _, err := read(ddl, tc.body); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("read(%s) = %v, want %q", tc.body, err, tc.want)
+		}
+	}
+	mustRead := func(schema, body string) preparedProfileFixture {
+		t.Helper()
+		f, err := read(schema, body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	for _, tc := range []struct {
+		body  string
+		after int
+	}{
+		{`"analyze":true,"seed":[]`, 0},
+		{`"analyze":true,"seed":[` + insert + `]`, 1},
+		{staged + field + "0", 0}, {staged + field + "1", 1}, {staged + field + "2", 2}, {staged, 2},
+	} {
+		f := mustRead(ddl, tc.body)
+		r := f.captureSetup(true)
+		if r.AnalyzeAfterSeedCommit == nil || *r.AnalyzeAfterSeedCommit != tc.after || r.AnalyzeSkipped != "" {
+			t.Errorf("%s: %+v", tc.body, r)
+		}
+		data, err := json.Marshal(r)
+		if err != nil || !strings.Contains(string(data), fmt.Sprintf(`"analyze_after_seed_commit":%d`, tc.after)) {
+			t.Errorf("receipt = %s, %v", data, err)
+		}
+		skip := f.captureSetup(false)
+		if skip.AnalyzeAfterSeedCommit != nil || skip.AnalyzeSkipped != "no_sql_profiles" || skip.SeedCommitCount != len(f.commits) {
+			t.Errorf("mutation only: %+v", skip)
+		}
+	}
+	plain := mustRead(ddl, split)
+	for _, hasSQL := range []bool{true, false} {
+		if r := plain.captureSetup(hasSQL); r.AnalyzeAfterSeedCommit != nil || r.AnalyzeSkipped != "" {
+			t.Errorf("plain: %+v", r)
+		}
+	}
+	checked := mustRead(ddl, split+`, "seed_check": {"sql": "SELECT Id FROM T"}`)
+	if checked.digest == plain.digest || checked.seedInputDigest != plain.seedInputDigest {
+		t.Fatal("changing the check must affect only the full fixture digest")
+	}
+	legacy := mustRead(ddl, `"seed":[`+insert+`]`)
+	explicit := mustRead(ddl, `"seed_commits":[ [`+insert+`] ]`)
+	if legacy.seedInputDigest != explicit.seedInputDigest {
+		t.Fatal("one seed batch must match one explicit commit")
+	}
+	pre := mustRead(ddl, staged+field+"1")
+	post := mustRead(ddl, staged)
+	if pre.digest == post.digest || pre.seedInputDigest == "" || pre.seedInputDigest != post.seedInputDigest || pre.seedInputDigest != plain.seedInputDigest {
+		t.Fatal("statistics options must affect only the full fixture digest")
+	}
+	if pre.seedInputDigest == mustRead(ddl, `"seed":[`+insert+","+del+`]`).seedInputDigest ||
+		pre.seedInputDigest == mustRead(strings.Replace(ddl, "Id INT64", "Id INT64 NOT NULL", 1), split).seedInputDigest ||
+		pre.seedInputDigest == mustRead(ddl, strings.Replace(split, "VALUES (1)", "VALUES (2)", 1)).seedInputDigest {
+		t.Fatal("seed input digest must cover inline DDL, commit boundaries and DML")
+	}
+}

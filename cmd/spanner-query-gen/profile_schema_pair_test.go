@@ -20,6 +20,8 @@ func TestProfileSchemaPairRejections(t *testing.T) {
 	}
 	const table = "CREATE TABLE T (Id INT64 NOT NULL, A INT64, B STRING(MAX)) PRIMARY KEY (Id)"
 	seed := path("seed.json", `{"version":"v1alpha1","seed":["INSERT INTO T (Id, A, B) VALUES (1, 1, 'b')"],"seed_check":{"sql":"SELECT COUNT(*) FROM T"}}`)
+	analyzed := path("analyzed.json", `{"version":"v1alpha1","analyze":true,"analyze_after_seed_commit":0,"seed_commits":[["INSERT INTO T (Id) VALUES (1)"]],"seed_check":{"sql":"SELECT Id FROM T"}}`)
+	scenarios := path("scenarios.json", `{"version":"v1alpha1","scenarios":[{"case_id":"add","mutations":[{"op":"insert","table":"T","columns":["Id"],"values":[["2"]]}]}]}`)
 	inlineDDL := path("inline.json", `{"version":"v1alpha1","ddl":["`+table+`"],"seed":[],"seed_check":{"sql":"SELECT 1"}}`)
 	noCheck := path("nocheck.json", `{"version":"v1alpha1","seed":[]}`)
 	base := path("base.sql", table+";")
@@ -58,6 +60,8 @@ func TestProfileSchemaPairRejections(t *testing.T) {
 		{"no capture", append([]string{}, pair...), "", "--fixture requires --capture"},
 		{"measure without pair", []string{"--capture", writes, "--fixture", seed, "--measure-commit-stats"}, "", "--measure-commit-stats requires --baseline-ddl"},
 		{"inline ddl", []string{"--capture", writes, "--fixture", inlineDDL, "--baseline-ddl", base, "--candidate-ddl", cand}, "", "ddl is ambiguous"},
+		// Skipping unused statistics work must not disable fixture validation.
+		{"mutation-only package conflict", []string{"--mutation-scenarios", scenarios, "--fixture", analyzed, "--baseline-ddl", base, "--candidate-ddl", cand, "--optimizer-statistics-package", "analyze_test"}, "", "conflicts with fixture analyze"},
 		{"no seed check", []string{"--capture", writes, "--fixture", noCheck, "--baseline-ddl", base, "--candidate-ddl", cand}, "", "require a fixture seed_check"},
 		{"missing ddl file", []string{"--capture", writes, "--fixture", seed, "--baseline-ddl", base, "--candidate-ddl", filepath.Join(dir, "none.sql")}, "", "--candidate-ddl:"},
 		{"empty ddl file", []string{"--capture", writes, "--fixture", seed, "--baseline-ddl", empty, "--candidate-ddl", cand}, "", "--baseline-ddl: no DDL statements"},

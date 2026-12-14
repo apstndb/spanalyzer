@@ -3,13 +3,16 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"cloud.google.com/go/spanner"
 	"cloud.google.com/go/spanner/admin/database/apiv1/databasepb"
 	"github.com/apstndb/spanemuboost"
 	"google.golang.org/api/iterator"
@@ -185,6 +188,81 @@ func TestIntegrationProfileSeededCaptureOnOmni(t *testing.T) {
 	if starts != 6 {
 		t.Fatalf("runtime starts = %d", starts)
 	}
+	t.Run("analyze boundary and cleanup", func(t *testing.T) {
+		// Check the visible state at ANALYZE without waiting for the optimizer's
+		// statistics builder. Both failure paths must release the database.
+		for _, n := range []int{0, 1, 2} {
+			input := write("boundary.json", map[string]any{
+				"version": "v1alpha1", "ddl": stampDDL, "analyze": true, "analyze_after_seed_commit": n,
+				"seed_commits": [][]string{{insert}, {copyStamp}, {insert}},
+			})
+			calls := 0
+			d := deps
+			stop := errors.New("stop at analysis")
+			d.Analyze = func(ctx context.Context, c *spanemuboost.Clients) (string, error) {
+				calls++
+				it := c.Client.Single().Query(ctx, spanner.Statement{SQL: "SELECT COUNT(*) FROM Samples"})
+				defer it.Stop()
+				row, err := it.Next()
+				if err != nil {
+					t.Fatal(err)
+				}
+				var count int64
+				if err := row.Columns(&count); err != nil || count != int64(n) {
+					t.Fatalf("boundary %d: count=%d, err=%v", n, count, err)
+				}
+				if n == 0 {
+					return "", stop
+				}
+				return "analyze_test", nil
+			}
+			failed, err := captureSeededProfiles(t.Context(), profileSeededOptions{FixturePath: input, WorkloadPath: stampWork}, d)
+			if calls != 1 || err == nil || failed.Fixture != nil || failed.Comparisons != nil ||
+				(n == 0 && !errors.Is(err, stop)) || (n > 0 && !strings.Contains(err.Error(), "seed commit 3")) {
+				t.Fatalf("boundary %d: calls=%d, err=%v report=%+v", n, calls, err, failed)
+			}
+		}
+	})
+	t.Run("mutation-only skips analysis", func(t *testing.T) {
+		// Two candidates exercise both the live and replayed baseline. The
+		// probe can only insert key 1 if the second seed commit took effect.
+		text := func(name, body string) string {
+			path := filepath.Join(dir, name)
+			writeTestFile(t, path, body)
+			return path
+		}
+		const base = "CREATE TABLE T (Id INT64 NOT NULL, V INT64) PRIMARY KEY (Id);"
+		fixturePath := write("mutation-seed.json", map[string]any{
+			"version": "v1alpha1", "analyze": true, "analyze_after_seed_commit": 1,
+			"seed_commits": [][]string{{"INSERT INTO T (Id,V) VALUES (1,2)"}, {"DELETE FROM T WHERE Id=1"}},
+			"seed_check":   map[string]any{"sql": "SELECT COUNT(*) FROM T", "expected_rows": [][]string{{"0"}}},
+		})
+		scenarios := text("mutations.json", `{"version":"v1alpha1","scenarios":[{"case_id":"reinsert","mutations":[{"op":"insert","table":"T","columns":["Id","V"],"values":[["1","3"]]}]}]}`)
+		d := deps
+		d.Analyze = func(context.Context, *spanemuboost.Clients) (string, error) {
+			return "", errors.New("unexpected ANALYZE")
+		}
+		opts := profileSchemaPairOptions{FixturePath: fixturePath, BaselineDDL: text("base.sql", base), MutationScenariosPath: scenarios}
+		candidates := []string{text("asc.sql", base+" CREATE INDEX ByV ON T(V);"), text("desc.sql", base+" CREATE INDEX ByV ON T(V DESC);")}
+		got, err := captureSchemaProfileComparisons(t.Context(), opts, candidates, d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		matrix := got.(profileSchemaMatrixReport)
+		want := profileMatrixWork{Runtimes: 1, BaselineDatabases: 1, CandidateDatabases: 2, BaselineScenarioProbes: 1, CandidateScenarioProbes: 2}
+		if len(matrix.Candidates) != 2 || matrix.Work != want {
+			t.Fatalf("work=%+v", matrix.Work)
+		}
+		for _, r := range matrix.Candidates {
+			check := r.Fixture.SeedCheck
+			if r.Fixture.AnalyzeSkipped != "no_sql_profiles" || r.Fixture.AnalyzeAfterSeedCommit != nil ||
+				r.Schemas.Baseline.StatisticsPackage != "" || r.Schemas.Candidate.StatisticsPackage != "" || r.Optimizer.Effective.StatisticsPackage != "not_recorded" ||
+				check == nil || !check.UnchangedAfterWorkload || check.EqualAcrossSchemas == nil || !*check.EqualAcrossSchemas ||
+				len(r.MutationScenarios) != 1 || r.MutationScenarios[0].CandidateMinusBaseline == nil || *r.MutationScenarios[0].CandidateMinusBaseline != 1 {
+				t.Errorf("mutation-only report = %+v", r)
+			}
+		}
+	})
 	if after := databases(); !slices.Equal(before, after) {
 		t.Fatalf("databases before %v, after %v", before, after)
 	}

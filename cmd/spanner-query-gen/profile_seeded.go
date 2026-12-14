@@ -43,10 +43,13 @@ type profileSeedFixture struct {
 	// workload; its rows must not change.
 	SeedCheck *profileSeedCheck `json:"seed_check,omitempty"`
 	// Analyze opts in to one ANALYZE on each fixture database created for
-	// PROFILE captures, after the seed. Its captures then request the new
+	// PROFILE captures. Its captures then request the new
 	// analyze_* package by name. Commit and scenario probe databases are not
 	// analyzed.
 	Analyze bool `json:"analyze,omitempty"`
+	// AnalyzeAfterSeedCommit counts committed seed groups before ANALYZE.
+	// Zero runs after DDL and before seeding. Omission selects the end.
+	AnalyzeAfterSeedCommit *int `json:"analyze_after_seed_commit,omitempty"`
 }
 
 type profileSeedCheck struct {
@@ -59,11 +62,18 @@ type profileSeedCheck struct {
 
 // profileFixtureReceipt records the fixture a seeded report ran against.
 type profileFixtureReceipt struct {
-	SHA256          string                   `json:"sha256"`
-	DDLStatements   int                      `json:"ddl_statements"`
-	SeedStatements  int                      `json:"seed_statements"`
-	SeedCommitCount int                      `json:"seed_commit_count"`
-	SeedCheck       *profileSeedCheckReceipt `json:"seed_check"`
+	// SeedInputSHA256 covers the inline DDL and ordered DML batches.
+	// External schemas have their own DDL digests. Matching input hashes
+	// alone cannot prove identical rows, e.g. with generated timestamps.
+	SeedInputSHA256 string `json:"seed_input_sha256"`
+	SHA256          string `json:"sha256"`
+	DDLStatements   int    `json:"ddl_statements"`
+	SeedStatements  int    `json:"seed_statements"`
+	SeedCommitCount int    `json:"seed_commit_count"`
+	// Only successful ANALYZE runs report a boundary, including zero.
+	AnalyzeAfterSeedCommit *int                     `json:"analyze_after_seed_commit,omitempty"`
+	AnalyzeSkipped         string                   `json:"analyze_skipped,omitempty"`
+	SeedCheck              *profileSeedCheckReceipt `json:"seed_check"`
 	// IndexObservation reports the fixture database's index snapshot used
 	// for the scan readings.
 	IndexObservation *profileIndexObservation `json:"index_observation,omitempty"`
@@ -89,10 +99,11 @@ type profileSeedCheckReceipt struct {
 
 type preparedProfileFixture struct {
 	profileSeedFixture
-	digest         string
-	expected       []string
-	commits        [][]spanner.Statement
-	seedStatements int
+	digest          string
+	seedInputDigest string
+	expected        []string
+	commits         [][]spanner.Statement
+	seedStatements  int
 }
 
 // readProfileFixture reads a --fixture file. With externalDDL the DDL comes
@@ -135,6 +146,14 @@ func readProfileFixture(path string, externalDDL bool) (preparedProfileFixture, 
 	_, hasCommits := fields["seed_commits"]
 	if err := out.prepareSeed(hasSeed, hasCommits); err != nil {
 		return out, fmt.Errorf("PROFILE fixture %w", err)
+	}
+	if _, ok := fields["analyze_after_seed_commit"]; ok {
+		switch n := out.AnalyzeAfterSeedCommit; {
+		case !out.Analyze || !hasCommits:
+			return out, errors.New("PROFILE fixture analyze_after_seed_commit requires analyze: true and seed_commits")
+		case n == nil || *n < 0 || *n > len(out.commits):
+			return out, fmt.Errorf("PROFILE fixture analyze_after_seed_commit must be an integer from 0 to %d", len(out.commits))
+		}
 	}
 	if check := out.SeedCheck; check != nil {
 		stmt, _, err := sqlinspect.ParseWithIntervalOperands("", check.SQL, memefish.ParseStatement)
@@ -179,9 +198,7 @@ func (f *preparedProfileFixture) prepareSeed(hasSeed, hasCommits bool) error {
 		// Use the supplied groups in file order.
 	case !hasSeed || f.Seed == nil:
 		return errors.New("requires an explicit seed list (it may be empty) or seed_commits")
-	case len(f.Seed) == 0:
-		return nil
-	default:
+	case len(f.Seed) != 0:
 		groups = [][]string{f.Seed}
 	}
 	for i, group := range groups {
@@ -205,7 +222,39 @@ func (f *preparedProfileFixture) prepareSeed(hasSeed, hasCommits bool) error {
 		f.commits = append(f.commits, batch)
 		f.seedStatements += len(batch)
 	}
+	// Hash the decoded input separately so changing only the statistics
+	// boundary or the check query leaves the seed identity intact.
+	data, err := json.Marshal(struct {
+		DDL    []string   `json:"ddl,omitempty"`
+		Groups [][]string `json:"seed_commits,omitempty"`
+	}{f.DDL, groups})
+	if err != nil {
+		return err
+	}
+	f.seedInputDigest = planReportDigest(string(data))
 	return nil
+}
+
+// captureSetup records one boundary for all SQL capture databases. A
+// mutation-only workload still seeds and checks each schema, but has no
+// PROFILE queries that can use an optimizer statistics package.
+func (f preparedProfileFixture) captureSetup(hasSQL bool) *profileFixtureReceipt {
+	r := &profileFixtureReceipt{
+		SHA256: f.digest, SeedInputSHA256: f.seedInputDigest, DDLStatements: len(f.DDL),
+		SeedStatements: f.seedStatements, SeedCommitCount: len(f.commits),
+	}
+	if f.Analyze {
+		if !hasSQL {
+			r.AnalyzeSkipped = "no_sql_profiles"
+		} else {
+			n := len(f.commits)
+			if f.AnalyzeAfterSeedCommit != nil {
+				n = *f.AnalyzeAfterSeedCommit
+			}
+			r.AnalyzeAfterSeedCommit = &n
+		}
+	}
+	return r
 }
 
 // profileSeededDeps lets tests replace the runtime and the fixture database.
@@ -243,30 +292,44 @@ func openProfileFixtureClients(ctx context.Context, runtime spanemuboost.Runtime
 	if err != nil {
 		return nil, err
 	}
+	if err := applyProfileSeedCommits(ctx, clients.Client, commits, 0); err != nil {
+		return nil, errors.Join(err, clients.Close())
+	}
+	return clients, nil
+}
+
+func applyProfileSeedCommits(ctx context.Context, client *spanner.Client, commits [][]spanner.Statement, offset int) error {
 	for i, batch := range commits {
-		_, err := clients.Client.ReadWriteTransaction(ctx, func(ctx context.Context, tx *spanner.ReadWriteTransaction) error {
+		_, err := client.ReadWriteTransaction(ctx, func(ctx context.Context, tx *spanner.ReadWriteTransaction) error {
 			_, err := tx.BatchUpdate(ctx, batch)
 			return err
 		})
 		if err != nil {
-			return nil, errors.Join(fmt.Errorf("seed commit %d: %w", i+1, err), clients.Close())
+			return fmt.Errorf("seed commit %d: %w", offset+i+1, err)
 		}
 	}
-	return clients, nil
+	return nil
 }
 
 // profileSeededDB is one owned fixture database with the clients for read
 // and write captures.
 type profileSeededDB struct {
-	clients *spanemuboost.Clients
-	api     *spannerapi.Client
-	writer  *profileWriter
+	clients           *spanemuboost.Clients
+	api               *spannerapi.Client
+	writer            *profileWriter
+	statisticsPackage string
 }
 
 // openProfileSeededDB creates a fixture database and its PROFILE clients. On
 // error it releases whatever it already created.
-func openProfileSeededDB(ctx context.Context, deps profileSeededDeps, runtime spanemuboost.RuntimeHandle, ddl []string, commits [][]spanner.Statement) (_ *profileSeededDB, err error) {
-	clients, err := deps.Open(ctx, runtime, ddl, commits)
+func openProfileSeededDB(ctx context.Context, deps profileSeededDeps, runtime spanemuboost.RuntimeHandle, ddl []string, commits [][]spanner.Statement, analyzeAfter *int) (_ *profileSeededDB, err error) {
+	// A commit or Mutation API probe goes directly through deps.Open with the
+	// full seed. Only a capture database splits its seed around ANALYZE.
+	prefix := commits
+	if analyzeAfter != nil {
+		prefix = commits[:*analyzeAfter]
+	}
+	clients, err := deps.Open(ctx, runtime, ddl, prefix)
 	if err != nil {
 		return nil, fmt.Errorf("create fixture database: %w", err)
 	}
@@ -276,6 +339,14 @@ func openProfileSeededDB(ctx context.Context, deps profileSeededDeps, runtime sp
 			err = errors.Join(err, db.close())
 		}
 	}()
+	if analyzeAfter != nil {
+		if db.statisticsPackage, err = deps.Analyze(ctx, clients); err != nil {
+			return nil, err
+		}
+		if err = applyProfileSeedCommits(ctx, clients.Client, commits[len(prefix):], len(prefix)); err != nil {
+			return nil, err
+		}
+	}
 	if db.api, err = spannerapi.NewClient(ctx, clients.ClientOptions()...); err != nil {
 		return nil, err
 	}
@@ -418,17 +489,13 @@ func runSeededProfiles(ctx context.Context, prepared preparedSeededProfiles, dep
 			report = profileBatchComparison{}
 		}
 	}()
-	db, err := openProfileSeededDB(ctx, deps, selected.Runtime, fixture.DDL, fixture.commits)
+	receipt := fixture.captureSetup(len(pairs) > 0)
+	db, err := openProfileSeededDB(ctx, deps, selected.Runtime, fixture.DDL, fixture.commits, receipt.AnalyzeAfterSeedCommit)
 	if err != nil {
 		return report, err
 	}
 	defer func() { err = errors.Join(err, db.close()) }()
-	statisticsPackage := ""
-	if fixture.Analyze {
-		if statisticsPackage, err = deps.Analyze(ctx, db.clients); err != nil {
-			return report, err
-		}
-	}
+	statisticsPackage := db.statisticsPackage
 	before, err := runProfileSeedCheck(ctx, db.clients.Client, fixture)
 	if err != nil {
 		return report, fmt.Errorf("seed check before the workload: %w", err)
@@ -455,10 +522,10 @@ func runSeededProfiles(ctx context.Context, prepared preparedSeededProfiles, dep
 	identity := selected.Identity
 	report.Runtime = &identity
 	report.Optimizer = observer.receipt(false)
-	report.Fixture = &profileFixtureReceipt{
-		SHA256: fixture.digest, DDLStatements: len(fixture.DDL), SeedStatements: fixture.seedStatements, SeedCommitCount: len(fixture.commits), SeedCheck: before,
-		IndexObservation: indexObservation, StatisticsPackage: statisticsPackage,
-	}
+	receipt.SeedCheck = before
+	receipt.IndexObservation = indexObservation
+	receipt.StatisticsPackage = statisticsPackage
+	report.Fixture = receipt
 	return report, nil
 }
 
