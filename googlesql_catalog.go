@@ -257,6 +257,28 @@ func (c *GoogleSQLCatalog) addTables() error {
 	return nil
 }
 
+// primaryKeyColumnIndexes preserves key order even when it differs from
+// column order. Hand-built catalogs may have only the column flags.
+func primaryKeyColumnIndexes(table *Table) ([]int32, error) {
+	var indexes []int32
+	if len(table.PrimaryKey) == 0 {
+		for i, col := range table.Columns {
+			if col.PrimaryKey {
+				indexes = append(indexes, int32(i))
+			}
+		}
+		return indexes, nil
+	}
+	for _, key := range table.PrimaryKey {
+		_, i := table.Column(key.Name)
+		if i < 0 {
+			return nil, fmt.Errorf("table %s: PRIMARY KEY references unknown column %s", table.Name, key.Name)
+		}
+		indexes = append(indexes, int32(i))
+	}
+	return indexes, nil
+}
+
 func (c *GoogleSQLCatalog) addTable(table *Table) error {
 	tableName := table.Name.String()
 	parentCatalog, leafName, err := simpleCatalogForObjectName(c.SimpleCatalog, c.simpleCatalogs, table.Name)
@@ -278,8 +300,11 @@ func (c *GoogleSQLCatalog) addTable(table *Table) error {
 	if err := gsTable.SetAllowAnonymousColumnName(true); err != nil {
 		return err
 	}
-	primaryKey := make([]int32, 0, len(table.PrimaryKey))
-	for i, col := range table.Columns {
+	primaryKey, err := primaryKeyColumnIndexes(table)
+	if err != nil {
+		return err
+	}
+	for _, col := range table.Columns {
 		gsType, err := c.TypeSpecToGoogleSQLType(col.Type)
 		if err != nil {
 			return fmt.Errorf("column %s.%s: %w", tableName, col.Name, err)
@@ -290,9 +315,6 @@ func (c *GoogleSQLCatalog) addTable(table *Table) error {
 		}
 		if err := gsTable.AddColumn2(gsCol, true); err != nil {
 			return err
-		}
-		if col.PrimaryKey {
-			primaryKey = append(primaryKey, int32(i))
 		}
 	}
 	if len(primaryKey) > 0 {

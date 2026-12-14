@@ -586,19 +586,57 @@ func (c *Catalog) applyCreateTable(ddl *ast.CreateTable) error {
 			return fmt.Errorf("table %s column %s: %w", name, def.Name.Name, err)
 		}
 		table.Columns = append(table.Columns, col)
+	}
+	if err := table.bindPrimaryKey(ddl); err != nil {
+		return fmt.Errorf("table %s: %w", name, err)
+	}
+	c.Tables[name.String()] = table
+	return nil
+}
+
+// bindPrimaryKey distinguishes an omitted key (generated rowid) from an
+// explicit zero-column key. A table can declare its key in only one place.
+func (table *Table) bindPrimaryKey(ddl *ast.CreateTable) error {
+	keys := ddl.PrimaryKeys
+	declared := keys != nil
+	for _, tc := range ddl.TableConstraints {
+		if pk, ok := tc.Constraint.(*ast.TablePrimaryKey); ok {
+			if declared {
+				return fmt.Errorf("multiple PRIMARY KEY declarations")
+			}
+			keys, declared = pk.Columns, true
+		}
+	}
+	for _, col := range table.Columns {
 		if col.PrimaryKey {
-			table.PrimaryKey = append(table.PrimaryKey, &KeyPart{Name: col.Name})
+			if declared {
+				return fmt.Errorf("multiple PRIMARY KEY declarations")
+			}
+			if _, err := table.keyColumn(col.Name); err != nil {
+				return err
+			}
+			table.PrimaryKey = []*KeyPart{{Name: col.Name}}
+			declared = true
 		}
 	}
-	for _, key := range ddl.PrimaryKeys {
+	for _, key := range keys {
+		if key.Name == nil {
+			return fmt.Errorf("PRIMARY KEY requires column names")
+		}
+		name := key.Name.Name
+		col, err := table.keyColumn(name)
+		if err != nil {
+			return err
+		}
+		if col.PrimaryKey {
+			return fmt.Errorf("PRIMARY KEY repeats column %s", name)
+		}
+		col.PrimaryKey = true
 		table.PrimaryKey = append(table.PrimaryKey, keyPartFromIndexKey(key))
-		if col, _ := table.Column(key.Name.Name); col != nil {
-			col.PrimaryKey = true
-		}
 	}
-	if len(table.PrimaryKey) == 0 {
+	if !declared {
 		if existing, _ := table.Column("rowid"); existing != nil {
-			return fmt.Errorf("table %s defines rowid without a primary key; Spanner reserves rowid for the generated hidden primary key", name)
+			return fmt.Errorf("defines rowid without a primary key; Spanner reserves rowid for the generated hidden primary key")
 		}
 		table.Columns = append(table.Columns, &Column{
 			Name:         "rowid",
@@ -610,8 +648,27 @@ func (c *Catalog) applyCreateTable(ddl *ast.CreateTable) error {
 		})
 		table.PrimaryKey = append(table.PrimaryKey, &KeyPart{Name: "rowid"})
 	}
-	c.Tables[name.String()] = table
 	return nil
+}
+
+// Key references in Spanner DDL must preserve the declared spelling. Check
+// ambiguity only for key columns. External dataset registration has its own
+// diagnostics for duplicate names in the rest of the projection.
+func (table *Table) keyColumn(name string) (*Column, error) {
+	var found *Column
+	for _, col := range table.Columns {
+		if !strings.EqualFold(col.Name, name) {
+			continue
+		}
+		if found != nil {
+			return nil, fmt.Errorf("ambiguous PRIMARY KEY column %s", name)
+		}
+		found = col
+	}
+	if found == nil || found.Name != name {
+		return nil, fmt.Errorf("PRIMARY KEY references unknown column %s", name)
+	}
+	return found, nil
 }
 
 func (c *Catalog) applyAlterTable(ddl *ast.AlterTable) error {
@@ -622,6 +679,9 @@ func (c *Catalog) applyAlterTable(ddl *ast.AlterTable) error {
 	}
 	switch alt := ddl.TableAlteration.(type) {
 	case *ast.AddColumn:
+		if alt.Column.PrimaryKey {
+			return fmt.Errorf("table %s: ADD COLUMN cannot declare a PRIMARY KEY", name)
+		}
 		if existing, _ := table.Column(alt.Column.Name.Name); existing != nil {
 			if alt.IfNotExists {
 				return nil
@@ -635,12 +695,14 @@ func (c *Catalog) applyAlterTable(ddl *ast.AlterTable) error {
 		table.Columns = append(table.Columns, col)
 		return nil
 	case *ast.DropColumn:
-		_, idx := table.Column(alt.Name.Name)
-		if idx < 0 {
+		col, idx := table.Column(alt.Name.Name)
+		if col == nil || col.Name != alt.Name.Name {
 			return fmt.Errorf("column %s.%s does not exist", name, alt.Name.Name)
 		}
+		if col.PrimaryKey {
+			return fmt.Errorf("cannot drop PRIMARY KEY column %s.%s", name, col.Name)
+		}
 		table.Columns = append(table.Columns[:idx], table.Columns[idx+1:]...)
-		table.PrimaryKey = filterPrimaryKey(table.PrimaryKey, alt.Name.Name)
 		return nil
 	case *ast.AlterColumn:
 		col, _ := table.Column(alt.Name.Name)
@@ -905,16 +967,6 @@ func intValue(v ast.IntValue) (int64, error) {
 	default:
 		return 0, fmt.Errorf("unsupported size expression %T", v)
 	}
-}
-
-func filterPrimaryKey(keys []*KeyPart, name string) []*KeyPart {
-	out := keys[:0]
-	for _, key := range keys {
-		if !strings.EqualFold(key.Name, name) {
-			out = append(out, key)
-		}
-	}
-	return out
 }
 
 func filterNames(names []string, name string) []string {
