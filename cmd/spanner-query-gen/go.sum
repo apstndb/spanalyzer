@@ -38,8 +38,8 @@ github.com/apstndb/go-tabwrap v0.2.0 h1:jCMIY32ZpxoLmUPuDvJlsqBrm4B4NE21jsi6bnly
 github.com/apstndb/go-tabwrap v0.2.0/go.mod h1:duMNZZhNjqj/VXR2AXJN1MWko2RyIytSP1NJyhMmUV4=
 github.com/apstndb/protoyaml v0.1.1 h1:qCxi4l6twinpF+tM3qXG2qeRq6OmIklWK+LWtuM1eBk=
 github.com/apstndb/protoyaml v0.1.1/go.mod h1:bsZCSj3nYZKfLiKRogOxuUjlURUOJpBb+G5f1b3g5Fc=
-github.com/apstndb/spanalyzer v0.2.2-0.20261211103715-9f364b419ff6 h1:uLz2cFPoz2+Hkt10ssT5ZGlDJ5O+JNq8wUy94t/pecg=
-github.com/apstndb/spanalyzer v0.2.2-0.20261211103715-9f364b419ff6/go.mod h1:aZe49Cm0o7qGWlo5bLExWQqICcEi63FtLCFu9GGrcvI=
+github.com/apstndb/spanalyzer v0.2.2-0.20261214065340-f04490cb0956 h1:wtcHLRjhkNq2QM1hpG7/vkainjc9OauXIzOWY2N6zxc=
+github.com/apstndb/spanalyzer v0.2.2-0.20261214065340-f04490cb0956/go.mod h1:aZe49Cm0o7qGWlo5bLExWQqICcEi63FtLCFu9GGrcvI=
 github.com/apstndb/spanalyzer/plancontract v0.1.1-0.20261203080223-28727262551d h1:yai568nA9lmRW969Si99PkbaCtjkqzJG5KMvbpPIGXw=
 github.com/apstndb/spanalyzer/plancontract v0.1.1-0.20261203080223-28727262551d/go.mod h1:pHnrkjhFcyj/oLXlTp4dVY20Ly7hGtqHL2b7Fn78QOo=
 github.com/apstndb/spanemuboost v0.4.12 h1:oGd3jn1uus390E44SZXqm4cQK3838Kc+7MHgAgX5HX0=

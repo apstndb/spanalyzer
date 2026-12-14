@@ -412,7 +412,7 @@ func buildProfileMutation(catalog *spanalyzer.Catalog, spec profileMutationSpec)
 // runProfileMutationScenario commits one side's mutations in a fresh fixture
 // database and returns its CommitStats.mutation_count.
 func runProfileMutationScenario(ctx context.Context, deps profileSeededDeps, runtime spanemuboost.RuntimeHandle, ddl []string, fixture preparedProfileFixture, seed *profileSeedCheckReceipt, mutations []*spanner.Mutation) (_ *int64, err error) {
-	clients, err := deps.Open(ctx, runtime, ddl, fixture.Seed)
+	clients, err := deps.Open(ctx, runtime, ddl, fixture.commits)
 	if err != nil {
 		return nil, fmt.Errorf("create scenario database: %w", err)
 	}

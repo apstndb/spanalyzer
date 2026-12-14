@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/apstndb/spanalyzer/internal/querygen"
+	"github.com/apstndb/spanalyzer/internal/sqlinspect"
 	"github.com/cloudspannerecosystem/memefish"
 	"github.com/cloudspannerecosystem/memefish/ast"
 	"github.com/cloudspannerecosystem/memefish/token"
@@ -98,7 +99,7 @@ func parseSeekComparisonSQL(sql string) (seekComparisonSQL, error) {
 	// Parse the statement list to accept an optional SQL terminator while
 	// retaining source offsets for the hint-only edits below. Rewritten
 	// INTERVAL operands keep those offsets, and the edits use the original SQL.
-	statements, _, err := parseWithIntervalOperands(sql, memefish.ParseStatements)
+	statements, _, err := sqlinspect.ParseWithIntervalOperands("", sql, memefish.ParseStatements)
 	if err != nil {
 		return seekComparisonSQL{}, err
 	}

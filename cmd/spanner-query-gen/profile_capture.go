@@ -13,6 +13,7 @@ import (
 	spannerapi "cloud.google.com/go/spanner/apiv1"
 	"cloud.google.com/go/spanner/apiv1/spannerpb"
 	"github.com/apstndb/spanalyzer"
+	"github.com/apstndb/spanalyzer/internal/sqlinspect"
 	"github.com/apstndb/spanalyzer/plancontract"
 	"github.com/cloudspannerecosystem/memefish"
 	"github.com/cloudspannerecosystem/memefish/ast"
@@ -286,7 +287,7 @@ func prepareProfilePair(pair profileWorkloadPair, writes bool) (preparedProfileP
 		texts = append(texts, execution.sql)
 	}
 	for i, sql := range texts {
-		statements, _, err := parseWithIntervalOperands(sql, memefish.ParseStatements)
+		statements, _, err := sqlinspect.ParseWithIntervalOperands("", sql, memefish.ParseStatements)
 		if err != nil || len(statements) != 1 {
 			return out, errors.New("each capture requires one parseable GoogleSQL statement")
 		}

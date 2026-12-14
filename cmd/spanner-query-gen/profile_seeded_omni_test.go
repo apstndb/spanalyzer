@@ -104,7 +104,7 @@ func TestIntegrationProfileSeededCaptureOnOmni(t *testing.T) {
 		writeTestFile(t, filepath.Join(dir, "profile-seeded-report.json"), string(data))
 	}
 	check := report.Fixture.SeedCheck
-	if report.Runtime == nil || report.Runtime.Source != planReportIdentitySourceRuntimeTargets || report.Fixture.DDLStatements != 2 || report.Fixture.SeedStatements != 1 ||
+	if report.Runtime == nil || report.Runtime.Source != planReportIdentitySourceRuntimeTargets || report.Fixture.DDLStatements != 2 || report.Fixture.SeedStatements != 1 || report.Fixture.SeedCommitCount != 1 ||
 		check == nil || check.Rows != 1 || check.ExpectedRowsMatched == nil || !*check.ExpectedRowsMatched || !check.UnchangedAfterWorkload || report.ReadTimestamp == nil {
 		t.Fatalf("receipts %+v %+v %+v", report.Runtime, report.Fixture, check)
 	}
@@ -151,7 +151,38 @@ func TestIntegrationProfileSeededCaptureOnOmni(t *testing.T) {
 		t.Fatalf("bad seed: %v", err)
 	}
 
-	if starts != 3 {
+	// A pending commit timestamp cannot be read in the transaction
+	// writing it. The copy succeeds only across a real commit boundary.
+	stampDDL := []string{"CREATE TABLE Samples (Id INT64 NOT NULL, Stamp TIMESTAMP NOT NULL OPTIONS (allow_commit_timestamp=true)) PRIMARY KEY (Id)"}
+	const insert = "INSERT INTO Samples (Id, Stamp) VALUES (1, PENDING_COMMIT_TIMESTAMP())"
+	const copyStamp = "INSERT INTO Samples (Id, Stamp) SELECT 2, Stamp FROM Samples WHERE Id=1"
+	stampWork := write("stamps.json", map[string]any{"version": "v1alpha1", "pairs": []any{
+		pair("read-stamps", "SELECT Id FROM Samples WHERE Id>@bound", "SELECT Id FROM Samples WHERE Id>@bound", "0"),
+	}})
+	runSeed := func(name string, groups [][]string) (profileBatchComparison, error) {
+		input := write(name, map[string]any{
+			"version": "v1alpha1", "ddl": stampDDL, "seed_commits": groups,
+			"seed_check": map[string]any{"sql": "SELECT COUNT(*), COUNT(DISTINCT Stamp) FROM Samples", "expected_rows": [][]string{{"2", "1"}}},
+		})
+		return captureSeededProfiles(t.Context(), profileSeededOptions{FixturePath: input, WorkloadPath: stampWork}, deps)
+	}
+	if _, err := runSeed("same-transaction.json", [][]string{{insert, copyStamp}}); err == nil || !strings.Contains(err.Error(), "seed commit 1") {
+		t.Fatalf("read an uncommitted timestamp: %v", err)
+	}
+	split, err := runSeed("split.json", [][]string{{insert}, {copyStamp}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if split.Fixture.SeedStatements != 2 || split.Fixture.SeedCommitCount != 2 || !split.Fixture.SeedCheck.UnchangedAfterWorkload || split.Comparisons[0].ResultRows != 2 {
+		t.Fatalf("split seed: %+v", split.Fixture)
+	}
+	// Duplicate key in a later group. The database list below must also
+	// exclude this fixture even though the first group committed.
+	if failed, err := runSeed("later-failure.json", [][]string{{insert}, {insert}}); err == nil || !strings.Contains(err.Error(), "seed commit 2") || failed.Comparisons != nil {
+		t.Fatalf("second group: %v, report: %+v", err, failed)
+	}
+
+	if starts != 6 {
 		t.Fatalf("runtime starts = %d", starts)
 	}
 	if after := databases(); !slices.Equal(before, after) {
