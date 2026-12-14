@@ -1,0 +1,57 @@
+--- locks.go.txt
++++ locks.go
+@@ -19,0 +20 @@
++	"google.golang.org/protobuf/types/known/structpb"
+@@ -65,0 +67,3 @@
++	if !hasDesc {
++		panic("set LOCK_DESC_INDEX=1 for this comparison")
++	}
+@@ -84 +88 @@
+-	for i := 1; i <= 100; i++ {
++	for i := 1; i <= 1000; i++ {
+@@ -94,2 +97,0 @@
+-	const matching = opt + " SELECT SongName FROM Songs@{FORCE_INDEX=SongsBySongNameDesc} ORDER BY SongName DESC LIMIT 1"
+-	const bound = index + " WHERE SongName < '0010' ORDER BY SongName LIMIT 1"
+@@ -98,3 +99,0 @@
+-	const after = "SongName = 'other-row'"
+-	const earlier = "SongName = '0000'"
+-	const lower = "SongName = '0079x'"
+@@ -102 +101 @@
+-		{"no-holder", "", after, 80, false},
++		{"no-holder", "", payload, 1, false},
+@@ -104,12 +103,5 @@
+-		{"point-disjoint", point, payload, 50, false},
+-		{"asc-payload", asc, payload, 50, false},
+-		{"asc-index-other-after", asc, after, 80, false},
+-		{"asc-index-other-before", asc, earlier, 80, false},
+-		{"asc-index-other-between", asc, lower, 80, false},
+-		{"asc-bounded-index-outside", bound, after, 80, false},
+-		{"asc-bounded-index-enter", bound, earlier, 80, false},
+-		{"asc-profile-index-other-after", asc, after, 80, true},
+-		{"desc-payload", desc, payload, 50, false},
+-		{"desc-index-other-after", desc, after, 80, false},
+-		{"desc-index-other-between", desc, lower, 80, false},
+-		{"matching-desc-index-other-between", matching, lower, 80, false},
++		{"point-disjoint", point, payload, 1000, false},
++		{"asc-other", asc, payload, 1000, true},
++		{"asc-returned", asc, payload, 1, true},
++		{"desc-other", desc, payload, 1, true},
++		{"desc-returned", desc, payload, 1000, true},
+@@ -120,3 +111,0 @@
+-			if c.Name == "matching-desc-index-other-between" && !hasDesc {
+-				continue
+-			}
+@@ -156 +145 @@
+-			expected = "0100"
++			expected = "1000"
+@@ -165,0 +155 @@
++			record["optimizer_version"] = resp.GetStats().GetQueryStats().GetFields()["optimizer_version"].GetStringValue()
+@@ -170 +160,2 @@
+-	sql := fmt.Sprintf("UPDATE Songs SET %s WHERE SingerId=1 AND AlbumId=1 AND TrackId=%d", c.Write, c.ID)
++	sql := "UPDATE Songs SET Duration = Duration + 1 WHERE SingerId = 1 AND AlbumId = 1 AND TrackId = @id"
++	params := must(structpb.NewStruct(map[string]any{"id": fmt.Sprint(c.ID)}))
+@@ -173 +164,3 @@
+-	result := must(api.ExecuteSql(ctx, &spannerpb.ExecuteSqlRequest{Session: ws, Transaction: txID(writer.GetId()), Sql: sql, Seqno: 1}))
++	result := must(api.ExecuteSql(ctx, &spannerpb.ExecuteSqlRequest{Session: ws, Transaction: txID(writer.GetId()), Sql: sql, Seqno: 1,
++		Params: params, ParamTypes: map[string]*spannerpb.Type{"id": {Code: spannerpb.TypeCode_INT64}},
++	}))

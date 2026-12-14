@@ -46,10 +46,11 @@ records the exact SQL, paired results, and mirror checks.
 ## PROFILE and optimizer versions
 
 On the three-row fixture, both engines reported scan counts of `1, 3, 3, 3, 3`,
-including the forced reverse scan at optimizer v5 and v9 and the v9
-descending primary-key control. On the 1,000-row fixture, the counts
-below held at each of optimizer v4, v5, and v9, with the service
-reporting the requested optimizer version on every profile.
+including the queries that forced the ascending index (`SongsBySongName`) with
+`ORDER BY SongName DESC` at optimizer v5 and v9. Both versions used `Sort
+Limit`. The final control requested descending primary-key order at v9. On the
+1,000-row fixture, the counts below held at each of optimizer v4, v5, and v9,
+with the service reporting the requested optimizer version on every profile.
 
 | Projection | ORDER BY | Forced index direction | Index rows | Base rows | Total |
 | --- | --- | --- | ---: | ---: | ---: |

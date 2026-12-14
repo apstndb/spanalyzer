@@ -1,0 +1,35 @@
+--- profiles.go.txt
++++ poll.go
+@@ -93,17 +93,2 @@
+-	queries := []string{
+-		"SELECT SongName FROM Songs@{FORCE_INDEX=SongsBySongName} ORDER BY SongName LIMIT 1",
+-		"SELECT SongName FROM Songs@{FORCE_INDEX=SongsBySongName} ORDER BY SongName DESC LIMIT 1",
+-		"SELECT SongName FROM Songs@{FORCE_INDEX=SongsBySongNameDesc} ORDER BY SongName DESC LIMIT 1",
+-		"SELECT Duration FROM Songs@{FORCE_INDEX=SongsBySongName} ORDER BY SongName LIMIT 1",
+-		"SELECT Duration FROM Songs@{FORCE_INDEX=SongsBySongName} ORDER BY SongName DESC LIMIT 1",
+-		"SELECT Duration FROM Songs@{FORCE_INDEX=SongsBySongNameDesc} ORDER BY SongName DESC LIMIT 1",
+-		"SELECT * FROM Songs@{FORCE_INDEX=SongsBySongNameDesc} ORDER BY SongName DESC LIMIT 1",
+-	}
+-	for _, version := range []string{"9", "5", "4"} {
+-		for _, sql := range queries {
+-			profile(ctx, client, version, sql)
+-		}
+-	}
+-
+-	fmt.Println("QUERY_STATS_POLL")
+-	pollStats(ctx, client)
++	pollStats(ctx, client, true)
++	pollStats(ctx, client, false)
+@@ -208 +193 @@
+-func pollStats(ctx context.Context, client *spanner.Client) {
++func pollStats(ctx context.Context, client *spanner.Client, broad bool) {
+@@ -212,0 +198,6 @@
++	want := 3
++	if broad {
++		sql = strings.Split(sql, "   OR TEXT IN")[0] + "   OR TEXT LIKE '%90000%'"
++		want = 4
++	}
++	fmt.Printf("POLL broad=%t SQL=%q\n", broad, sql)
+@@ -247 +238 @@
+-		if len(lines) >= 3 || time.Now().After(deadline) {
++		if len(lines) >= want || time.Now().After(deadline) {

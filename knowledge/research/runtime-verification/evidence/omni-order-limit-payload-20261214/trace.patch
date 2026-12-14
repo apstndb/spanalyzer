@@ -1,0 +1,26 @@
+--- poll.go
++++ trace.go
+@@ -36,0 +37 @@
++		option.WithGRPCDialOption(grpc.WithChainStreamInterceptor(traceSQL)),
+@@ -92,0 +94,3 @@
++	// Observe the preceding closed bucket before running the broad matcher.
++	time.Sleep(time.Until(time.Now().UTC().Truncate(time.Minute).Add(time.Minute + 8*time.Second)))
++	pollStats(ctx, client, false)
+@@ -274,0 +279,17 @@
++
++type profileTrace struct{ grpc.ClientStream }
++
++func (s profileTrace) SendMsg(m any) error {
++	if q, ok := m.(*spannerpb.ExecuteSqlRequest); ok {
++		fmt.Printf("RPC at=%s tag=%q sql=%q\n", time.Now().UTC().Format(time.RFC3339Nano), q.GetRequestOptions().GetRequestTag(), q.GetSql())
++	}
++	return s.ClientStream.SendMsg(m)
++}
++
++func traceSQL(ctx context.Context, desc *grpc.StreamDesc, cc *grpc.ClientConn, method string, streamer grpc.Streamer, opts ...grpc.CallOption) (grpc.ClientStream, error) {
++	s, err := streamer(ctx, desc, cc, method, opts...)
++	if err != nil {
++		return nil, err
++	}
++	return profileTrace{s}, nil
++}
