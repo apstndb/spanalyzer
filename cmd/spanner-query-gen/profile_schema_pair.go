@@ -287,7 +287,7 @@ func runProfileSchemaPair(ctx context.Context, prepared preparedProfileSchemaPai
 			sideReceipts[0].StatisticsPackage = shared.statisticsPackage
 			continue
 		}
-		if dbs[side], err = openProfileSeededDB(ctx, deps, selected.Runtime, ddls[side].statements, fixture.Seed); err != nil {
+		if dbs[side], err = openProfileSeededDB(ctx, deps, selected.Runtime, ddls[side].statements, fixture.commits); err != nil {
 			return report, fmt.Errorf("%s: %w", names[side], err)
 		}
 		work.addDatabase(side)
@@ -423,10 +423,10 @@ func runProfileSchemaPair(ctx context.Context, prepared preparedProfileSchemaPai
 	identity := selected.Identity
 	report.Mode = profileSchemaPairMode
 	report.Runtime = &identity
-	report.Optimizer = observer.receipt(eligible > 0)
+	report.Optimizer = observer.schemaReceipt(eligible > 0)
 	report.Config = configReceipt
 	report.Schemas = &receipts
-	report.Fixture = &profileFixtureReceipt{SHA256: fixture.digest, SeedStatements: len(fixture.Seed), SeedCheck: &seed}
+	report.Fixture = &profileFixtureReceipt{SHA256: fixture.digest, SeedStatements: fixture.seedStatements, SeedCommitCount: len(fixture.commits), SeedCheck: &seed}
 	return report, nil
 }
 
@@ -440,7 +440,7 @@ func runProfileCommitProbe(ctx context.Context, deps profileSeededDeps, runtime 
 	if err != nil {
 		return nil, err
 	}
-	clients, err := deps.Open(ctx, runtime, ddl, fixture.Seed)
+	clients, err := deps.Open(ctx, runtime, ddl, fixture.commits)
 	if err != nil {
 		return nil, fmt.Errorf("create probe database: %w", err)
 	}

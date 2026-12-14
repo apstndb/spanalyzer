@@ -1099,13 +1099,46 @@ Matching rows alone do not establish an identical database snapshot or explain
 a timing difference.
 
 Per-side metrics include `optimizer_version`, `optimizer_statistics_package`,
-`deleted_rows_scanned` for the query and `scans[].deleted_rows` for each scan.
-Read the query total directly. Summing scan counters need not reproduce it.
-A missing value stays `null` and an explicit zero stays zero. Deletion counts
-depend on commit structure. After inserting 1,000 rows in one commit and
-deleting 980 in a second, a full scan on Omni `2026.r4-lts.3` and `2026.r6.1`
-at v9 reported 20 live and 980 deleted rows at both levels. A fixture runs
-its entire seed in one transaction and may show different counts.
+`query_plan_cached`, `deleted_rows_scanned` for the query,
+`scans[].deleted_rows` and `scans[].executions`
+(`execution_summary.num_executions`) for each scan, and `hash_joins[]` keyed
+by node `index` (present only for `RELATIONAL` nodes named `Hash Join`, and
+omitted without a match). Each `hash_joins[]` entry records
+`extra_build_passes` (`HashJoin Extra Build Passes.total`), `disk_usage`
+(`Disk Usage (KBytes).total`, KiB in our examples), `rows_spooled`
+(`Rows Spooled.total`), and `rows_spilled` (`Rows Spilled.total`). Only an
+explicit `Rows Spilled` counter supplies `rows_spilled` (a pass-through
+verified only with a synthetic case). Each `samples[]` entry records the same
+per-side fields for its round.
+
+Read the query total directly, because summing scan counters need not
+reproduce it. These per-node and cache fields are not aggregated across nodes
+or repeat samples. `query_plan_cached` (`queryStats.query_plan_cached`)
+accepts booleans and the exact strings `"true"` and `"false"`, preserving
+representation, while missing and unrecognized values yield `null` (never
+infer a miss). Missing values stay `null`, explicit zeros stay `0`, and
+`Rows Spooled` is distinct from `Rows Spilled`.
+
+In an offline comparison of 140 raw managed captures from the
+[Hash Join study](../../knowledge/research/runtime-verification/managed-hash-join-20261213.md),
+the parser verified 280 scan execution counts, 140 extra-pass counters, 46
+disk and spooled totals, and 21 `query_plan_cached` entries, with no
+`Rows Spilled` reported. At v9 with 24 repeats of the key padding and no
+limit, `MULTI_PASS` ran with `extra_build_passes` `2` and `3` probe
+executions, while `ONE_PASS` ran with `1` probe execution, `disk_usage`
+`481111.1`, and `rows_spooled` `59999`, without changing the normalized
+`PLAN`.
+
+Deletion counts do not prove separate commits. On GoogleSQL Omni
+`2026.r4-lts.3` at optimizer v9 with
+`CREATE TABLE Samples (Id INT64 NOT NULL) PRIMARY KEY (Id)` and
+`SELECT Id FROM Samples@{FORCE_INDEX=_BASE_TABLE} ORDER BY Id`, seeding
+`INSERT` 1,000 alone reported 1,000 live and 0 deleted rows at both query and
+scan levels. Seeding `INSERT` 1,000 and `DELETE` 980 in one commit reported 20
+live and 980 deleted rows, matching both the two-commit fixture and the
+previous single-seed CLI. The two-commit case also reported 20 live and 980
+deleted rows on Omni `2026.r6.1`. There is no TTL, queue, clock, or
+storage-compaction guarantee.
 
 ### Batch and live read capture (`--batch` and `--capture`)
 
@@ -1246,10 +1279,12 @@ Expression-valued `INTERVAL` operands such as `INTERVAL DIV(Id, 5) MINUTE`
 are accepted for inspection in seed DML, seed checks, live queries and
 saved captures. The original SQL goes to Spanner for execution.
 
-Save the schema and parameter-free seed DML as `fixture.json`. Seed statements
-run in one transaction. An optional read-only `seed_check` verifies the same
-row multiset before and after the workload. Its optional `expected_rows`
-field lists the expected rows as JSON arrays in Spanner REST value encoding.
+Save the schema and parameter-free seed DML as `fixture.json`, using either
+`seed` (one transaction, where `[]` is permitted and commits nothing) or
+`seed_commits` for one or more committed transactions. An optional read-only
+`seed_check` verifies the same row multiset before and after the workload, and
+its optional `expected_rows` field lists expected rows as JSON arrays in
+Spanner REST value encoding.
 
 ```json
 {
@@ -1285,6 +1320,53 @@ results, and successful rollback, seed verification, and cleanup. For
 application-owned transaction boundaries and prewrite reads, see
 [Plan-report investigations](#plan-report-investigations).
 
+#### Multiple seed commits
+
+This separate example uses the `Id`-only table and forced base scan above.
+Save it as `two.json`.
+
+```json
+{
+  "version": "v1alpha1",
+  "ddl": [
+    "CREATE TABLE Samples (Id INT64 NOT NULL) PRIMARY KEY (Id)"
+  ],
+  "seed_commits": [
+    [
+      "INSERT INTO Samples (Id) SELECT n FROM UNNEST(GENERATE_ARRAY(1, 1000)) AS n"
+    ],
+    [
+      "DELETE FROM Samples WHERE Id <= 980"
+    ]
+  ],
+  "seed_check": {
+    "sql": "SELECT COUNT(*) AS N FROM Samples",
+    "expected_rows": [["20"]]
+  }
+}
+```
+
+Supply exactly one of `seed` (one batch, `[]` permitted) or `seed_commits`
+(ordered nonempty array of nonempty parameter-free DML batches, one
+transaction each). Input structure is validated before startup without
+validating DML semantics, commit boundaries enter the fixture SHA, and the
+report records `fixture.seed_statements` and `fixture.seed_commit_count`. The
+sequence replays on all independently seeded DML and Mutation API probe
+databases, attempting cleanup of the owned database on error. `seed_check` and
+optional `ANALYZE` run after the final commit (`ANALYZE` first on `PROFILE`
+databases). Repeat `--fixture` with the same workload and separate fixtures
+for before and after comparisons.
+
+Separate commits are required when later DML reads an earlier
+`PENDING_COMMIT_TIMESTAMP()`. On
+`CREATE TABLE Samples (Id INT64 NOT NULL, Stamp TIMESTAMP NOT NULL OPTIONS (allow_commit_timestamp=true)) PRIMARY KEY (Id)`,
+running
+`INSERT INTO Samples (Id, Stamp) VALUES (1, PENDING_COMMIT_TIMESTAMP())` and
+`INSERT INTO Samples (Id, Stamp) SELECT 2, Stamp FROM Samples WHERE Id=1`
+together fails with an uncommitted commit timestamp, whereas splitting them in
+`seed_commits` passes `SELECT COUNT(*), COUNT(DISTINCT Stamp) FROM Samples`
+(`[["2", "1"]]`).
+
 #### Optimizer and runtime selection for seeded fixtures
 
 `--optimizer-version` and `--runtime-targets` apply to both single-fixture and schema-pair `profile-compare` runs. Optimizer version precedence is `--optimizer-version`, then `SPANNER_OPTIMIZER_VERSION`, then the runtime default.
@@ -1306,24 +1388,29 @@ A flag cannot create a package in a fresh database. The command never runs
 statistics DDL on an attached database.
 
 For a command-owned fixture, set `"analyze": true` at the top level to run
-`ANALYZE` after committing the seed. Keep `seed` for DML. The command compares
-the statistics inventory before and after `ANALYZE`, requires one new
-`analyze_*` package even if `auto_*` appears, and sets `allow_gc=false` before
-requesting it on that database. This mode conflicts with a package flag,
-environment setting or statement hint. Each workload database can take
-several minutes to analyze. Reused baselines keep their original captures
-and packages.
+`ANALYZE` after the final seed commit. Keep `seed` or `seed_commits` for DML.
+The command compares the statistics inventory before and after `ANALYZE`,
+requires one new `analyze_*` package even if `auto_*` appears, and sets
+`allow_gc=false` before requesting it on that database. This mode conflicts
+with a package flag, environment setting, or statement hint. Each workload
+database can take several minutes to analyze, and reused baselines keep their
+original captures and packages.
 
 Read `optimizer.requested.statistics_package` and
 `optimizer.effective.statistics_package` in each comparison report. With
-fixture analysis, the requested value is `per_database` and its
-`statistics_package_source` is `fixture_analyze`. The name is recorded in
-`fixture.statistics_package`, or in `schemas.baseline.statistics_package` and
-`schemas.candidate.statistics_package` for schema comparisons. The aggregate
-effective value can be a single name, `mixed` for multiple values or
-`not_recorded` for incomplete evidence. Generated names never cross into
-separate commit or mutation-scenario databases. `CommitStats` cannot confirm
-an effective package.
+fixture analysis, the requested value is `per_database` and
+`statistics_package_source` is `fixture_analyze`, with concrete names recorded
+in `fixture.statistics_package` or in `schemas.baseline.statistics_package`
+and `schemas.candidate.statistics_package` for schema comparisons. On a single
+analyzed database, `optimizer.effective.statistics_package` reports the
+concrete name when fully observed. On an analyzed schema pair or matrix,
+`optimizer.effective.statistics_package` reports `per_database` when every
+capture and warmup confirms its own requested database package, even if
+generated names differ or coincide. Unpinned drift reports `mixed`, missing
+evidence reports `not_recorded`, and missing or mismatched packages on fixed
+pins fail closed. Generated names never cross into separate commit or
+mutation-scenario databases, and `CommitStats` cannot confirm an effective
+package.
 
 ### Compare a seeded workload across two DDL schemas
 
@@ -1351,8 +1438,8 @@ CREATE TABLE Samples (Id INT64 NOT NULL, Seq INT64 NOT NULL, Payload STRING(MAX)
 CREATE INDEX SamplesBySeq ON Samples(Seq);
 ```
 
-The shared `seed.json` keeps `version: "v1alpha1"`, `seed`, and a required
-deterministic `seed_check`, omitting `ddl` or supplying `"ddl": []`. The two
+The shared `seed.json` keeps `version: "v1alpha1"`, either `seed` or
+`seed_commits`, and a required deterministic `seed_check`, omitting `ddl` or supplying `"ddl": []`. The two
 SQL files provide the schemas.
 
 ```json

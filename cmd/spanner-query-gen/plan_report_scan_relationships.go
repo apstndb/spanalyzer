@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"cloud.google.com/go/spanner/apiv1/spannerpb"
+	"github.com/apstndb/spanalyzer/internal/sqlinspect"
 	"github.com/apstndb/spanalyzer/plancontract"
 	"github.com/cloudspannerecosystem/memefish"
 	"github.com/cloudspannerecosystem/memefish/ast"
@@ -92,7 +93,7 @@ func annotateScanRelationships(sql string, plan *spannerpb.QueryPlan, paths []pl
 // parse only when they add no relation (memefish supports SELECT, WHERE, AS,
 // SET and LIMIT); their subqueries are walked like any other.
 func scanRelationshipOccurrences(sql string, visible map[string]bool) (counts map[string]int, repeated map[string]bool) {
-	statements, _, err := parseWithIntervalOperands(sql, memefish.ParseStatements)
+	statements, _, err := sqlinspect.ParseWithIntervalOperands("", sql, memefish.ParseStatements)
 	if err != nil || len(statements) != 1 {
 		return nil, nil
 	}

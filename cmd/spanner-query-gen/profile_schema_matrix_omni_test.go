@@ -66,7 +66,10 @@ func TestIntegrationProfileSchemaMatrixSharedBaselineOnOmni(t *testing.T) {
 		write("by-label.sql", base+"CREATE INDEX ItemsByLabel ON Items(Label);\n"),
 	}
 	fixture := write("fixture.json", `{"version":"v1alpha1",
-		"seed":["INSERT INTO Items (Id, Grp, Label) SELECT n, MOD(n, 5), CONCAT('l', CAST(n AS STRING)) FROM UNNEST(GENERATE_ARRAY(1, 50)) AS n"],
+		"seed_commits":[
+			["INSERT INTO Items (Id, Grp, Label) SELECT n, MOD(n, 5), CONCAT('l', CAST(n AS STRING)) FROM UNNEST(GENERATE_ARRAY(1, 51)) AS n"],
+			["DELETE FROM Items WHERE Id=51"]
+		],
 		"seed_check":{"sql":"SELECT COUNT(*), SUM(Grp), COUNTIF(Label = CONCAT('l', CAST(Id AS STRING))) FROM Items","expected_rows":[["50","100","50"]]}}`)
 	workload := write("workload.json", `{"version":"v1alpha1","pairs":[
 		{"case_id":"read","baseline_sql":"SELECT Id, Label FROM Items WHERE Grp = @grp","candidate_sql":"SELECT Id, Label FROM Items WHERE Grp = @grp","bindings":{"grp":{"type":{"code":"INT64"},"value":"2"}}},
@@ -100,6 +103,9 @@ func TestIntegrationProfileSchemaMatrixSharedBaselineOnOmni(t *testing.T) {
 		}
 		// Isolation control: earlier candidates committed a probe and a
 		// scenario, yet every candidate database started from the seed.
+		if report.Fixture.SeedStatements != 2 || report.Fixture.SeedCommitCount != 2 {
+			t.Errorf("candidate %d seed groups %+v", i+1, report.Fixture)
+		}
 		check := report.Fixture.SeedCheck
 		if check == nil || check.ExpectedRowsMatched == nil || !*check.ExpectedRowsMatched || !check.UnchangedAfterWorkload ||
 			check.EqualAcrossSchemas == nil || !*check.EqualAcrossSchemas {

@@ -255,3 +255,48 @@ func TestProfileScheduleDMLRounds(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestProfileSeedCommits(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "fixture.json")
+	read := func(input string) (preparedProfileFixture, error) {
+		t.Helper()
+		writeTestFile(t, path, `{"version":"v1alpha1","ddl":["CREATE TABLE T (Id INT64) PRIMARY KEY (Id)"],`+input+`}`)
+		return readProfileFixture(path, false)
+	}
+	const insert = `"INSERT INTO T (Id) VALUES (1)"`
+	const second = `"INSERT INTO T (Id) VALUES (2)"`
+	const del = `"DELETE FROM T WHERE Id = 1"`
+	for _, tc := range []struct{ input, want string }{
+		{`"seed":[],"seed_commits":[]`, "only one"},
+		{`"seed":null,"seed_commits":[[` + insert + `]]`, "only one"},
+		{`"seed":[],"seed_commits":null`, "only one"},
+		{`"seed_commits":null`, "nonempty"},
+		{`"seed_commits":[]`, "nonempty"},
+		{`"seed_commits":[[]]`, "group 1 is empty"},
+		{`"seed_commits":[[` + insert + `],null]`, "group 2 is empty"},
+		{`"seed_commits":[[` + insert + `],["SELECT 1"]]`, "group 2 statement 1"},
+		{`"seed_commits":[[` + insert + `],[` + del + `,"DELETE FROM T WHERE Id=@id"]]`, "group 2 statement 2"},
+		{`"seed_commits":[[` + insert + `],[null]]`, "group 2 statement 1"},
+		{`"seed":[],"\u017feed_commits":[[` + insert + `]]`, "only one"},
+		{`"seed_commits":[[` + insert + `]],"\u017feed_commits":[[` + del + `]]`, "duplicate field"},
+		{`"seed_commits":[[` + insert + `]],"SEED_commits":[]`, "duplicate field"},
+	} {
+		if _, err := read(tc.input); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("input %s: %v, want %q", tc.input, err, tc.want)
+		}
+	}
+	empty, err := read(`"seed":[]`)
+	if err != nil || len(empty.commits) != 0 || empty.seedStatements != 0 {
+		t.Fatalf("empty: %+v, %v", empty, err)
+	}
+	single, err := read(`"seed":[` + insert + "," + second + "," + del + `]`)
+	if err != nil || len(single.commits) != 1 || len(single.commits[0]) != 3 {
+		t.Fatalf("single: %+v, %v", single, err)
+	}
+	split, err := read(`"seed_commits":[[` + insert + `],[` + second + "," + del + `]]`)
+	if err != nil || len(split.commits) != 2 || len(split.commits[0]) != 1 || len(split.commits[1]) != 2 || split.seedStatements != 3 ||
+		split.digest == single.digest || split.commits[0][0].SQL != single.commits[0][0].SQL ||
+		split.commits[1][0].SQL != single.commits[0][1].SQL || split.commits[1][1].SQL != single.commits[0][2].SQL {
+		t.Fatalf("split: %+v, %v", split, err)
+	}
+}

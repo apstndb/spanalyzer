@@ -243,7 +243,7 @@ func TestProfileStatisticsPackageObserver(t *testing.T) {
 	}
 
 	// Under fixture analyze each database expects its own package; the
-	// receipt reports mixed, and the names stay in each capture's metrics.
+	// aggregate describes the pins and the individual names stay in metrics.
 	analyze := newProfileOptimizerObserver(profileOptimizerRequest{StatisticsPackageSource: profileOptimizerSourceFixtureAnalyze})
 	baseline, candidate := load("analyze_a"), load("analyze_b")
 	if err := analyze.observeOn(baseline, "analyze_a"); err != nil {
@@ -252,15 +252,48 @@ func TestProfileStatisticsPackageObserver(t *testing.T) {
 	if err := analyze.observeOn(candidate, "analyze_b"); err != nil {
 		t.Fatal(err)
 	}
-	if err := analyze.observeOn(load("analyze_a"), "analyze_b"); err == nil {
-		t.Fatal("accepted another database's package")
-	}
-	got := analyze.receipt(false)
-	if got.Requested.StatisticsPackage != profileStatisticsPackagePerDatabase || got.Effective.StatisticsPackage != "mixed" {
+	got := analyze.schemaReceipt(true)
+	if got.Requested.StatisticsPackage != profileStatisticsPackagePerDatabase || got.Effective.StatisticsPackage != profileStatisticsPackagePerDatabase ||
+		got.CommitProbes.StatisticsPackageSent != "not_pinned" {
 		t.Fatalf("analyze receipt %+v", got)
 	}
 	if b, c := baseline.metrics().OptimizerStatisticsPackage.GetStringValue(), candidate.metrics().OptimizerStatisticsPackage.GetStringValue(); b != "analyze_a" || c != "analyze_b" {
 		t.Fatalf("metrics packages %q %q", b, c)
+	}
+	// Equal generated names still refer to independent, confirmed pins.
+	same := newProfileOptimizerObserver(analyze.request)
+	if got := same.schemaReceipt(false).Effective.StatisticsPackage; got != "not_recorded" {
+		t.Fatalf("no evidence: %q", got)
+	}
+	for range 2 {
+		if err := same.observeOn(load("ANALYZE_A"), "analyze_a"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := same.schemaReceipt(false).Effective.StatisticsPackage; got != profileStatisticsPackagePerDatabase {
+		t.Fatalf("same names: %q", got)
+	}
+	if got := same.receipt(false).Effective.StatisticsPackage; got != "ANALYZE_A" {
+		t.Fatalf("single database: %q", got)
+	}
+	for _, tc := range []struct{ reported, pin string }{
+		{"analyze_a", "analyze_b"}, {"", "analyze_b"}, {"analyze_a", ""}, {"analyze_a", "latest"},
+	} {
+		bad := newProfileOptimizerObserver(analyze.request)
+		if err := bad.observeOn(load(tc.reported), tc.pin); err == nil {
+			t.Fatalf("accepted reported %q, pin %q", tc.reported, tc.pin)
+		}
+	}
+	for _, request := range []profileOptimizerRequest{{}, alias.request} {
+		drift := newProfileOptimizerObserver(request)
+		for _, name := range []string{"auto_a", "auto_b"} {
+			if err := drift.observe(load(name)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := drift.schemaReceipt(false).Effective.StatisticsPackage; got != "mixed" {
+			t.Fatalf("unpinned drift: %q", got)
+		}
 	}
 }
 

@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"cloud.google.com/go/spanner/apiv1/spannerpb"
+	"github.com/apstndb/spanalyzer/internal/sqlinspect"
 	"github.com/apstndb/spanalyzer/plancontract"
 	"github.com/cloudspannerecosystem/memefish"
 	"github.com/cloudspannerecosystem/memefish/ast"
@@ -50,6 +51,7 @@ type profileScanMetrics struct {
 	ScanType    string          `json:"scan_type,omitempty"`
 	ScannedRows *structpb.Value `json:"scanned_rows"`
 	SeekCount   *structpb.Value `json:"seek_count"`
+	Executions  *structpb.Value `json:"executions"`
 	// DeletedRows is the scan's deleted_rows total: deleted rows it read
 	// past. Null when the capture did not report it; an explicit 0 stays.
 	DeletedRows *structpb.Value `json:"deleted_rows"`
@@ -72,10 +74,22 @@ type profileScanAccess struct {
 	SourceIndexScan         *int32 `json:"source_index_scan,omitempty"`
 	PhysicalSourceIndexScan *int32 `json:"physical_source_index_scan,omitempty"`
 }
+
+// profileHashJoinMetrics keeps totals local to their plan node. Spooling
+// and spilling have distinct counter names and are never inferred from disk use.
+type profileHashJoinMetrics struct {
+	Index            int32           `json:"index"`
+	ExtraBuildPasses *structpb.Value `json:"extra_build_passes"`
+	DiskUsage        *structpb.Value `json:"disk_usage"`
+	RowsSpooled      *structpb.Value `json:"rows_spooled"`
+	RowsSpilled      *structpb.Value `json:"rows_spilled"`
+}
+
 type profileMetrics struct {
 	SQLSHA256          string          `json:"sql_sha256"`
 	ExecutionSQLSHA256 string          `json:"execution_sql_sha256,omitempty"`
 	RowsScanned        *structpb.Value `json:"rows_scanned"`
+	QueryPlanCached    *structpb.Value `json:"query_plan_cached"`
 	// DeletedRowsScanned is query_stats.deleted_rows_scanned, null when
 	// absent; an explicit 0 stays.
 	DeletedRowsScanned *structpb.Value `json:"deleted_rows_scanned"`
@@ -89,8 +103,9 @@ type profileMetrics struct {
 	// RowsReturnedReceipt is set for returning DML: "consistent" when
 	// queryStats.rows_returned equals the returned rows, "reported_zero" when
 	// it is 0 although rows were returned, and "absent" without the field.
-	RowsReturnedReceipt string               `json:"rows_returned_receipt,omitempty"`
-	Scans               []profileScanMetrics `json:"scans"`
+	RowsReturnedReceipt string                   `json:"rows_returned_receipt,omitempty"`
+	Scans               []profileScanMetrics     `json:"scans"`
+	HashJoins           []profileHashJoinMetrics `json:"hash_joins,omitempty"`
 }
 type profileComparison struct {
 	CaseID string `json:"case_id"`
@@ -384,7 +399,10 @@ func profileObjectFields(data []byte) (map[string]json.RawMessage, error) {
 		if err != nil {
 			return nil, err
 		}
-		name := strings.ToLower(tok.(string))
+		// encoding/json also folds the long s to ASCII s. ToLower alone
+		// misses that alias, allowing a second seed_commits to overwrite
+		// the validated value or a commit group to be silently skipped.
+		name := strings.ReplaceAll(strings.ToLower(tok.(string)), "\u017f", "s")
 		if _, exists := fields[name]; exists {
 			return nil, fmt.Errorf("duplicate field or binding %q", name)
 		}
@@ -676,7 +694,7 @@ func profileDMLVerb(sql string) (string, error) {
 
 // profileThenReturn reports whether a DML statement has a THEN RETURN clause.
 func profileThenReturn(sql string) (bool, error) {
-	stmt, _, err := parseWithIntervalOperands(sql, memefish.ParseStatement)
+	stmt, _, err := sqlinspect.ParseWithIntervalOperands("", sql, memefish.ParseStatement)
 	if err != nil {
 		return false, errors.New("cannot parse capture DML to check THEN RETURN")
 	}
@@ -908,18 +926,38 @@ func (p *loadedProfile) metrics() profileMetrics {
 		DeletedRowsScanned: profileMetric(stats["deleted_rows_scanned"]), CPUTime: profileMetric(stats["cpu_time"]), ElapsedTime: profileMetric(stats["elapsed_time"]),
 		OptimizerVersion: profileMetric(stats["optimizer_version"]), OptimizerStatisticsPackage: profileMetric(stats["optimizer_statistics_package"]),
 		RowsReturnedReceipt: p.rowsReturned, Scans: []profileScanMetrics{}}
+	// Cache status is metadata. Accept both wire spellings without
+	// treating a boolean as execution evidence in decodeProfile.
+	cached := stats["query_plan_cached"]
+	if _, ok := cached.GetKind().(*structpb.Value_BoolValue); ok || cached.GetStringValue() == "true" || cached.GetStringValue() == "false" {
+		m.QueryPlanCached = cached
+	}
 	if p.capture.ExecutionSQL != "" {
 		m.ExecutionSQLSHA256 = planReportDigest(p.capture.ExecutionSQL)
 	}
 	access := profileScanAccessByIndex(profileExecutedSQL(p.capture.SQL, p.capture.ExecutionSQL), p.result.GetStats().GetQueryPlan(), p.scanTargets)
 	for _, n := range p.result.Stats.QueryPlan.PlanNodes {
-		meta := n.GetMetadata().GetFields()
-		if n.GetKind() != spannerpb.PlanNode_RELATIONAL || meta["scan_target"].GetStringValue() == "" {
+		if n.GetKind() != spannerpb.PlanNode_RELATIONAL {
 			continue
 		}
 		values := n.GetExecutionStats().GetFields()
 		total := func(k string) *structpb.Value { return profileMetric(values[k].GetStructValue().GetFields()["total"]) }
-		m.Scans = append(m.Scans, profileScanMetrics{Index: n.Index, Target: meta["scan_target"].GetStringValue(), ScanType: meta["scan_type"].GetStringValue(), ScannedRows: total("scanned_rows"), SeekCount: total("Seek Count"), DeletedRows: total("deleted_rows"), Access: access[n.Index]})
+		if n.GetDisplayName() == "Hash Join" {
+			m.HashJoins = append(m.HashJoins, profileHashJoinMetrics{
+				Index: n.Index, ExtraBuildPasses: total("HashJoin Extra Build Passes"),
+				DiskUsage: total("Disk Usage (KBytes)"), RowsSpooled: total("Rows Spooled"), RowsSpilled: total("Rows Spilled"),
+			})
+		}
+		meta := n.GetMetadata().GetFields()
+		if meta["scan_target"].GetStringValue() == "" {
+			continue
+		}
+		m.Scans = append(m.Scans, profileScanMetrics{
+			Index: n.Index, Target: meta["scan_target"].GetStringValue(), ScanType: meta["scan_type"].GetStringValue(),
+			ScannedRows: total("scanned_rows"), SeekCount: total("Seek Count"), DeletedRows: total("deleted_rows"),
+			Executions: profileMetric(values["execution_summary"].GetStructValue().GetFields()["num_executions"]),
+			Access:     access[n.Index],
+		})
 	}
 	return m
 }

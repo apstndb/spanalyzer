@@ -152,3 +152,87 @@ func TestProfileFixtureIdentityAndNumericCount(t *testing.T) {
 		}
 	}
 }
+
+func TestProfileCompareNodeCounters(t *testing.T) {
+	// Include a second, unexecuted scan and two independent joins. Disk
+	// usage and spooling cannot stand in for a missing spill count.
+	path := editProfileFixture(t, t.TempDir(), "select_base", func(_, stats map[string]any) {
+		stats["queryStats"].(map[string]any)["query_plan_cached"] = false
+		stats["queryPlan"].(map[string]any)["planNodes"] = []any{
+			map[string]any{"index": 0, "kind": "RELATIONAL", "displayName": "Hash Join", "executionStats": map[string]any{
+				"HashJoin Extra Build Passes": map[string]any{"total": "2"},
+			}},
+			map[string]any{"index": 1, "kind": "RELATIONAL", "displayName": "Scan", "metadata": map[string]any{"scan_target": "T"},
+				"executionStats": map[string]any{"execution_summary": map[string]any{"num_executions": "3"}}},
+			map[string]any{"index": 2, "kind": "RELATIONAL", "displayName": "Hash Join", "executionStats": map[string]any{
+				"HashJoin Extra Build Passes": map[string]any{"total": 0},
+				"Disk Usage (KBytes)":         map[string]any{"total": "481111.1", "unit": "KiB"},
+				"Rows Spooled":                map[string]any{"total": "59999"},
+			}},
+			map[string]any{"index": 3, "kind": "RELATIONAL", "displayName": "Scan", "metadata": map[string]any{"scan_target": "T"}},
+			map[string]any{"index": 4, "kind": "SCALAR", "displayName": "Hash Join"},
+		}
+	})
+	other := editProfileFixture(t, t.TempDir(), "select_base", func(_, stats map[string]any) {
+		stats["queryStats"].(map[string]any)["query_plan_cached"] = "true"
+		stats["queryPlan"].(map[string]any)["planNodes"] = []any{
+			map[string]any{"index": 0, "kind": "RELATIONAL", "displayName": "Hash Join", "executionStats": map[string]any{
+				"Rows Spilled": map[string]any{"total": "0"},
+			}},
+		}
+	})
+	out, err := runProfileCompareJSON(t, path, other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, c := out.Baseline, out.Candidate
+	if b.QueryPlanCached == nil || b.QueryPlanCached.AsInterface() != false || c.QueryPlanCached.GetStringValue() != "true" {
+		t.Fatalf("cached: %v vs %v", b.QueryPlanCached, c.QueryPlanCached)
+	}
+	if len(b.Scans) != 2 || b.Scans[0].Index != 1 || b.Scans[0].Executions.GetStringValue() != "3" || b.Scans[1].Executions != nil {
+		t.Fatalf("scans: %+v", b.Scans)
+	}
+	if len(b.HashJoins) != 2 || len(c.HashJoins) != 1 {
+		t.Fatalf("hash joins: %v vs %v", b.HashJoins, c.HashJoins)
+	}
+	multi, one, spilled := b.HashJoins[0], b.HashJoins[1], c.HashJoins[0]
+	if multi.Index != 0 || multi.ExtraBuildPasses.GetStringValue() != "2" || multi.DiskUsage != nil || multi.RowsSpooled != nil ||
+		one.Index != 2 || one.ExtraBuildPasses == nil || one.ExtraBuildPasses.AsInterface() != float64(0) ||
+		one.DiskUsage.GetStringValue() != "481111.1" || one.RowsSpooled.GetStringValue() != "59999" || one.RowsSpilled != nil ||
+		spilled.RowsSpilled.GetStringValue() != "0" || spilled.RowsSpooled != nil {
+		t.Fatalf("joins: %+v %+v %+v", multi, one, spilled)
+	}
+}
+
+func TestProfileCompareCacheWireValues(t *testing.T) {
+	for _, tc := range []struct{ raw, want string }{
+		{`true`, `true`}, {`false`, `false`}, {`"true"`, `"true"`}, {`"false"`, `"false"`},
+		{`"TRUE"`, `null`}, {`"1"`, `null`}, {`1`, `null`}, {`null`, `null`},
+	} {
+		input := strings.Replace(exampleProfile, `"queryStats":{`, `"queryStats":{"query_plan_cached":`+tc.raw+`,`, 1)
+		p, err := decodeProfile([]byte(input))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := json.Marshal(p.metrics().QueryPlanCached)
+		if err != nil || string(got) != tc.want {
+			t.Errorf("query_plan_cached %s: got %s, %v, want %s", tc.raw, got, err, tc.want)
+		}
+	}
+}
+
+func TestProfileCompareCacheIsNotExecutionEvidence(t *testing.T) {
+	p, err := decodeProfile([]byte(exampleProfile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := json.Marshal(p.metrics())
+	if err != nil || !bytes.Contains(b, []byte(`"query_plan_cached":null`)) || !bytes.Contains(b, []byte(`"executions":null`)) || bytes.Contains(b, []byte(`"hash_joins"`)) {
+		t.Fatalf("absent stats: %s, %v", b, err)
+	}
+	plan := strings.Replace(exampleProfile, `"scanned_rows":{"total":"4"}`, "", 1)
+	plan = strings.Replace(plan, `"rows_returned":"3","rows_scanned":"4"`, `"query_plan_cached":true`, 1)
+	if _, err := decodeProfile([]byte(plan)); err == nil || !strings.Contains(err.Error(), "missing PROFILE execution statistics") {
+		t.Fatalf("PLAN with cache metadata was accepted: %v", err)
+	}
+}

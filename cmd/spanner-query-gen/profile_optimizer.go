@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"cloud.google.com/go/spanner/apiv1/spannerpb"
+	"github.com/apstndb/spanalyzer/internal/sqlinspect"
 	"github.com/apstndb/spanalyzer/plancontract"
 	"github.com/cloudspannerecosystem/memefish"
 	"github.com/cloudspannerecosystem/memefish/ast"
@@ -186,7 +187,7 @@ func (r profileOptimizerRequest) checkHints(pairs []preparedProfilePair) error {
 // is not a literal or name is its source text when the statement was parsed
 // with rewritten INTERVAL operands, since that AST must not be printed.
 func profileStatementHint(sql, key string) (string, bool, error) {
-	stmt, rewritten, err := parseWithIntervalOperands(sql, memefish.ParseStatement)
+	stmt, rewritten, err := sqlinspect.ParseWithIntervalOperands("", sql, memefish.ParseStatement)
 	if err != nil {
 		return "", false, errors.New("cannot parse capture SQL to check its statement hint")
 	}
@@ -257,10 +258,9 @@ type profileOptimizerEffective struct {
 	// "mixed" when captures reported different versions without a pinned
 	// request, or not_recorded when no capture reported one.
 	Version string `json:"version"`
-	// StatisticsPackage is the optimizer_statistics_package every PROFILE
-	// capture reported, "mixed" when captures reported different packages,
-	// or not_recorded when some capture reported none or an empty name.
-	// Each capture's own value is in its metrics.
+	// StatisticsPackage is the observed name, per_database for confirmed
+	// fixture ANALYZE pins across schemas, mixed for unpinned variation,
+	// or not_recorded for incomplete evidence. Captures retain their names.
 	StatisticsPackage string `json:"statistics_package"`
 	Basis             string `json:"basis"`
 }
@@ -305,6 +305,9 @@ func (o *profileOptimizerObserver) observeOn(p *loadedProfile, statisticsPackage
 	if o == nil {
 		return nil
 	}
+	if o.request.StatisticsPackageSource == profileOptimizerSourceFixtureAnalyze && !profileAnalyzePackagePattern.MatchString(statisticsPackage) {
+		return errors.New("fixture ANALYZE requires the database's generated statistics package for each PROFILE capture")
+	}
 	if statisticsPackage == "" {
 		statisticsPackage = o.request.StatisticsPackage
 	}
@@ -346,11 +349,11 @@ func (o *profileOptimizerObserver) observePackage(p *loadedProfile, requested st
 	if _, ok := value.GetKind().(*structpb.Value_NumberValue); ok {
 		name = strconv.FormatFloat(value.GetNumberValue(), 'f', -1, 64)
 	}
-	if _, seen := o.packages[strings.ToLower(name)]; !seen {
-		o.packages[strings.ToLower(name)] = name
-	}
 	if requested != "" && !strings.EqualFold(name, requested) {
 		return fmt.Errorf("PROFILE reported optimizer statistics package %s, but %s was requested", name, requested)
+	}
+	if _, seen := o.packages[strings.ToLower(name)]; !seen {
+		o.packages[strings.ToLower(name)] = name
 	}
 	return nil
 }
@@ -392,4 +395,15 @@ func (o *profileOptimizerObserver) receipt(commitProbes bool) *profileOptimizerR
 			StatisticsPackageSent: planReportOptimizerValueOrNotPinned(o.request.StatisticsPackage), Effective: "not_recorded"}
 	}
 	return receipt
+}
+
+// schemaReceipt is called only after both sides have succeeded. observeOn
+// checks every warmup and measured capture against the package for that side,
+// including a replayed baseline. Names can coincide across independent DBs.
+func (o *profileOptimizerObserver) schemaReceipt(commitProbes bool) *profileOptimizerReceipt {
+	r := o.receipt(commitProbes)
+	if o.request.StatisticsPackageSource == profileOptimizerSourceFixtureAnalyze && len(o.packages) != 0 && !o.missingPackages {
+		r.Effective.StatisticsPackage = profileStatisticsPackagePerDatabase
+	}
+	return r
 }

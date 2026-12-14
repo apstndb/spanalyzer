@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/apstndb/spanalyzer/internal/querygen"
+	"github.com/apstndb/spanalyzer/internal/sqlinspect"
 	"github.com/apstndb/spanalyzer/plancontract"
 	"github.com/cloudspannerecosystem/memefish"
 	"github.com/cloudspannerecosystem/memefish/ast"
@@ -22,7 +23,7 @@ type comparisonTable struct {
 type indexPlanVariant struct{ label, sql string }
 
 func indexPlanVariants(input, table string, occurrence int, targets []plancontract.ScanTarget) ([]indexPlanVariant, error) {
-	stmts, rewritten, err := parseWithIntervalOperands(input, memefish.ParseStatements)
+	stmts, rewritten, err := sqlinspect.ParseWithIntervalOperands("", input, memefish.ParseStatements)
 	if err != nil {
 		return nil, err
 	}
