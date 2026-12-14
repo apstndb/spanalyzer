@@ -361,6 +361,12 @@
       "document_kind": "concept"
     },
     {
+      "entry_id": "research/runtime-verification/managed-profile-199-20261214",
+      "path": "knowledge/research/runtime-verification/managed-profile-199-20261214.md",
+      "parent_entry_id": "research/runtime-verification/index",
+      "document_kind": "concept"
+    },
+    {
       "entry_id": "research/runtime-verification/managed-profile-schema-20261204",
       "path": "knowledge/research/runtime-verification/managed-profile-schema-20261204.md",
       "parent_entry_id": "research/runtime-verification/index",

@@ -100,6 +100,7 @@ observation date.
 | 2026-12-12 10:29–10:32 JST, GoogleSQL | Follow-up | Matched Omni r6.1 on all 408 effective versions. With current statistics, v5 read 2 or 24 rows through indexes where Omni scanned 12,000. The PostgreSQL seed timed out. | [Optimizer controls](../omni-optimizer-controls-20261212.md) |
 | 2026-12-13 12:51–12:56 JST, GoogleSQL | First coverage | The 60-setting replay has no comparable managed baseline. Even with effective v5 the update read 24 rows. At v9 a bound page read 40 under all four populated packages. | [Managed comparison](../managed-optimizer-replay-20261213.md) and [receipt](../evidence/managed-optimizer-replay-20261213/receipt.json) |
 | 2026-12-13 20:41–20:47 JST, GoogleSQL | First coverage | No comparable managed baseline for this 20,000-row workload. All 140 paired results and scan totals matched Omni. With 24 repeats at v9, Probe ran again at LIMIT 9,547 and 19,092. | [Hash Join passes](../managed-hash-join-20261213.md) and [counts](../evidence/managed-hash-join-20261213/comparison.csv) |
+| 2026-12-14 13:16–13:23 JST, GoogleSQL | First coverage | No comparable managed baseline for the four #199 layouts. The replay matched Omni on 16 matrix PROFILE scan totals and 24 single-write mutation counts (16 updates and 8 inserts). All eight requested packages appeared in PROFILE. | [Index layouts](../managed-profile-199-20261214.md) and [measurements](../evidence/managed-profile-199-20261214/observations.csv) |
 
 ## Publication and source context
 
