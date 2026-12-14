@@ -113,6 +113,12 @@ for the function index and evidence format. Where valid, test the function on
 the key and on the bound value. Record the runtime and the operators that own
 the seek, split and residual conditions, or why the case could not run.
 
+For PLAN and PROFILE comparisons after `ANALYZE`, prefer the per-query
+`optimizer_statistics_package` option with the generated package name.
+Record the effective package from PROFILE query statistics. Use the
+default selection when testing automatic adoption itself. See the
+[selectivity and ANALYZE replay](knowledge/research/runtime-verification/managed-profile-184-20261212.md#unforced-access-paths-and-analyze).
+
 Prefer focused regression tests using small inline DDL. For proto tests, use
 the descriptor fixture at:
 
