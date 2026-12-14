@@ -96,8 +96,9 @@ type seekComparisonSQL struct {
 
 func parseSeekComparisonSQL(sql string) (seekComparisonSQL, error) {
 	// Parse the statement list to accept an optional SQL terminator while
-	// retaining source offsets for the hint-only edits below.
-	statements, err := memefish.ParseStatements("", sql)
+	// retaining source offsets for the hint-only edits below. Rewritten
+	// INTERVAL operands keep those offsets, and the edits use the original SQL.
+	statements, _, err := parseWithIntervalOperands(sql, memefish.ParseStatements)
 	if err != nil {
 		return seekComparisonSQL{}, err
 	}

@@ -92,7 +92,7 @@ func annotateScanRelationships(sql string, plan *spannerpb.QueryPlan, paths []pl
 // parse only when they add no relation (memefish supports SELECT, WHERE, AS,
 // SET and LIMIT); their subqueries are walked like any other.
 func scanRelationshipOccurrences(sql string, visible map[string]bool) (counts map[string]int, repeated map[string]bool) {
-	statements, err := memefish.ParseStatements("", sql)
+	statements, _, err := parseWithIntervalOperands(sql, memefish.ParseStatements)
 	if err != nil || len(statements) != 1 {
 		return nil, nil
 	}

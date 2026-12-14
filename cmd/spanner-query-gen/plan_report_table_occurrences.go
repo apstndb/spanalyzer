@@ -19,11 +19,11 @@ func comparisonOccurrences(statement ast.Statement) ([]comparisonTable, error) {
 		pos   token.Pos
 	}
 	var found []located
-	add := func(pos token.Pos, name, implicit string, alias *ast.AsAlias, hint **ast.Hint) {
+	add := func(pos, nameEnd token.Pos, name, implicit string, alias *ast.AsAlias, hint **ast.Hint) {
 		if alias != nil {
 			implicit = alias.Alias.Name
 		}
-		found = append(found, located{comparisonTable{name, implicit, hint}, pos})
+		found = append(found, located{comparisonTable{name, implicit, hint, nameEnd}, pos})
 	}
 
 	ctes := map[string]bool{}
@@ -32,10 +32,10 @@ func comparisonOccurrences(statement ast.Statement) ([]comparisonTable, error) {
 	case *ast.QueryStatement:
 	case *ast.Update:
 		n := s.TableName.Idents
-		add(s.TableName.Pos(), pathTableName(s.TableName), n[len(n)-1].Name, s.As, &s.TableHint)
+		add(s.TableName.Pos(), s.TableName.End(), pathTableName(s.TableName), n[len(n)-1].Name, s.As, &s.TableHint)
 	case *ast.Delete:
 		n := s.TableName.Idents
-		add(s.TableName.Pos(), pathTableName(s.TableName), n[len(n)-1].Name, s.As, &s.TableHint)
+		add(s.TableName.Pos(), s.TableName.End(), pathTableName(s.TableName), n[len(n)-1].Name, s.As, &s.TableHint)
 	default:
 		return nil, fmt.Errorf("index comparison supports SELECT, UPDATE and DELETE")
 	}
@@ -108,12 +108,12 @@ func comparisonOccurrences(statement ast.Statement) ([]comparisonTable, error) {
 				}
 			case *ast.TableName:
 				if !ctes[strings.ToLower(n.Table.Name)] {
-					add(n.Pos(), n.Table.Name, n.Table.Name, n.As, &n.Hint)
+					add(n.Pos(), n.Table.End(), n.Table.Name, n.Table.Name, n.As, &n.Hint)
 				}
 			case *ast.PathTableExpr:
 				ids := n.Path.Idents
 				if len(ids) == 2 && n.WithOffset == nil && !ranges[strings.ToLower(ids[0].Name)] {
-					add(n.Pos(), pathTableName(n.Path), ids[1].Name, n.As, &n.Hint)
+					add(n.Pos(), n.Path.End(), pathTableName(n.Path), ids[1].Name, n.As, &n.Hint)
 				}
 			case *ast.UpdateItemDML:
 				scopeErr = fmt.Errorf("index comparison does not support nested DML")
