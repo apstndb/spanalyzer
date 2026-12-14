@@ -1,0 +1,91 @@
+{
+  "source": "https://github.com/apstndb/spanalyzer/commit/51818229dd9fb7f0679f26c666780dbd1394de70",
+  "dialect": "GOOGLE_STANDARD_SQL",
+  "go": "1.26.12",
+  "captures": {
+    "pr199": {
+      "head": "c3cfceab3ffb311655a56c1c869aa520316fc403",
+      "source_report_sha256": {
+        "controls.json": "cbf5a5712722fc5567aca68e74af8ae168b7164a76d93ba8d94d1aa6d492e747",
+        "schemas.json": "0dd48e33a60b6d1f23ff785c913fba251774e58ba2f07a48c944dece715774b5"
+      },
+      "runtime": "omni",
+      "first_and_last_matrix_reads": [
+        "2026-12-14T12:32:24.767675+09:00",
+        "2026-12-14T12:49:44.601226+09:00"
+      ],
+      "baseline_captures_per_seed": 1,
+      "commit_update_request": "version only, independent database"
+    },
+    "omni": {
+      "version": "2026.r4-lts.3",
+      "digest": "sha256:e1ee15b1b1f9e2f32ce9b9935998ce96f584ef60d3abe550d67dbc2a5eca521b",
+      "platform": "linux/arm64",
+      "first_setup_and_last_verified": [
+        "2026-12-14T04:14:57.352779Z",
+        "2026-12-14T04:20:58.198313Z"
+      ],
+      "disposal": "container terminated"
+    },
+    "managed": {
+      "edition": "ENTERPRISE",
+      "config": "regional-asia-northeast1",
+      "instance_type": "FREE_INSTANCE",
+      "created": "2026-12-14T04:15:56.511230Z",
+      "first_setup_and_last_verified": [
+        "2026-12-14T04:16:01.857922Z",
+        "2026-12-14T04:23:43.987543Z"
+      ],
+      "disposal": {
+        "verified_at": "2026-12-14T04:23:55+00:00",
+        "verification": "NotFound",
+        "same_creation_time_checked": true
+      }
+    }
+  },
+  "input_sha256": {
+    "controls.json": "d70197770c13f0cf75dec4f17539834580827fc540725981ade5c750b048bdb9",
+    "dense.json": "1ff4ae5d92e6a401680e077e71afed24445246625013c4c0ab5778b1b0823ce4",
+    "existing.sql": "21fe0499d122f0895c462f6995f4c030395a080cdbf1682aeadd88a4cc9d3a15",
+    "overlap.sql": "13d8a2facf593d5639aeeea78e4a542808147232281b49584cd6b42604c9c48f",
+    "replaced.sql": "f759d052e3a80ef968f2ab1af3ca62946f19561cfadcf691624fdffd4e805abd",
+    "sparse.json": "e574d19b6b900da014517eba41e0a0457aa939313bde778dc4e688b9ea641715",
+    "stored.sql": "396ef37ea443c5c8fff1a4f3999ef01ae111343b544257327c8790e0a614748c",
+    "workload.json": "2b3bfd171a0b7cee4727a97e3311b07abe71ee6bba45b98524cc41be232ec77a",
+    "writes.json": "ff580535c810717e10c77aa80a69c216fcc73df81a909a5915430e0b1c653ecc"
+  },
+  "typed_mutations_sha256": "57d73788329d7b08eec8923e7e64d2b0689fe52d95091c6751216d02c6eefbfd",
+  "checks": {
+    "seed_check_rows": 1000,
+    "seed_rows_sha256_by_tenant_count": {
+      "50": "c2dfc57b30fe564909d2fc02858b18091adaf6e860ebf42f6276893ce6962eed",
+      "2": "c0b0bd64c2132cd94b7164429399bdf6add9db95ac22848a180d2f18c7683028"
+    },
+    "ordered_result_sha256_by_tenant_count": {
+      "50": "f146982921da10d634a0ecec05b346cbc536fcf0bc59c91ac69673b8d72e27a2",
+      "2": "167a65e79e620a36dee8507566d21141806fa7222a2395a547be1f029beb0f9a"
+    },
+    "ordered_result_encoding": "Replay only. SHA-256 of compact UTF-8 JSON arrays of [Id string, RFC3339 Occurred string, Payload string] in result order, no terminal newline.",
+    "effective_statistics_package": "Each SELECT and rolled-back UPDATE PROFILE matched its named analyze_* package. Names differ across runs. Both replays verified ALLOW_GC=false.",
+    "deleted_rows_scanned": "0 for every captured PROFILE",
+    "update_affected_rows": 1,
+    "update_committed_effect_verified_in_replays": true,
+    "insert_committed_effect_verified_in_replays": true,
+    "seed_restored_after_each_measured_commit_in_replays": true,
+    "profile_update_aborted_attempts_in_replays": 0,
+    "controls": {
+      "tenants": 50,
+      "layout": "existing",
+      "read_timestamp": {
+        "pr199": "2026-12-14T12:26:43.419739+09:00",
+        "omni": "2026-12-14T13:18:14.401995+09:00",
+        "managed": "2026-12-14T13:18:47.502696+09:00"
+      },
+      "order": "alternating_baseline_first",
+      "warmup": 0,
+      "repeat": 2,
+      "ordered_equal": true
+    },
+    "observations": "One row per source, tenant count and layout. PROFILE counters are statement totals. Empty fields mean absent or unmeasured. CommitStats do not report effective optimizer settings."
+  }
+}

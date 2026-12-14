@@ -28,6 +28,7 @@ the latest public release. Use the engine histories for a chronological view.
 
 | Runtime and observation scope | Research Note |
 | --- | --- |
+| Managed and Omni r4 LTS.3 GoogleSQL, 2026-12-14 JST | [Four index layouts with pinned statistics](managed-profile-199-20261214.md). Both engines scanned 11 or 251 rows with the new time index. Retiring the original index reduced mutations per insert from 7 to 6. |
 | Managed and Omni r6.1 and r4 LTS.3 GoogleSQL, 2026-12-13 JST | [Hash Join passes and Probe executions](managed-hash-join-20261213.md). In 140 paired runs, the plans matched. PROFILE distinguished repeat scans from disk use and exposed two one-row LIMIT boundaries. |
 | Managed and Omni r6.1 GoogleSQL, 2026-12-13 JST | [Optimizer versions on the same data](managed-optimizer-replay-20261213.md). All 60 effective versions matched. Six scan totals differed initially and a seventh differed after a new `ANALYZE`. Includes four LTS join controls. |
 | Omni r6.1 GoogleSQL, 2026-12-13 JST | [Effective versions and scan counts](omni-optimizer-access-20261213.md). A CTE query reported v4 or v5 by request method. Switching packages changed scans with an unchanged plan. |
