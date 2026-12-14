@@ -1,6 +1,7 @@
 package spanalyzer
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -59,6 +60,66 @@ ALTER TABLE Singers ALTER COLUMN FirstName STRING(256);
 	}
 	if len(table.PrimaryKey) != 1 || table.PrimaryKey[0].Name != "SingerId" {
 		t.Fatalf("primary key = %#v, want SingerId", table.PrimaryKey)
+	}
+}
+
+func TestBuildSchemaCatalogDeclaredKeys(t *testing.T) {
+	for _, ddl := range []string{
+		"CREATE TABLE Tracks (Id INT64, Band STRING(40), PRIMARY KEY (Band DESC, Id))",
+		"CREATE TABLE Tracks (Id INT64, Band STRING(40)) PRIMARY KEY (Band DESC, Id)",
+	} {
+		catalog, err := BuildSchemaCatalog("tracks.sql", ddl)
+		if err != nil {
+			t.Fatal(err)
+		}
+		table := catalog.Tables["Tracks"]
+		indexes, err := primaryKeyColumnIndexes(table)
+		if err != nil || !slices.Equal(indexes, []int32{1, 0}) {
+			t.Errorf("%s: primaryKeyColumnIndexes = %v, %v, want [1 0]", ddl, indexes, err)
+		}
+		if len(table.Columns) != 2 || !table.Columns[0].PrimaryKey || !table.Columns[1].PrimaryKey ||
+			len(table.PrimaryKey) != 2 || table.PrimaryKey[0].Name != "Band" || !table.PrimaryKey[0].Desc ||
+			table.PrimaryKey[1].Name != "Id" || table.PrimaryKey[1].Desc {
+			t.Errorf("%s: columns=%+v keys=%+v", ddl, table.Columns, table.PrimaryKey)
+		}
+	}
+}
+
+func TestPrimaryKeyColumnIndexesFromCatalog(t *testing.T) {
+	table := &Table{Columns: []*Column{{Name: "A"}, {Name: "B", PrimaryKey: true}}}
+	if got, err := primaryKeyColumnIndexes(table); err != nil || !slices.Equal(got, []int32{1}) {
+		t.Errorf("column flags = %v, %v, want [1]", got, err)
+	}
+	table.PrimaryKey = []*KeyPart{{Name: "Missing"}}
+	if _, err := primaryKeyColumnIndexes(table); err == nil || !strings.Contains(err.Error(), "Missing") {
+		t.Errorf("missing key error = %v", err)
+	}
+}
+
+func TestBuildSchemaCatalogRejectsBrokenKeys(t *testing.T) {
+	for _, tc := range []struct{ name, ddl, detail string }{
+		{"missing", "CREATE TABLE T(K INT64) PRIMARY KEY (Missing)", "Missing"},
+		{"case", "CREATE TABLE T(KeyCol INT64) PRIMARY KEY (keycol)", "keycol"},
+		{"missing constraint column", "CREATE TABLE T(K INT64, PRIMARY KEY (Missing))", "Missing"},
+		{"duplicate key part", "CREATE TABLE T(K INT64) PRIMARY KEY(K,K DESC)", "K"},
+		{"ambiguous key", "CREATE TABLE T(K INT64, k INT64) PRIMARY KEY(K)", "ambiguous PRIMARY KEY"},
+		{"ambiguous inline key", "CREATE TABLE T(K INT64 PRIMARY KEY, k INT64)", "ambiguous PRIMARY KEY"},
+		{"multiple inline", "CREATE TABLE T(K INT64 PRIMARY KEY, V INT64 PRIMARY KEY)", "PRIMARY KEY"},
+		{"inline and trailing", "CREATE TABLE T(K INT64 PRIMARY KEY, V INT64) PRIMARY KEY (V)", "PRIMARY KEY"},
+		{"inline and empty", "CREATE TABLE T(K INT64 PRIMARY KEY) PRIMARY KEY ()", "PRIMARY KEY"},
+		{"inline and constraint", "CREATE TABLE T(K INT64 PRIMARY KEY, PRIMARY KEY (K))", "PRIMARY KEY"},
+		{"constraint and trailing", "CREATE TABLE T(K INT64, PRIMARY KEY(K)) PRIMARY KEY (K)", "PRIMARY KEY"},
+		{"duplicate constraint", "CREATE TABLE T(K INT64, PRIMARY KEY(K), PRIMARY KEY(K))", "PRIMARY KEY"},
+		{"drop with mismatched case", "CREATE TABLE T(K INT64 PRIMARY KEY, V INT64); ALTER TABLE T DROP COLUMN v", "v"},
+		{"drop key", "CREATE TABLE T(K INT64, V INT64) PRIMARY KEY(K, V); ALTER TABLE T DROP COLUMN V", "V"},
+		{"add key", "CREATE TABLE T(K INT64 PRIMARY KEY); ALTER TABLE T ADD COLUMN V INT64 PRIMARY KEY", "PRIMARY KEY"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := BuildSchemaCatalog("test.sql", tc.ddl)
+			if err == nil || !strings.Contains(err.Error(), tc.detail) || !strings.Contains(err.Error(), "T") {
+				t.Fatalf("BuildSchemaCatalog(%q) = %v, want diagnostic for T and %s", tc.ddl, err, tc.detail)
+			}
+		})
 	}
 }
 

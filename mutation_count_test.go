@@ -305,3 +305,21 @@ CREATE INDEX ByK ON T(K) STORING(S);`)
 	// S: [4,4]
 	// K: [5,5]
 }
+
+func TestMutationCountEmptyPrimaryKey(t *testing.T) {
+	const table = "CREATE TABLE T (Value INT64)"
+	const one = `[{"delete":{"table":"T","keySet":{"keys":[["1"]]}}}]`
+	const empty = `[{"delete":{"table":"T","keySet":{"keys":[[]]}}}]`
+
+	singleton := mutationTestAnalyzer(t, table+" PRIMARY KEY ()")
+	if _, err := singleton.AnalyzeMutationsJSON([]byte(empty), MutationCountOptions{}); err != nil {
+		t.Fatalf("empty key on singleton: %v", err)
+	}
+	if _, err := singleton.AnalyzeMutationsJSON([]byte(one), MutationCountOptions{}); err == nil || !strings.Contains(err.Error(), "more values than primary key") {
+		t.Fatalf("one-part key on singleton: %v, want excess key part error", err)
+	}
+	generated := mutationTestAnalyzer(t, table)
+	if _, err := generated.AnalyzeMutationsJSON([]byte(one), MutationCountOptions{}); err != nil {
+		t.Fatalf("generated rowid key: %v", err)
+	}
+}

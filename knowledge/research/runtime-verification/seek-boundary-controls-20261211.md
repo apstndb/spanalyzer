@@ -21,7 +21,9 @@ sources:
 
 # Spanner seek boundary controls for outer guards, expressions, nullability, and BETWEEN
 
-On 2026-12-11 JST, this probe ran 39 controlled GoogleSQL queries against local Spanner Omni `2026.r4-lts.3` (`linux/arm64`, `sha256:e1ee15b1b1f9e2f32ce9b9935998ce96f584ef60d3abe550d67dbc2a5eca521b`) using `spanemuboost` `v0.4.12` (baseline `f95a4b6628f7ab937124ca697e8b41e7de330aeb`). Each query ran `PLAN` under optimizer versions `5` and `9` (via request options) and seeded `PROFILE` under optimizer version `9`, producing 117 successful captures before the disposable container was removed.
+On 2026-12-11 JST, the original probe ran 39 controlled GoogleSQL queries against local Spanner Omni `2026.r4-lts.3` (`linux/arm64`, `sha256:e1ee15b1b1f9e2f32ce9b9935998ce96f584ef60d3abe550d67dbc2a5eca521b`) using `spanemuboost` `v0.4.12` (baseline `f95a4b6628f7ab937124ca697e8b41e7de330aeb`). Each query ran `PLAN` under optimizer versions `5` and `9` (via request options) and seeded `PROFILE` under optimizer version `9`, producing 117 successful captures before the disposable container was removed.
+
+The current [`probe.go.txt`](evidence/seek-boundary-controls-20261211/probe.go.txt) is the 2026-12-14 JST replay source. Replaying all 39 cases with `SortRank` on the same local Omni `2026.r4-lts.3` (`linux/arm64`) seed produced a compact 117-record summary from `summarize.py` (requested `PLAN` versions `5` and `9`, seeded `PROFILE` effective `9`) that matched the retained December 11 `observations.json` byte for byte. This comparison covers the compact summary only.
 
 These are point-in-time observations for this fixture, not optimizer guarantees. A missing `seek_count` (`null`) indicates the field was omitted rather than numeric zero.
 
@@ -41,7 +43,13 @@ These are point-in-time observations for this fixture, not optimizer guarantees.
 | `guard/array-mismatch` (2 eq + 2 guards, `Owner2`) | `3` | `3` | `1` (omitted) | Inner `Events` `Scan` has no `execution_stats`. Returns `["Owner2",[]]` |
 | `guard/apply-code` (`JOIN` + `APPLY_JOIN`) | `Items`: `0` | `Items`: `2` | `4` (`1` on `Items`) | v9 retains `($batched_Code != '0000')` in `Items` seek. The `Codes` scan retains `($Code != '0000')` residual |
 
-All `guard/array-*` cases keep the same structural sizes at v5 and v9. In `guard/apply-code`, v5 keeps `($Code_1 != '0000')` in the inner `Items` residual while v9 promotes the external `Code` exclusion into the inner seek (`outer_guard`) and leaves `($Code != '0000')` as a residual on `Codes`. These observations do not establish that an outer guard always increases key width or is physically evaluated twice.
+All `guard/array-*` cases keep the same structural sizes at v5 and v9. In `guard/apply-code`, v5 keeps `($Code_1 != '0000')` in the inner `Items` residual while v9 promotes the external `Code` guard into the inner seek (`outer_guard`) and leaves `($Code != '0000')` as a residual on `Codes`. These observations do not establish that an outer guard always increases key width or is physically evaluated twice.
+
+### Covering the inner scan
+
+On 2026-12-14 JST, eight `PLAN`-only controls (no `PROFILE`) ran `guard/apply-code` on only the [`Codes` and `Items` definitions](evidence/seek-boundary-controls-20261211/probe.go.txt) via `spanner-query-gen plan-report` against an empty Omni `2026.r4-lts.3` (`linux/arm64`, same image digest) with `--optimizer-version` `5` and `9` and a synthetic `INT64` binding for `@shard`.
+
+Varying `ItemsByCode` between `(Shard, Code)` and `(Code)` without `STORING (SortRank)` kept the inner scan on `Items` (`seekable_key_size` `0` at v5, `2` at v9). Adding `STORING (SortRank)` switched both key lists to `ItemsByCode` (width `3` at both versions, three effective keys including the primary-key suffix, `outer_guard` predicate `$batched_Code != '0000'` in the inner `Seek Condition`). Match the stored columns as well as the SQL when reproducing this comparison. These plans give no timings.
 
 ## Scalar/precomputed versus row-varying expressions (`expression/*`)
 

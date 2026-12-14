@@ -77,6 +77,30 @@ func TestAnalyzerResultForStatementValueTable(t *testing.T) {
 	}
 }
 
+func TestAnalyzerExplicitEmptyPrimaryKey(t *testing.T) {
+	for _, ddl := range []string{
+		"CREATE TABLE Settings (Name STRING(20)) PRIMARY KEY ()",
+		"CREATE TABLE Settings (Name STRING(20), PRIMARY KEY ())",
+	} {
+		analyzer, err := NewAnalyzerFromDDL("settings.sql", ddl)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := analyzer.RowTypeForStatement("SELECT rowid FROM Settings"); err == nil || !strings.Contains(err.Error(), "rowid") {
+			t.Fatalf("%s: SELECT rowid error=%v, want unknown column", ddl, err)
+		}
+	}
+	analyzer, err := NewAnalyzerFromDDL("settings.sql", "CREATE TABLE Settings (rowid STRING(20)) PRIMARY KEY ()")
+	if err != nil {
+		t.Fatal(err)
+	}
+	row, err := analyzer.RowTypeForStatement("SELECT rowid FROM Settings")
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertField(t, row.Fields[0], "rowid", spannerpb.TypeCode_STRING)
+}
+
 func TestAnalyzerRowTypeForTableWithoutPrimaryKey(t *testing.T) {
 	const ddl = `
 CREATE TABLE Singers (

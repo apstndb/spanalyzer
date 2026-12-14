@@ -24,7 +24,7 @@ var ddl = []string{
 	"CREATE INDEX NonUniqueOwnersByFlag ON NonUniqueOwners(Flag)",
 	"CREATE TABLE Events (Owner STRING(MAX) NOT NULL, Kind STRING(MAX) NOT NULL, Item STRING(MAX) NOT NULL, Seq INT64 NOT NULL) PRIMARY KEY (Owner, Kind, Item, Seq)",
 	"CREATE TABLE Codes (Code STRING(4) NOT NULL, Label STRING(MAX)) PRIMARY KEY (Code)",
-	"CREATE TABLE Items (Shard INT64 NOT NULL, ItemId INT64 NOT NULL, Code STRING(4) NOT NULL, DisplayOrder INT64 NOT NULL) PRIMARY KEY (Shard, ItemId)",
+	"CREATE TABLE Items (Shard INT64 NOT NULL, ItemId INT64 NOT NULL, Code STRING(4) NOT NULL, SortRank INT64 NOT NULL) PRIMARY KEY (Shard, ItemId)",
 	"CREATE INDEX ItemsByCode ON Items(Shard, Code)",
 	"CREATE TABLE HashOwners (Owner STRING(MAX) NOT NULL, OwnerHash BYTES(32) NOT NULL) PRIMARY KEY (Owner)",
 	"CREATE TABLE HashEvents (OwnerHash BYTES(32) NOT NULL, Owner STRING(MAX) NOT NULL, Seq INT64 NOT NULL, Note STRING(MAX)) PRIMARY KEY (OwnerHash, Owner, Seq)",
@@ -45,7 +45,7 @@ var seed = []string{
 	"INSERT INTO NonUniqueOwners (Owner,Flag) VALUES ('Owner1','b'),('Owner2','b')",
 	"INSERT INTO Events (Owner,Kind,Item,Seq) VALUES ('Owner1','k','a',1),('Owner1','k','b',2),('Owner2','k','z',1)",
 	"INSERT INTO Codes (Code,Label) VALUES ('0000','omit'),('0001','keep')",
-	"INSERT INTO Items (Shard,ItemId,Code,DisplayOrder) VALUES (1,1,'0000',1),(1,2,'0001',2),(2,1,'0001',3)",
+	"INSERT INTO Items (Shard,ItemId,Code,SortRank) VALUES (1,1,'0000',1),(1,2,'0001',2),(2,1,'0001',3)",
 	"INSERT INTO HashOwners (Owner,OwnerHash) SELECT CONCAT('Owner', CAST(n AS STRING)), SHA256(CONCAT('Owner', CAST(n AS STRING))) FROM UNNEST(GENERATE_ARRAY(1,20)) AS n",
 	"INSERT INTO HashEvents (OwnerHash,Owner,Seq,Note) SELECT OwnerHash,Owner,1,Owner FROM HashOwners",
 	"INSERT INTO LowerEvents (OwnerLower,Owner,Seq,Note) SELECT LOWER(Owner),Owner,1,Owner FROM Owners",
@@ -92,7 +92,7 @@ func cases() []experiment {
 	} {
 		c = append(c, exp("guard/array-"+test.id, "SELECT o.Owner, ARRAY(SELECT e.Seq FROM Events AS e WHERE e.Owner = o.Owner AND e.Kind = o.Tag"+test.pred+") AS Seqs FROM Owners AS o WHERE o.Owner = @owner", test.args))
 	}
-	c = append(c, exp("guard/apply-code", "SELECT c.Label, i.DisplayOrder FROM Codes AS c JOIN@{JOIN_METHOD=APPLY_JOIN, FORCE_JOIN_ORDER=TRUE} Items AS i ON i.Code = c.Code WHERE i.Shard = @shard AND c.Code != '0000' ORDER BY i.DisplayOrder,c.Code", map[string]any{"shard": int64(1)}))
+	c = append(c, exp("guard/apply-code", "SELECT c.Label, i.SortRank FROM Codes AS c JOIN@{JOIN_METHOD=APPLY_JOIN, FORCE_JOIN_ORDER=TRUE} Items AS i ON i.Code = c.Code WHERE i.Shard = @shard AND c.Code != '0000' ORDER BY i.SortRank,c.Code", map[string]any{"shard": int64(1)}))
 	const join = "SELECT e.Note FROM HashOwners AS o JOIN@{JOIN_METHOD=APPLY_JOIN, FORCE_JOIN_ORDER=TRUE"
 	for _, test := range []struct {
 		id, rhs, tail string
