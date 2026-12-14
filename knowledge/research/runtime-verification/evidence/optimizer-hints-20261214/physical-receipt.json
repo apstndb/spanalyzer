@@ -1,0 +1,100 @@
+{
+  "date": "2026-12-14 JST",
+  "dialect": "GoogleSQL",
+  "client": {
+    "python": "3.15.3",
+    "google-cloud-spanner": "3.72.3",
+    "grpcio": "1.86.0",
+    "protobuf": "7.37.0",
+    "rpc": "google.spanner.v1.Spanner/ExecuteSql"
+  },
+  "fixture": {
+    "rows": 112028,
+    "table_counts": {
+      "ScaledL": 12000,
+      "ScaledR": 1000,
+      "ScaledS": 10,
+      "Sales.Items": 20000,
+      "Line": 16384,
+      "BigT": 12000,
+      "GroupSlim": 16384,
+      "Parents": 240,
+      "Children": 24000,
+      "Choice": 10000,
+      "Vertices": 5,
+      "Edges": 5
+    },
+    "mutations_committed_in_batches": 92,
+    "choice_distinct_values": {
+      "s1": {
+        "A": 2,
+        "B": 1000
+      },
+      "s2": {
+        "A": 1000,
+        "B": 2
+      }
+    },
+    "data_at_query_time": "s2",
+    "fixture_sha256": "88a33f2917e0459e48e13f93c7806e0a8c8d1a3cfc28ecfa6d9acedd08637202",
+    "requests_sha256": "007d2dc141f3bc29549067b3b93219980c790def3c024e42b9e99774b6ea4d53"
+  },
+  "omni": {
+    "version": "2026.r6.1",
+    "architecture": "linux/arm64",
+    "s1": "analyze_20261213_22_49_11UTC",
+    "s2": "analyze_20261213_22_50_17UTC",
+    "first_request_utc": "2026-12-13T22:52:07+00:00",
+    "last_request_utc": "2026-12-13T23:21:23+00:00"
+  },
+  "managed": {
+    "dialect": "GOOGLE_STANDARD_SQL",
+    "created_utc": "2026-12-14T00:14:52.720797Z",
+    "supported_versions": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "default_version": 9,
+    "s1": "analyze_20261214_00_16_23UTC",
+    "s2": "analyze_20261214_00_17_40UTC",
+    "initial": {
+      "first_request_utc": "2026-12-14T00:17:57+00:00",
+      "last_request_utc": "2026-12-14T00:18:55+00:00"
+    },
+    "repeats": {
+      "reverse": {
+        "first_request_utc": "2026-12-14T00:19:33+00:00",
+        "last_request_utc": "2026-12-14T00:19:42+00:00"
+      },
+      "forward": {
+        "first_request_utc": "2026-12-14T00:19:44+00:00",
+        "last_request_utc": "2026-12-14T00:19:51+00:00"
+      }
+    },
+    "initial_transaction_rollbacks": 22,
+    "total_transaction_rollbacks": 58,
+    "verified_absent_utc": "2026-12-14T00:20:29.287+00:00",
+    "method": "database describe NotFound"
+  },
+  "comparison": {
+    "pairs": 378,
+    "distinct_inputs": 351,
+    "plan_rejections": 38,
+    "successes": 340,
+    "ordered": 34,
+    "managed_repeated_twice": 62,
+    "same_result": 340,
+    "same_effective_version": 340,
+    "same_package_role": 339,
+    "same_plan_nodes": 279,
+    "same_operator_tree": 301,
+    "same_scan_count": 319
+  }
+}

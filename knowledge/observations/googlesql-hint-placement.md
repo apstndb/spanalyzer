@@ -29,6 +29,8 @@ normalizes every generic `hint` placement in the reviewed upstream GoogleSQL
 grammar into semantic families. It does not claim that every generic GoogleSQL
 placement or hint key is supported by Cloud Spanner.
 
+For the December 14 [runtime recheck](../research/runtime-verification/optimizer-hints-20261214.md), see the [74 placement controls](../research/runtime-verification/evidence/optimizer-hints-20261214/positions.csv) and [parser mode differences](../research/runtime-verification/evidence/optimizer-hints-20261214/parser-modes.csv). The inventory below retains the August snapshot.
+
 ## Provenance and scope
 
 - Upstream grammar:
