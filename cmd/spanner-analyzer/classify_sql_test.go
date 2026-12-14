@@ -3,12 +3,14 @@ package main
 import (
 	"encoding/json"
 	"flag"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 
+	"github.com/cloudspannerecosystem/memefish"
 	"github.com/goccy/go-yaml"
 )
 
@@ -148,5 +150,22 @@ func TestClassifySQLIntervalOperands(t *testing.T) {
 		if got != nil || err == nil || !strings.Contains(err.Error(), "mixed.sql:5:") || !strings.Contains(err.Error(), "statement 4") {
 			t.Errorf("bad SQL %q: statements = %v, err = %v", bad, got, err)
 		}
+	}
+}
+
+func TestClassifySQLIntervalErrorPositions(t *testing.T) {
+	const good = "SELECT DATE_ADD(d, INTERVAL n DAY)"
+	const bad = "SELECT FROM Events"
+	const path = "mixed.sql"
+	src := good + "; /* 雪 */ " + bad
+	want := fmt.Sprintf("%s:1:%d:", path, strings.Index(src, "FROM")+1)
+	if got, err := classifySQLStatements(path, src); got != nil || err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("result = %v, error = %v, want original byte column %s", got, err, want)
+	}
+
+	src = bad + "; " + good
+	_, original := memefish.ParseStatements(path, src)
+	if got, err := classifySQLStatements(path, src); got != nil || err == nil || original == nil || err.Error() != original.Error() {
+		t.Fatalf("result = %v, error = %v, want original diagnostic %v", got, err, original)
 	}
 }
