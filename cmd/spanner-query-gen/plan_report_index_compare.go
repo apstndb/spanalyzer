@@ -9,17 +9,20 @@ import (
 	"github.com/apstndb/spanalyzer/plancontract"
 	"github.com/cloudspannerecosystem/memefish"
 	"github.com/cloudspannerecosystem/memefish/ast"
+	"github.com/cloudspannerecosystem/memefish/token"
 )
 
 type comparisonTable struct {
 	name, alias string
 	hint        **ast.Hint
+	// nameEnd is where a table hint starts when the table has none.
+	nameEnd token.Pos
 }
 
 type indexPlanVariant struct{ label, sql string }
 
 func indexPlanVariants(input, table string, occurrence int, targets []plancontract.ScanTarget) ([]indexPlanVariant, error) {
-	stmts, err := memefish.ParseStatements("", input)
+	stmts, rewritten, err := parseWithIntervalOperands(input, memefish.ParseStatements)
 	if err != nil {
 		return nil, err
 	}
@@ -76,21 +79,71 @@ func indexPlanVariants(input, table string, occurrence int, targets []plancontra
 			records = append(records, record)
 		}
 	}
+	if rewritten {
+		return splicedIndexPlanVariants(input, selected, records, names), nil
+	}
 	*selected.hint = nil
 	if len(records) > 0 {
 		*selected.hint = &ast.Hint{Records: records}
 	}
 	out := []indexPlanVariant{{"optimizer", stmt.SQL()}}
 	for _, name := range append([]string{"_BASE_TABLE"}, names...) {
-		path := &ast.Path{}
-		for _, part := range strings.Split(name, ".") {
-			path.Idents = append(path.Idents, &ast.Ident{Name: part})
-		}
-		force := &ast.HintRecord{Key: &ast.Path{Idents: []*ast.Ident{{Name: "FORCE_INDEX"}}}, Value: path}
+		force := &ast.HintRecord{Key: &ast.Path{Idents: []*ast.Ident{{Name: "FORCE_INDEX"}}}, Value: forceIndexPath(name)}
 		*selected.hint = &ast.Hint{Records: append(slices.Clone(records), force)}
 		out = append(out, indexPlanVariant{"force:" + name, stmt.SQL()})
 	}
 	return out, nil
+}
+
+// forceIndexPath is the FORCE_INDEX value naming an index, possibly
+// schema-qualified. Its SQL() quotes reserved and irregular names.
+func forceIndexPath(name string) *ast.Path {
+	path := &ast.Path{}
+	for _, part := range strings.Split(name, ".") {
+		path.Idents = append(path.Idents, &ast.Ident{Name: part})
+	}
+	return path
+}
+
+// splicedIndexPlanVariants builds the variants for a statement whose AST
+// came from rewritten INTERVAL operands. That AST must not be printed, so
+// each variant replaces only the selected table hint in the original SQL and
+// copies the kept hint records from their original text.
+func splicedIndexPlanVariants(sql string, selected comparisonTable, records []*ast.HintRecord, names []string) []indexPlanVariant {
+	start, end := int(selected.nameEnd), int(selected.nameEnd)
+	if h := *selected.hint; h != nil {
+		start, end = int(h.Pos()), int(h.End())
+	}
+	kept := make([]string, 0, len(records)+1)
+	for _, record := range records {
+		kept = append(kept, sql[record.Pos():record.End()])
+	}
+	splice := func(force *ast.Path) string {
+		hint := kept
+		if force != nil {
+			hint = append(slices.Clone(kept), "FORCE_INDEX="+force.SQL())
+		}
+		text := ""
+		if len(hint) > 0 {
+			text = "@{" + strings.Join(hint, ", ") + "}"
+		} else if start > 0 && end < len(sql) && sqlWordByte(sql[start-1]) && sqlWordByte(sql[end]) {
+			// Removing T@{...}AS t must not join T and AS.
+			text = " "
+		}
+		return sql[:start] + text + sql[end:]
+	}
+	out := []indexPlanVariant{{"optimizer", splice(nil)}}
+	for _, name := range append([]string{"_BASE_TABLE"}, names...) {
+		out = append(out, indexPlanVariant{"force:" + name, splice(forceIndexPath(name))})
+	}
+	return out
+}
+
+// sqlWordByte reports whether b can continue an identifier, keyword, number
+// or quoted name, so that two such bytes must stay separated.
+func sqlWordByte(b byte) bool {
+	return b == '_' || b == '`' || b == '\'' || b == '"' || b >= 0x80 ||
+		('0' <= b && b <= '9') || ('a' <= b && b <= 'z') || ('A' <= b && b <= 'Z')
 }
 
 func prepareIndexComparison(config querygen.QueryCodegenConfig, plan *querygen.QueryCodegenPlan, baseDir, target, table string, occurrence int) error {

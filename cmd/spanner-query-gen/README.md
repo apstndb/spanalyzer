@@ -563,6 +563,14 @@ Choose the investigation path that matches the question.
 
 In `plan-report` output, `outer_guard` (values supplied outside the scan) and `exclusion` (excluded key values) do not contribute an equality to `leading_equality_prefix`. For a base-table lookup, `physical_source_index_scan` identifies the same-table secondary-index scan when every primary-key operand is accounted for and at least one traces to that index. The scan can also carry `self_join_input`. To vary the index for a single table occurrence in a query, pass `--index-compare` with `--index-table` (name or alias) or the 1-based `--index-occurrence` among matching physical references. [Logical access paths](PLAN_CONTRACTS.md#logical-access-paths-and-predicates) | [Compare index choices](#compare-index-choices)
 
+For expressions such as `TIMESTAMP_ADD(ts, INTERVAL Id MINUTE)`, `plan-report` can
+recover index and seek comparisons and relationship counts when the parser
+rejects the interval operand at a recognized date part. It temporarily treats
+the operand as a parenthesized expression for inspection, preserving source
+positions and nested references. Hint variants retain the original `INTERVAL`
+expression. Spanner validates operand types. Comparisons still require one
+statement.
+
 Treat specific plan shapes as observations of a given schema, hint, and runtime rather than universal optimizer rules inferred from uniqueness or a predicate alone. On Omni `2026.r4-lts.3` (optimizer version 9), we observed:
 
 - **Apply join:** both plans forced `_BASE_TABLE` on the outer table. Equality on a nullable column indexed by a unique index remained a residual predicate and produced non-batched `Cross Apply`. The counterpart with a non-unique index produced `Create Batch` and `BatchScan`.
