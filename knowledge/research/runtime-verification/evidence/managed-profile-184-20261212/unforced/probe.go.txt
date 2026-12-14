@@ -1,0 +1,380 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"cloud.google.com/go/spanner"
+	database "cloud.google.com/go/spanner/admin/database/apiv1"
+	"cloud.google.com/go/spanner/admin/database/apiv1/databasepb"
+	"cloud.google.com/go/spanner/apiv1/spannerpb"
+	"google.golang.org/api/iterator"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/encoding/protojson"
+)
+
+type unforcedFixture struct {
+	Table   string `json:"table"`
+	Matches int64  `json:"matches"`
+	Shape   string `json:"shape"`
+}
+
+var unforcedFixtures = []unforcedFixture{
+	{"Samples", 10, "unique"},
+	{"Samples10", 100, "two-values"},
+	{"Samples50", 500, "two-values"},
+	{"Samples90", 900, "two-values"},
+	{"SamplesSkew1", 10, "two-values"},
+}
+
+type unforcedPlan struct {
+	Plan    json.RawMessage `json:"plan"`
+	Version any             `json:"effective_optimizer_version"`
+	Package any             `json:"effective_statistics_package"`
+	Scanned any             `json:"rows_scanned"`
+	Rows    int             `json:"rows"`
+	At      time.Time       `json:"at"`
+}
+
+type unforcedCase struct {
+	unforcedFixture
+	SQL     string       `json:"sql"`
+	Plan    unforcedPlan `json:"plan"`
+	Profile unforcedPlan `json:"profile"`
+}
+
+type unforcedPackage struct {
+	Name    string `json:"name"`
+	AllowGC bool   `json:"allow_gc"`
+}
+
+func TestUnforcedSelectivity(t *testing.T) {
+	ctx := t.Context()
+	engine, out := os.Getenv("SELECTIVITY_ENGINE"), os.Getenv("SELECTIVITY_OUT")
+	if out == "" || os.Getenv("SPANNER_EMULATOR_HOST") != "" {
+		t.Fatal("require an output directory and unset SPANNER_EMULATOR_HOST")
+	}
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	save := func(name string, v any) {
+		t.Helper()
+		encoded, err := json.MarshalIndent(v, "", "  ")
+		must(err)
+		must(os.WriteFile(filepath.Join(out, name+".json"), append(encoded, '\n'), 0600))
+	}
+	statements, seeds := []string{}, []string{}
+	for _, f := range unforcedFixtures {
+		statements = append(statements,
+			fmt.Sprintf("CREATE TABLE %s (Id INT64 NOT NULL, Seq INT64 NOT NULL, Payload STRING(100) NOT NULL) PRIMARY KEY (Id)", f.Table),
+			fmt.Sprintf("CREATE INDEX %sBySeq ON %s(Seq)", f.Table, f.Table))
+		seq := "n"
+		if f.Shape == "two-values" {
+			seq = fmt.Sprintf("IF(n <= %d, 991, 1)", f.Matches)
+		}
+		seeds = append(seeds, fmt.Sprintf("INSERT INTO %s (Id, Seq, Payload) SELECT n, %s, 'original' FROM UNNEST(GENERATE_ARRAY(1, 1000)) AS n", f.Table, seq))
+	}
+	save("inputs", map[string]any{"ddl": statements, "seed": seeds, "fixtures": unforcedFixtures,
+		"query_template": "SELECT Id, Seq, Payload FROM %s WHERE Seq > @bound", "bound": 990, "bound_type": "INT64", "requested_optimizer_version": "9"})
+
+	// Poll the same operation again only if the status RPC timed out or
+	// was unavailable. Never retry a completed DDL or resubmit a statement.
+	waitDDL := func(op *database.UpdateDatabaseDdlOperation) error {
+		wait, cancel := context.WithTimeout(ctx, profileAnalyzeTimeout)
+		defer cancel()
+		for {
+			err := op.Wait(wait)
+			if err == nil || op.Done() || wait.Err() != nil {
+				return err
+			}
+			switch status.Code(err) {
+			case codes.DeadlineExceeded, codes.Unavailable:
+				t.Logf("Retrying status check for pending DDL after %s", status.Code(err))
+			default:
+				return err
+			}
+			select {
+			case <-wait.Done():
+				return wait.Err()
+			case <-time.After(2 * time.Second):
+			}
+		}
+	}
+	var data *spanner.Client
+	var admin *database.DatabaseAdminClient
+	var db string
+	switch engine {
+	case "omni":
+		rt, err := startOwnedProfileRuntime(defaultProfileSeededDeps(), "")
+		must(err)
+		defer func() { must(closePlanReportRuntime(rt.Runtime)) }()
+		save("identity", rt.Identity)
+		// Seed all five tables in one transaction, as in the original capture.
+		batch := make([]spanner.Statement, len(seeds))
+		for i, seed := range seeds {
+			batch[i] = spanner.NewStatement(seed)
+		}
+		clients, err := openProfileFixtureClients(ctx, rt.Runtime, statements, [][]spanner.Statement{batch})
+		must(err)
+		defer func() { must(clients.Close()) }()
+		data, admin, db = clients.Client, clients.DatabaseClient, clients.DatabasePath()
+	case "managed":
+		db = os.Getenv("SELECTIVITY_DB")
+		if !regexp.MustCompile(`^projects/[^/]+/instances/[^/]+/databases/sel184-[0-9]{6}-[0-9a-f]{6}$`).MatchString(db) {
+			t.Fatal("require an operation-owned sel184-* managed database")
+		}
+		var err error
+		admin, err = database.NewDatabaseAdminClient(ctx)
+		must(err)
+		defer admin.Close()
+		res, err := admin.GetDatabase(ctx, &databasepb.GetDatabaseRequest{Name: db})
+		must(err)
+		schema, err := admin.GetDatabaseDdl(ctx, &databasepb.GetDatabaseDdlRequest{Database: db})
+		must(err)
+		if res.GetState() != databasepb.Database_READY || res.GetDatabaseDialect() != databasepb.DatabaseDialect_GOOGLE_STANDARD_SQL || len(schema.GetStatements()) != 0 {
+			t.Fatal("require a READY empty disposable GoogleSQL database")
+		}
+		op, err := admin.UpdateDatabaseDdl(ctx, &databasepb.UpdateDatabaseDdlRequest{Database: db, Statements: statements})
+		must(err)
+		must(waitDDL(op))
+		data, err = spanner.NewClient(ctx, db)
+		must(err)
+		defer data.Close()
+		_, err = data.ReadWriteTransaction(ctx, func(ctx context.Context, tx *spanner.ReadWriteTransaction) error {
+			for _, seed := range seeds {
+				n, err := tx.Update(ctx, spanner.NewStatement(seed))
+				if err != nil {
+					return err
+				}
+				if n != 1000 {
+					return fmt.Errorf("inserted %d rows, want 1000", n)
+				}
+			}
+			return nil
+		})
+		must(err)
+	default:
+		t.Fatal("SELECTIVITY_ENGINE must be 'managed' or 'omni'")
+	}
+
+	readPackages := func() ([]unforcedPackage, string) {
+		tx := data.Single()
+		defer tx.Close()
+		iter := tx.Query(ctx, spanner.NewStatement("SELECT PACKAGE_NAME, ALLOW_GC FROM INFORMATION_SCHEMA.SPANNER_STATISTICS ORDER BY PACKAGE_NAME"))
+		defer iter.Stop()
+		packages := []unforcedPackage{}
+		for {
+			var p unforcedPackage
+			row, err := iter.Next()
+			if errors.Is(err, iterator.Done) {
+				return packages, "OK"
+			}
+			if err != nil {
+				return nil, status.Code(err).String()
+			}
+			if err := row.Columns(&p.Name, &p.AllowGC); err != nil {
+				return nil, err.Error()
+			}
+			packages = append(packages, p)
+		}
+	}
+	checkSeed := func(f unforcedFixture) {
+		t.Helper()
+		tx := data.Single()
+		defer tx.Close()
+		sql := fmt.Sprintf("SELECT COUNT(*), COUNTIF(Seq > 990) FROM %s", f.Table)
+		iter := tx.Query(ctx, spanner.NewStatement(sql))
+		defer iter.Stop()
+		r, err := iter.Next()
+		must(err)
+		var total, matches int64
+		must(r.Columns(&total, &matches))
+		if total != 1000 || matches != f.Matches {
+			t.Fatalf("%s seed observed %d/%d, want %d/1000", f.Table, matches, total, f.Matches)
+		}
+	}
+	capture := func(tx *spanner.ReadOnlyTransaction, f unforcedFixture, mode spannerpb.ExecuteSqlRequest_QueryMode, packageOverride string) (unforcedPlan, error) {
+		receipt := unforcedPlan{At: time.Now().UTC()}
+		sql := fmt.Sprintf("SELECT Id, Seq, Payload FROM %s WHERE Seq > @bound", f.Table)
+		stmt := spanner.Statement{SQL: sql, Params: map[string]any{"bound": int64(990)}}
+		iter := tx.QueryWithOptions(ctx, stmt, spanner.QueryOptions{Mode: &mode,
+			Options: &spannerpb.ExecuteSqlRequest_QueryOptions{OptimizerVersion: "9", OptimizerStatisticsPackage: packageOverride}})
+		defer iter.Stop()
+		ids := map[int64]bool{}
+		for {
+			row, err := iter.Next()
+			if errors.Is(err, iterator.Done) {
+				break
+			}
+			if err != nil {
+				return receipt, err
+			}
+			var id, seq int64
+			var payload string
+			if err := row.Columns(&id, &seq, &payload); err != nil {
+				return receipt, err
+			}
+			valid := id >= 991 && id <= 1000 && seq == id
+			if f.Shape == "two-values" {
+				valid = id >= 1 && id <= f.Matches && seq == 991
+			}
+			if !valid || payload != "original" || ids[id] {
+				return receipt, fmt.Errorf("%s: unexpected or duplicate output row at ID %d", f.Table, id)
+			}
+			ids[id] = true
+		}
+		receipt.Rows = len(ids)
+		receipt.Version = iter.QueryStats["optimizer_version"]
+		receipt.Package = iter.QueryStats["optimizer_statistics_package"]
+		receipt.Scanned = iter.QueryStats["rows_scanned"]
+		if mode == spannerpb.ExecuteSqlRequest_PROFILE && (int64(receipt.Rows) != f.Matches || fmt.Sprint(receipt.Version) != "9" || receipt.Scanned == nil) {
+			return receipt, fmt.Errorf("%s: PROFILE rows=%d, optimizer=%v, scan count=%v", f.Table, receipt.Rows, receipt.Version, receipt.Scanned)
+		}
+		if len(iter.QueryPlan.GetPlanNodes()) == 0 {
+			return receipt, fmt.Errorf("%s: %s returned no plan", f.Table, mode)
+		}
+		raw, err := protojson.Marshal(iter.QueryPlan)
+		receipt.Plan = raw
+		return receipt, err
+	}
+	run := func(name, packageOverride string) []unforcedCase {
+		t.Helper()
+		rows := []unforcedCase{}
+		for _, f := range unforcedFixtures {
+			checkSeed(f)
+			tx := data.ReadOnlyTransaction()
+			plan, err := capture(tx, f, spannerpb.ExecuteSqlRequest_PLAN, packageOverride)
+			if err != nil {
+				tx.Close()
+				must(err)
+			}
+			profile, err := capture(tx, f, spannerpb.ExecuteSqlRequest_PROFILE, packageOverride)
+			tx.Close()
+			must(err)
+			rows = append(rows, unforcedCase{unforcedFixture: f, SQL: fmt.Sprintf("SELECT Id, Seq, Payload FROM %s WHERE Seq > @bound", f.Table), Plan: plan, Profile: profile})
+			t.Logf("%s %s: rows=%d scanned=%v package=%v", name, f.Table, profile.Rows, profile.Scanned, profile.Package)
+		}
+		save(name, rows)
+		return rows
+	}
+	packagesBefore, beforeCode := readPackages()
+	if beforeCode != "OK" {
+		t.Fatalf("list packages before ANALYZE: %s", beforeCode)
+	}
+	save("packages-before", map[string]any{"code": beforeCode, "packages": packagesBefore})
+	run("before", "")
+
+	started := time.Now().UTC()
+	op, err := admin.UpdateDatabaseDdl(ctx, &databasepb.UpdateDatabaseDdlRequest{Database: db, Statements: []string{"ANALYZE"}})
+	if err == nil {
+		t.Log("ANALYZE operation submitted")
+		err = waitDDL(op)
+	}
+	analyze := map[string]any{"started": started, "completed": time.Now().UTC(), "code": status.Code(err).String()}
+	if err != nil {
+		analyze["message"] = status.Convert(err).Message()
+	}
+	save("analyze", analyze)
+	t.Logf("ANALYZE completed with %s", status.Code(err))
+	must(err)
+
+	run("after-immediate", "")
+	packages, pkgCode := readPackages()
+	save("packages-after-initial", map[string]any{"code": pkgCode, "packages": packages})
+	oldNames := map[string]bool{}
+	for _, p := range packagesBefore {
+		oldNames[p.Name] = true
+	}
+	var generated string
+	pickManual := func(available []unforcedPackage) string {
+		var name string
+		for _, p := range available {
+			if strings.HasPrefix(p.Name, "analyze_") && !oldNames[p.Name] {
+				if name != "" {
+					t.Fatal("more than one new analyze_* package")
+				}
+				name = p.Name
+			}
+		}
+		return name
+	}
+	deadline := time.Now().Add(11 * time.Minute)
+	defaultMatches := false
+	checks := []map[string]any{}
+	for {
+		generated = pickManual(packages)
+		if generated != "" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("ANALYZE completed but generated package never appeared")
+		}
+		time.Sleep(15 * time.Second)
+		packages, pkgCode = readPackages()
+	}
+	if !regexp.MustCompile(`^analyze_[0-9]{8}_[0-9]{2}_[0-9]{2}_[0-9]{2}UTC$`).MatchString(generated) {
+		t.Fatalf("unexpected analyze package identifier %q", generated)
+	}
+	// Retain the named package in this disposable database for the explicit control.
+	pin, err := admin.UpdateDatabaseDdl(ctx, &databasepb.UpdateDatabaseDdlRequest{
+		Database: db, Statements: []string{"ALTER STATISTICS " + generated + " SET OPTIONS (allow_gc=false)"},
+	})
+	if err == nil {
+		err = waitDDL(pin)
+	}
+	save("package-retention", map[string]any{"package": generated, "code": status.Code(err).String()})
+	must(err)
+	explicitMatched := false
+	// Wait until a PROFILE proves the override was applied before
+	// capturing the whole fixture matrix.
+	for time.Now().Before(deadline) {
+		tx := data.Single()
+		probe, probeErr := capture(tx, unforcedFixtures[0], spannerpb.ExecuteSqlRequest_PROFILE, generated)
+		tx.Close()
+		save("override-last-probe", map[string]any{"code": status.Code(probeErr).String(), "effective_package": probe.Package, "at": probe.At})
+		if probeErr == nil && probe.Package == generated {
+			explicit := run("after-explicit", generated)
+			for _, row := range explicit {
+				if row.Profile.Package != generated {
+					t.Fatalf("%s reported package %v, want %s", row.Table, row.Profile.Package, generated)
+				}
+			}
+			explicitMatched = true
+			break
+		}
+		time.Sleep(15 * time.Second)
+	}
+	if !explicitMatched {
+		t.Fatal("PROFILE did not confirm the explicit ANALYZE package")
+	}
+	for {
+		rows := run("default-latest", "")
+		defaultMatches = true
+		pkgByTable := map[string]any{}
+		for _, row := range rows {
+			pkgByTable[row.Table] = row.Profile.Package
+			defaultMatches = defaultMatches && row.Profile.Package == generated
+		}
+		checks = append(checks, map[string]any{"at": time.Now().UTC(), "effective_packages": pkgByTable})
+		save("adoption-polls", checks)
+		if defaultMatches || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(20 * time.Second)
+	}
+	packages, pkgCode = readPackages()
+	save("packages-after-final", map[string]any{"code": pkgCode, "packages": packages,
+		"analyze_package": generated, "default_all_used_analyze_package": defaultMatches})
+}
