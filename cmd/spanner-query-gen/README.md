@@ -1348,16 +1348,25 @@ Save it as `two.json`.
 }
 ```
 
-Supply exactly one of `seed` (one batch, `[]` permitted) or `seed_commits`
-(ordered nonempty array of nonempty parameter-free DML batches, one
-transaction each). Input structure is validated before startup without
-validating DML semantics, commit boundaries enter the fixture SHA, and the
-report records `fixture.seed_statements` and `fixture.seed_commit_count`. The
-sequence replays on all independently seeded DML and Mutation API probe
-databases, attempting cleanup of the owned database on error. `seed_check` and
-optional `ANALYZE` run after the final commit (`ANALYZE` first on `PROFILE`
-databases). Repeat `--fixture` with the same workload and separate fixtures
-for before and after comparisons.
+Supply exactly one of `seed` (one batch, `[]` permitted) or `seed_commits` (an
+ordered nonempty array of nonempty parameter-free DML batches, one transaction
+each). Input structure is validated before startup without validating DML
+semantics. Commit boundaries enter the fixture SHA, and the report records
+`fixture.seed_statements` and `fixture.seed_commit_count`. The CLI replays all
+commits on each independent DML or Mutation API probe database and attempts to
+drop owned databases on error. `seed_check` runs after the final commit
+regardless of when statistics are built.
+
+`fixture.seed_input_sha256` hashes the decoded inline DDL and ordered, grouped
+DML (a nonempty legacy `seed` becomes one group). That digest ignores statistics
+timing, `seed_check`, and JSON layout but includes whitespace inside SQL
+strings. Each external schema has its own `ddl_sha256`. Matching
+`fixture.seed_input_sha256` alone does not prove final data equality. Compare
+`fixture.seed_check.sql_sha256` and `fixture.seed_check.rows_sha256` over a
+deterministic projection covering all relevant columns and rows, or check
+`expected_rows` for the predicate of interest (`COUNT` alone checks only the
+count). Repeat `--fixture` with the same workload and separate fixtures for
+independent reports, and compare outputs explicitly across fixtures.
 
 Separate commits are required when later DML reads an earlier
 `PENDING_COMMIT_TIMESTAMP()`. On
@@ -1389,23 +1398,34 @@ aliases such as `latest_version` are invalid package selections.
 A flag cannot create a package in a fresh database. The command never runs
 statistics DDL on an attached database.
 
-For a command-owned fixture, set `"analyze": true` at the top level to run
-`ANALYZE` after the final seed commit. Keep `seed` or `seed_commits` for DML.
-The command compares the statistics inventory before and after `ANALYZE`,
-requires one new `analyze_*` package even if `auto_*` appears, and sets
-`allow_gc=false` before requesting it on that database. This mode conflicts
-with a package flag, environment setting, or statement hint. Each workload
-database can take several minutes to analyze, and reused baselines keep their
-original captures and packages.
+For a command-owned fixture, set `"analyze": true` at the top level to run one
+`ANALYZE` per fresh SQL capture database. With `seed`, the CLI builds statistics
+after seeding. Only `seed_commits` with `"analyze": true` accepts the optional
+top-level `analyze_after_seed_commit` (a non-null integer from `0` to `N` for
+`N` commits).
+
+- `0` runs `ANALYZE` after schema creation and before any seed rows.
+- `1..N` runs `ANALYZE` after that many completed seed commits.
+- Omitting `analyze_after_seed_commit` runs `ANALYZE` after all `N` commits.
+
+The CLI replays any remaining DML before `seed_check` and any workload. The CLI
+records the applied boundary (including `0`) in
+`fixture.analyze_after_seed_commit` only when analysis runs. It compares the
+statistics inventory before and after `ANALYZE`, requires one new `analyze_*`
+package even if `auto_*` appears, retains it with `allow_gc=false`, and pins
+that package by name for each subsequent `PROFILE` on that database. This mode
+conflicts with an explicit statistics package in a flag, environment variable,
+or SQL hint. Each workload database can take several minutes to analyze, and
+reused baselines keep their original captures and packages.
 
 Read `optimizer.requested.statistics_package` and
-`optimizer.effective.statistics_package` in each comparison report. With
-fixture analysis, the requested value is `per_database` and
-`statistics_package_source` is `fixture_analyze`, with concrete names recorded
-in `fixture.statistics_package` or in `schemas.baseline.statistics_package`
-and `schemas.candidate.statistics_package` for schema comparisons. On a single
-analyzed database, `optimizer.effective.statistics_package` reports the
-concrete name when fully observed. On an analyzed schema pair or matrix,
+`optimizer.effective.statistics_package` in each comparison report. With fixture
+analysis, the requested value is `per_database` and `statistics_package_source`
+is `fixture_analyze`, with concrete names recorded in
+`fixture.statistics_package` or in `schemas.baseline.statistics_package` and
+`schemas.candidate.statistics_package` for schema comparisons. On a single
+analyzed database, `optimizer.effective.statistics_package` reports the concrete
+name when fully observed. On an analyzed schema pair or matrix,
 `optimizer.effective.statistics_package` reports `per_database` when every
 capture and warmup confirms its own requested database package, even if
 generated names differ or coincide. Unpinned drift reports `mixed`, missing
@@ -1413,6 +1433,22 @@ evidence reports `not_recorded`, and missing or mismatched packages on fixed
 pins fail closed. Generated names never cross into separate commit or
 mutation-scenario databases, and `CommitStats` cannot confirm an effective
 package.
+
+Using `two.json` above, compare statistics from just before and just after the
+deletion. Both runs check for 20 remaining rows.
+
+```sh
+jq '. + {analyze:true, analyze_after_seed_commit:1}' two.json > early.json
+jq '. + {analyze:true}' two.json > final.json
+jq -n --arg sql 'SELECT Id FROM Samples@{FORCE_INDEX=_BASE_TABLE} ORDER BY Id' \
+  '{version:"v1alpha1",pairs:[{case_id:"read",baseline_sql:$sql,candidate_sql:$sql,bindings:{}}]}' > reads.json
+go run ./cmd/spanner-query-gen profile-compare \
+  --fixture early.json --fixture final.json --capture reads.json --optimizer-version 9
+```
+
+On Omni `2026.r4-lts.3`, both fixtures returned 20 rows. The query reported 20
+live rows and 980 deleted rows at both stages. This example checks the timing of
+`ANALYZE` without assuming a plan change.
 
 ### Compare a seeded workload across two DDL schemas
 
@@ -1477,9 +1513,21 @@ and the difference are `null`.
 
 #### Compare Mutation API scenarios
 
-In schema-pair mode, `--mutation-scenarios` can accompany `--capture` or replace it. Each Mutation API scenario records its own
-`CommitStats`. Add `--measure-commit-stats` only when the SQL workload also
-contains an eligible DML pair.
+In schema-pair mode, `--mutation-scenarios` can accompany `--capture` or replace
+it. Each Mutation API scenario records its own `CommitStats` in an isolated
+probe on the complete seed without statistics DDL.
+
+When `--mutation-scenarios` runs alone (no `--capture` or `--cases`), the CLI
+skips `ANALYZE` and `allow_gc` updates even with `"analyze": true`. In that
+case, `fixture.analyze_skipped` reports `no_sql_profiles`, with no applied
+boundary or package. The effective statistics package is `not_recorded`. Setup
+validation, seeding, `seed_check`, index metadata reads, and isolated Mutation
+API `CommitStats` probes still run on the full seed.
+
+Mixed captures still analyze their SQL databases when requested. Separate DML
+commit probes always replay the complete seed without statistics DDL. Add
+`--measure-commit-stats` only when the SQL workload also contains an eligible
+DML pair.
 
 ```sh
 go run ./cmd/spanner-query-gen profile-compare \

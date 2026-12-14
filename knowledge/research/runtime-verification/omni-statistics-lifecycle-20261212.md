@@ -124,6 +124,70 @@ At v5, fetching the unindexed payload changed the tradeoff. The pre-delete path 
 
 Use the [DDL, data formulas, SQL, package order and scan patterns](evidence/omni-statistics-lifecycle-20261212/deletes.json) with the [measurements](evidence/omni-statistics-lifecycle-20261212/deletes.csv). In each of 2,048 groups, the two PROFILEs surrounding PLAN matched its plan nodes after excluding execution statistics. Both executions reported the requested version and package, returned the expected multiset and matched the sum of the scan counters. No managed database was used for this experiment.
 
+### Building statistics between seed commits
+
+On 2026-12-14 JST, Omni `2026.r6.1` and `2026.r4-lts.3` (GoogleSQL, `linux/arm64`, effective optimizer `v9`) ran the `swapb` self-join in fresh databases. Neither run included a restart. Each database ran 20 insert commits of 2,500 rows to reach 50,000 and 16 delete commits of 2,500 rows to remove IDs 10,001 through 50,000.
+
+Each database pinned one statistics package built after commit 20 or 36. LTS reversed the case order and added a package built on an empty table before commit 1. Both sides ran the same SQL (bounds 1 and 10) for one warmup and three agreeing pairs per stage, with an all-column `seed_check` verifying 10,000 survivors.
+
+| Omni | Commits before `ANALYZE` | Package | Inner index | `rows_scanned` | `deleted_rows_scanned` |
+|---|---:|---|---|---:|---:|
+| 2026.r6.1 | 20 | `analyze_20261214_09_11_19UTC` | `swapbbya` | 50,010 | 0 |
+| 2026.r6.1 | 36 | `analyze_20261214_09_14_10UTC` | `swapbbyb` | 110 | 40,000 |
+| 2026.r4-lts.3 | 36 | `analyze_20261214_09_18_22UTC` | `swapbbyb` | 110 | 40,000 |
+| 2026.r4-lts.3 | 20 | `analyze_20261214_09_21_46UTC` | `swapbbya` | 50,010 | 0 |
+| 2026.r4-lts.3 | 0 | `analyze_20261214_09_25_06UTC` | `swapbbya` | 50,010 | 0 |
+
+`rows_scanned` counts 10 outer rows plus 50,000 rows on `A` or 100 on `B`, while `deleted_rows_scanned` counts the 40,000 deleted rows traversed on `B`. Read the counters separately. Independent databases leave physical history uncontrolled, so these observations alone cannot establish a latency improvement.
+
+A second replay reproduced the inner index and both counts for all five cases. Its five reports shared the `fixture.seed_input_sha256` prefix `23bd0b5435df` and the `fixture.seed_check.rows_sha256` prefix `be5c43d99891`. DML formatting affects the input digest. The all-column multiset check verifies the 10,000 surviving rows.
+
+<details>
+<summary>Replay with command-owned databases from the repository root (Docker, Go and jq)</summary>
+
+Use the [fixture timing option](../../../cmd/spanner-query-gen/README.md#optimizer-and-runtime-selection-for-seeded-fixtures) with the same SQL on both sides. Run with no emulator host or optimizer overrides in the environment. Compare the input and row hashes across independent reports. Generated package names vary.
+
+```sh
+set -eu
+jq -e '.targets[] | select(.kind=="omni" and .tag=="2026.r4-lts.3") |
+  .platforms[] | select(.platform=="linux/arm64") |
+  .digest=="sha256:e1ee15b1b1f9e2f32ce9b9935998ce96f584ef60d3abe550d67dbc2a5eca521b"' \
+  runtime_targets.json >/dev/null
+d=$(mktemp -d)
+src=knowledge/research/runtime-verification/evidence/omni-statistics-lifecycle-20261212/deletes.json
+jq --arg x "'x'" '.dialects.gsql as $g | {
+  version:"v1alpha1", ddl:$g.ddl[3:6], analyze:true,
+  seed_commits:(
+    [range(1;50001;2500) as $i |
+      ["INSERT INTO swapb (id,a,b,payload) SELECT n, IF(n <= 10000, IF(n <= 5000, 1, 1000), n), IF(n <= 10000, 1 + MOD(n-1, 1000), 1), REPEAT(\($x),128) FROM UNNEST(GENERATE_ARRAY(\($i), \($i+2499))) AS n"]] +
+    [range(10001;50001;2500) as $i |
+      ["DELETE FROM swapb WHERE id BETWEEN \($i) AND \($i+2499)"]]),
+  seed_check:{sql:"SELECT id,a,b,payload FROM swapb"}
+}' "$src" > "$d/post.json"
+jq '.analyze_after_seed_commit=20' "$d/post.json" > "$d/pre.json"
+jq '.analyze_after_seed_commit=0' "$d/post.json" > "$d/empty.json"
+jq '.dialects.gsql.queries["swapb-join"] as [$sql,$values] |
+  def param: {type:{code:"INT64"},value:tostring};
+  {version:"v1alpha1",pairs:[{case_id:"swapb-join",baseline_sql:$sql,candidate_sql:$sql,
+    bindings:{p1:($values[0]|param),p2:($values[1]|param)}}]}' "$src" > "$d/join.json"
+jq --slurpfile data "$src" '(.targets[] | select(.kind=="omni")) |=
+  (.tag=$data[0].runtime.version | .platforms=[
+    {platform:"linux/amd64",digest:"sha256:1601e600f0b2a26262dabf0df772858ab63368dc655bfda2fb4edc7067dfdb15"},
+    {platform:"linux/arm64",digest:$data[0].runtime.image_digest}])' runtime_targets.json > "$d/r61.json"
+run_join() {
+  go run ./cmd/spanner-query-gen profile-compare --optimizer-version 9 --warmup 1 --repeat 3 \
+    --capture "$d/join.json" "$@"
+}
+run_join --runtime-targets "$d/r61.json" --fixture "$d/pre.json" --fixture "$d/post.json" > "$d/r61-out.json"
+run_join --fixture "$d/post.json" --fixture "$d/pre.json" --fixture "$d/empty.json" > "$d/lts-out.json"
+jq -c '.fixtures[].report | [.fixture.analyze_after_seed_commit, .fixture.seed_input_sha256,
+  .fixture.seed_check.rows_sha256, .optimizer.effective,
+  ([.comparisons[].samples[] | (.baseline,.candidate) | [.rows_scanned,.deleted_rows_scanned]] | unique)]' \
+  "$d/r61-out.json" "$d/lts-out.json"
+```
+
+</details>
+
 ### Comparing package names across databases
 
 A package name alone cannot identify a database. The GoogleSQL and PostgreSQL databases produced the same name for their first builds, and GoogleSQL `post2` shared a name with PostgreSQL `post1`. A separate review of 117 managed records from 27 files found 13 distinct automatic names, with a maximum interval of 68.11 hours from the timestamp in a name to an observation. These records do not establish database continuity or verify a three-day generation interval.
