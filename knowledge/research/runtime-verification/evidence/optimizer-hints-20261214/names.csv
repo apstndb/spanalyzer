@@ -1,0 +1,40 @@
+key,value,scope,source,line,evidence,control,example,omni,plan,tree,option_change,read_control,read_example,emulator
+USE_ADDITIONAL_PARALLELISM,TRUE,statement,query-syntax,3124,hints.json,stmt-use-additional-parallelism-base,stmt-use-additional-parallelism-true,ok,same,same,,110,110,ok
+OPTIMIZER_VERSION,8,statement,query-syntax,3132,hints.json,opt-base,opt-8,ok,same,same,optimizer version,3,3,INVALID_ARGUMENT
+OPTIMIZER_STATISTICS_PACKAGE,latest,statement,query-syntax,3142,hints.json,stats-s1-base,stats-s1-latest,ok,same,same,statistics package,3,3,INVALID_ARGUMENT
+ALLOW_DISTRIBUTED_MERGE,FALSE,statement,query-syntax,3153,versions.csv,v3-sorttop-3-base,v3-sorttop-3-deny,ok,different,different,,12000,12000,INVALID_ARGUMENT
+LOCK_SCANNED_RANGES,EXCLUSIVE,statement,query-syntax,3160,hints.json,lock-base,lock-exclusive,ok,same,same,,3,3,ok
+SCAN_METHOD,BATCH,statement,query-syntax,3172,hints.json,scan-base,scan-batch,ok,different,same,,3,3,ok
+EXECUTION_METHOD,BATCH,statement,query-syntax,3182,hints.json,exec-base,exec-batch,ok,same,same,,3,3,INVALID_ARGUMENT
+USE_UNENFORCED_FOREIGN_KEY,FALSE,statement,query-syntax,3190,hints.json,stmt-use-unenforced-foreign-key-base,stmt-use-unenforced-foreign-key-false,ok,same,same,,110,110,INVALID_ARGUMENT
+ALLOW_TIMESTAMP_PREDICATE_PUSHDOWN,TRUE,statement,query-syntax,3198,hints.json,stmt-allow-timestamp-predicate-pushdown-base,stmt-allow-timestamp-predicate-pushdown-true,ok,same,same,,5,5,INVALID_ARGUMENT
+AUTO_PARAMETER,'OFF',statement,query-syntax,3204,hints.json,auto-base,auto-off,ok,different,same,,3,3,INVALID_ARGUMENT
+RANDOMIZE_QUERY_ROOT,TRUE,statement,query-syntax,3213,hints.json,stmt-randomize-query-root-base,stmt-randomize-query-root-true,ok,same,same,,110,110,INVALID_ARGUMENT
+FORCE_INDEX,ByK,table,query-syntax,3241,versions.csv,v4-s2-3-base,v4-s2-3-byk,ok,different,different,,24000,480,ok
+GROUPBY_SCAN_OPTIMIZATION,FALSE,table,query-syntax,3250,versions.csv,v9-bounds-abs-9-base,v9-bounds-abs-9-f,ok,same,same,,10,800,ok
+SCAN_METHOD,BATCH,table,query-syntax,3257,hints.json,table-scan-method-base,table-scan-method-batch,ok,different,same,,1,1,ok
+INDEX_STRATEGY,FORCE_INDEX_UNION,table,query-syntax,3267,versions.csv,v9lit-s2-8-base,v9lit-s2-8-union,ok,different,different,,4858,40,INVALID_ARGUMENT
+SEEKABLE_KEY_SIZE,2,table,query-syntax,3272,versions.csv,v7-s1-6-base,v7-s1-6-k2,ok,different,same,,10011,22,INVALID_ARGUMENT
+FORCE_JOIN_ORDER,TRUE,join,query-syntax,3306,versions.csv,order-first-8-base,order-first-8-true,ok,different,different,,140,24120,ok
+JOIN_METHOD,HASH_JOIN,join,query-syntax,3307,hints.json,method-join-base,method-join-hash-join,ok,different,different,,8,8,ok
+HASH_JOIN_BUILD_SIDE,BUILD_RIGHT,join,query-syntax,3308,hints.json,method-join-hash-join,method-join-right,ok,different,different,,8,8,INVALID_ARGUMENT
+BATCH_MODE,FALSE,join,query-syntax,3309,hints.json,method-join-apply-join,method-join-bfalse,ok,different,different,,18,18,INVALID_ARGUMENT
+FACTORIZED_MODE,FACTORIZE_RIGHT,join,query-syntax,3310,hints.json,join-factorized-mode-base,join-factorized-mode-factorize-right,ok,different,different,,8,8,INVALID_ARGUMENT
+HASH_JOIN_EXECUTION,ONE_PASS,join,query-syntax,3311,hints.json,method-join-hash-join,method-join-once,ok,same,same,,8,8,ok
+GROUP_METHOD,HASH_GROUP,group,query-syntax,3345,hints.json,aggregate-base,aggregate-hash-group,ok,different,different,,5,5,ok
+JOIN_TYPE,HASH_JOIN,join,distributed example,,hints.json,method-join-base,method-join-jt-hash-join,ok,different,different,,8,8,ok
+GROUP_TYPE,HASH_GROUP,group,emulator source,,hints.json,aggregate-base,aggregate-gt-hash-group,ok,different,different,,5,5,ok
+JOIN_METHOD,LOOP_JOIN,join,emulator source,3307,hints.json,method-join-base,method-join-loop-join,ok,different,different,,8,18,ok
+CONSTANT_FOLDING,FALSE,statement,emulator source,,hints.json,fold-sum-base,fold-sum-false,ok,different,same,,1,1,ok
+PARAMETER_SENSITIVE,ALWAYS,statement,emulator source,,hints.json,sensitive-empty-base,sensitive-empty-always,ok,same,same,,10,10,ok
+ENABLE_ADAPTIVE_PLANS,TRUE,statement,emulator source,,hints.json,stmt-enable-adaptive-plans-base,stmt-enable-adaptive-plans-true,ok,same,same,,110,110,ok
+DISABLE_INLINE,TRUE,function,functions,,hints.json,inline-builtin-base,inline-builtin-true,ok,different,different,,5,5,ok
+ALLOW_SEARCH_INDEXES_IN_TRANSACTION,TRUE,statement,full text search,,hints.json,stmt-allow-search-indexes-in-transaction-base,stmt-allow-search-indexes-in-transaction-true,ok,same,same,,5,5,ok
+REQUIRE_ENHANCE_QUERY,TRUE,statement,full text search,,hints.json,stmt-require-enhance-query-base,stmt-require-enhance-query-true,ok,same,same,,5,5,ok
+ENHANCE_QUERY_TIMEOUT_MS,200,statement,full text search,,hints.json,enhance-base,enhance-200,ok,same,same,,3,3,ok
+FULLTEXT_DICTIONARY_STALENESS,'0s',statement,full text search,,hints.json,searchdict-base,searchdict-0s,ok,same,same,,3,3,INVALID_ARGUMENT
+PDML_MAX_PARALLELISM,2,update,DML,,hints.json,pdml-update-base,pdml-update-2,ok,same,same,,1,1,ok
+STATEMENT_TAG,'hint_matrix',statement,JDBC,,hints.json,tag-base,tag-hint-matrix,INVALID_ARGUMENT,,,,3,,INVALID_ARGUMENT
+RPC_PRIORITY,PRIORITY_LOW,statement,JDBC,,hints.json,rpc-base,rpc-priority-low,INVALID_ARGUMENT,,,,3,,INVALID_ARGUMENT
+REMOTE_UDF_MAX_ROWS_PER_RPC,1,function on ABS,remote function,,hints.json,inline-remote-knob-base,inline-remote-knob-1,INVALID_ARGUMENT,,,,5,,INVALID_ARGUMENT
+NUM_SHARDS,3,statement,grammar and resolver,,hints.json,namespace-base,namespace-num-shards,INVALID_ARGUMENT,,,,3,,INVALID_ARGUMENT

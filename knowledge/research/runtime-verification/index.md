@@ -29,6 +29,8 @@ the latest public release. Use the engine histories for a chronological view.
 | Runtime and observation scope | Research Note |
 | --- | --- |
 | Managed and Omni r4 LTS.3 GoogleSQL, 2026-12-14 JST | [Four index layouts with pinned statistics](managed-profile-199-20261214.md). Both engines scanned 11 or 251 rows with the new time index. Retiring the original index reduced mutations per insert from 7 to 6. |
+| Omni r6.1 GoogleSQL and earlier managed captures, 2026-12-14 JST | [Testing Spanner index advice](query-advice-index-replacement-20261214.md). Two fresh Omni databases compared existing indexes with suggested DDL, then measured mutations and bytes before, during and after index replacement. |
+| Managed, Omni r6.1 and Emulator v1.5.61 GoogleSQL, 2026-12-14 JST | [GoogleSQL hints by optimizer history entry](optimizer-hints-20261214.md). Managed and Omni PLAN and PROFILE comparisons for 378 cases on stored data, plus table-free, parser and Emulator controls. |
 | Managed and Omni r6.1 and r4 LTS.3 GoogleSQL, 2026-12-13 JST | [Hash Join passes and Probe executions](managed-hash-join-20261213.md). In 140 paired runs, the plans matched. PROFILE distinguished repeat scans from disk use and exposed two one-row LIMIT boundaries. |
 | Managed and Omni r6.1 GoogleSQL, 2026-12-13 JST | [Optimizer versions on the same data](managed-optimizer-replay-20261213.md). All 60 effective versions matched. Six scan totals differed initially and a seventh differed after a new `ANALYZE`. Includes four LTS join controls. |
 | Omni r6.1 GoogleSQL, 2026-12-13 JST | [Effective versions and scan counts](omni-optimizer-access-20261213.md). A CTE query reported v4 or v5 by request method. Switching packages changed scans with an unchanged plan. |

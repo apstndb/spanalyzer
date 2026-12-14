@@ -583,6 +583,12 @@
       "document_kind": "navigation"
     },
     {
+      "entry_id": "research/runtime-verification/optimizer-hints-20261214",
+      "path": "knowledge/research/runtime-verification/optimizer-hints-20261214.md",
+      "parent_entry_id": "research/runtime-verification/index",
+      "document_kind": "concept"
+    },
+    {
       "entry_id": "research/runtime-verification/optimizer-version-history",
       "path": "knowledge/research/runtime-verification/optimizer-version-history.md",
       "parent_entry_id": "research/runtime-verification/index",
@@ -603,6 +609,12 @@
     {
       "entry_id": "research/runtime-verification/plan-summary-omni-lts-20261108",
       "path": "knowledge/research/runtime-verification/plan-summary-omni-lts-20261108.md",
+      "parent_entry_id": "research/runtime-verification/index",
+      "document_kind": "concept"
+    },
+    {
+      "entry_id": "research/runtime-verification/query-advice-index-replacement-20261214",
+      "path": "knowledge/research/runtime-verification/query-advice-index-replacement-20261214.md",
       "parent_entry_id": "research/runtime-verification/index",
       "document_kind": "concept"
     },

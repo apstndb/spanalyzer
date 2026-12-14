@@ -26,6 +26,9 @@ sources:
   - id: trees
     resource: evidence/optimizer-version-history-20261213/trees/replay.py
     title: Replay saved PLAN and PROFILE trees for adjacent versions
+  - id: hint-comparisons
+    resource: evidence/optimizer-hints-20261214/physical.csv
+    title: Per-entry hint controls on managed Spanner and Spanner Omni, December 14, 2026 JST
 ---
 
 # Spanner query optimizer versions and observed behavior
@@ -69,6 +72,12 @@ The numbers follow the 37 entries in document order. Letters mark the six nested
 See the [managed Spanner replay](managed-optimizer-replay-20261213.md) for 48 settings across eight entries and 12 additional controls. It compares effective versions, plan shapes and scan counts on the same GoogleSQL data.
 
 ## Read the changes in the trees
+
+The [December 14 hint comparison](optimizer-hints-20261214.md#which-history-entries-did-the-hints-test) links 210 cases to 15 individual entries, with 168 additional controls. The [hint controls](optimizer-hints-20261214.md#which-choices-can-a-hint-fix) distinguish choices an older version could make from benefits that needed a newer version or a rewrite in these tests. For [7.2](#v7), `SEEKABLE_KEY_SIZE=2` at v6 matched the v7 plan and 22 reads under S1. For [9.7](#v9), `GROUPBY_SCAN_OPTIMIZATION=FALSE` at v9 restored 800 reads even though the original PLAN already matched v8.
+
+For [6.3](#v6), [testing the index advice](query-advice-index-replacement-20261214.md) compares forcing the original index with storing another column and measuring the extra mutations.
+
+The [service differences](optimizer-hints-20261214.md#where-the-services-diverged) cover index choice (5.1), the filtered full outer join (6.1 and 7.3), DML (6.3) and index union (9.6). From [the replay directory](evidence/optimizer-hints-20261214/replay.py), run `python3 replay.py --history 9.6` for the SQL, options and both observations. See [12 hint comparisons](evidence/optimizer-hints-20261214/trees.txt) and [seven cross-service PROFILE pairs](evidence/optimizer-hints-20261214/cross-service.txt) for the individual operators.
 
 In the three managed Spanner examples below, each pair used the same GoogleSQL, bindings and statistics package and returned the same multiset of rows. Compare the operators in PLAN with their counters in PROFILE.
 

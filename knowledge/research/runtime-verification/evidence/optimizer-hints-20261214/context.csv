@@ -1,0 +1,7 @@
+case,sql,version,default,MAXIMUM,DEV,NONE,"NONE,+MEASURE_CONTEXT_SHIFT",omni,managed,emulator
+context-control-base,"SELECT COUNT(*) AS n FROM UNNEST([1,2,3,4]) AS x",9,ok,ok,ok,ok,ok,4,4,4
+context-control-named,"SELECT COUNT(*)@{DISABLE_INLINE=TRUE} AS n FROM UNNEST([1,2,3,4]) AS x",9,ok,ok,ok,ok,ok,4,4,Unsupported hint: DISABLE_INLINE.
+context-control-unknown,"SELECT COUNT(*)@{UNKNOWN_1214=1} AS n FROM UNNEST([1,2,3,4]) AS x",9,ok,ok,ok,ok,ok,4,4,Unsupported hint: UNKNOWN_1214.
+context-shift-base,"SELECT COUNT(*) AT (TRUE) AS n FROM UNNEST([1,2,3,4]) AS x",9,reject,reject,ok,reject,ok,"Syntax error: Expected "";"" or end of input but got keyword AT [at 1:17]",AT clause on function calls is not supported [at 1:17],Syntax error: Expected end of input but got keyword AT [at 1:17]
+context-shift-named,"SELECT COUNT(*)@{DISABLE_INLINE=TRUE} AT (TRUE) AS n FROM UNNEST([1,2,3,4]) AS x",9,reject,reject,ok,reject,ok,"Syntax error: Expected "";"" or end of input but got keyword AT [at 1:39]",AT clause on function calls is not supported [at 1:39],Syntax error: Expected end of input but got keyword AT [at 1:39]
+context-shift-unknown,"SELECT COUNT(*)@{UNKNOWN_1214=1} AT (TRUE) AS n FROM UNNEST([1,2,3,4]) AS x",9,reject,reject,ok,reject,ok,"Syntax error: Expected "";"" or end of input but got keyword AT [at 1:34]",AT clause on function calls is not supported [at 1:34],Syntax error: Expected end of input but got keyword AT [at 1:34]
