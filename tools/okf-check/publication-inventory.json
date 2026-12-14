@@ -715,6 +715,12 @@
       "document_kind": "concept"
     },
     {
+      "entry_id": "research/runtime-verification/timestamp-condition-20261207",
+      "path": "knowledge/research/runtime-verification/timestamp-condition-20261207.md",
+      "parent_entry_id": "research/runtime-verification/index",
+      "document_kind": "concept"
+    },
+    {
       "entry_id": "research/runtime-verification/unnamed-generated-reads-20261203",
       "path": "knowledge/research/runtime-verification/unnamed-generated-reads-20261203.md",
       "parent_entry_id": "research/runtime-verification/index",
