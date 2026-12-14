@@ -217,7 +217,10 @@ in the same UTC minute produced `count = 2` (representative `tagged_b`) in Run
 minute boundary (`07:02:59.243Z` and `07:03:00.760Z`) and reported `count = 1`
 in `07:03:00Z` (`tagged_a`) and `count = 1` in `07:04:00Z` (`tagged_b`). Both
 selectors stopped at four rows in this run before either polling statement
-appeared. Earlier untraced Run 1 (concurrent with `long` on a separate
+appeared. Run 6 started before Run 5 finished. They used separate containers
+and databases, each with its own `07:04:00Z` bucket.
+
+Earlier untraced Run 1 (concurrent with `long` on a separate
 database) reported an outlier `count = 21` (representative `tagged_b`) in the
 `06:50:00Z` bucket. All counts and representative texts are run-specific
 observations without causal inference.
