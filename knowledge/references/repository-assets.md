@@ -55,6 +55,8 @@ asset_families:
     paths:
       - cmd/spanner-query-gen/testdata/plan_fixtures/*.json
       - cmd/spanner-query-gen/testdata/profile_compare/*.json
+      - cmd/spanner-query-gen/testdata/profile_index_lifecycle/*.json
+      - cmd/spanner-query-gen/testdata/profile_index_lifecycle/*.sql
       - cmd/spanner-query-gen/testdata/scan_relationships/*.json
       - testdata/querygen.yaml
   - id: write-accounting-fixtures

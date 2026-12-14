@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/binary"
@@ -37,6 +38,11 @@ type profileSeedFixture struct {
 	// SeedCheck is an optional read-only query run before and after the
 	// workload; its rows must not change.
 	SeedCheck *profileSeedCheck `json:"seed_check,omitempty"`
+	// Analyze opts in to one ANALYZE on each fixture database created for
+	// PROFILE captures, after the seed. Its captures then request the new
+	// analyze_* package by name. Commit and scenario probe databases are not
+	// analyzed.
+	Analyze bool `json:"analyze,omitempty"`
 }
 
 type profileSeedCheck struct {
@@ -56,6 +62,9 @@ type profileFixtureReceipt struct {
 	// IndexObservation reports the fixture database's index snapshot used
 	// for the scan readings.
 	IndexObservation *profileIndexObservation `json:"index_observation,omitempty"`
+	// StatisticsPackage is set under fixture analyze: the package the
+	// fixture database generated and every capture requested.
+	StatisticsPackage string `json:"statistics_package,omitempty"`
 }
 
 type profileSeedCheckReceipt struct {
@@ -119,7 +128,7 @@ func readProfileFixture(path string, externalDDL bool) (preparedProfileFixture, 
 		}
 	}
 	for i, dml := range out.Seed {
-		if _, err := memefish.ParseDML("", dml); err != nil {
+		if _, _, err := parseWithIntervalOperands(dml, memefish.ParseDML); err != nil {
 			return out, fmt.Errorf("PROFILE fixture seed %d: %w", i+1, err)
 		}
 		if err := checkProfileSQLBindings(dml, nil); err != nil {
@@ -127,7 +136,7 @@ func readProfileFixture(path string, externalDDL bool) (preparedProfileFixture, 
 		}
 	}
 	if check := out.SeedCheck; check != nil {
-		stmt, err := memefish.ParseStatement("", check.SQL)
+		stmt, _, err := parseWithIntervalOperands(check.SQL, memefish.ParseStatement)
 		if err != nil {
 			return out, fmt.Errorf("PROFILE fixture seed_check: %w", err)
 		}
@@ -163,10 +172,14 @@ type profileSeededDeps struct {
 	// ObserveIndexes reads each fixture database's index snapshot for the
 	// scan readings; nil keeps the DDL-only scan targets.
 	ObserveIndexes profileIndexObserver
+	// Analyze runs a fixture's opted-in ANALYZE on a PROFILE database and
+	// returns the package to request. It is called only under fixture
+	// analyze.
+	Analyze func(ctx context.Context, clients *spanemuboost.Clients) (string, error)
 }
 
 func defaultProfileSeededDeps() profileSeededDeps {
-	deps := profileSeededDeps{Runtime: defaultPlanReportRuntimeDeps(), Open: openProfileFixtureClients, ObserveIndexes: observeSpannerIndexes}
+	deps := profileSeededDeps{Runtime: defaultPlanReportRuntimeDeps(), Open: openProfileFixtureClients, ObserveIndexes: observeSpannerIndexes, Analyze: analyzeProfileFixture}
 	// Seeded captures always cold-start the pinned image, even when an
 	// attached endpoint is configured.
 	deps.Runtime.InspectOmniEndpoint = nil
@@ -332,6 +345,9 @@ func prepareSeededProfiles(opts profileSeededOptions) (preparedSeededProfiles, e
 	if err != nil {
 		return preparedSeededProfiles{}, err
 	}
+	if opts.Optimizer, err = opts.Optimizer.withFixtureAnalyze(fixture.Analyze); err != nil {
+		return preparedSeededProfiles{}, err
+	}
 	if err := opts.Optimizer.checkHints(pairs); err != nil {
 		return preparedSeededProfiles{}, err
 	}
@@ -352,17 +368,23 @@ func runSeededProfiles(ctx context.Context, prepared preparedSeededProfiles, dep
 		return report, err
 	}
 	defer func() { err = errors.Join(err, db.close()) }()
+	statisticsPackage := ""
+	if fixture.Analyze {
+		if statisticsPackage, err = deps.Analyze(ctx, db.clients); err != nil {
+			return report, err
+		}
+	}
 	before, err := runProfileSeedCheck(ctx, db.clients.Client, fixture)
 	if err != nil {
 		return report, fmt.Errorf("seed check before the workload: %w", err)
 	}
 	observer := newProfileOptimizerObserver(opts.Optimizer)
-	db.writer.options = opts.Optimizer.queryOptions()
+	db.writer.options = opts.Optimizer.queryOptionsFor(cmp.Or(statisticsPackage, opts.Optimizer.StatisticsPackage))
 	scanTargets, indexObservation := profileObservedScanTargets(ctx, deps.ObserveIndexes, db.clients.Client, fixture.DDL)
 	target := profileCaptureTarget{
 		client: db.clients.Client, writer: db.writer, fixtureDigest: fixture.digest,
-		queryOptions: opts.Optimizer.queryOptions(), optimizer: observer,
-		scanTargets: scanTargets,
+		queryOptions: db.writer.options, optimizer: observer,
+		scanTargets: scanTargets, statisticsPackage: statisticsPackage,
 	}
 	report, err = executeProfileWorkload(ctx, [2]profileCaptureTarget{target, target}, pairs, opts.Schedule)
 	// The seed is verified after a failed workload too.
@@ -380,7 +402,7 @@ func runSeededProfiles(ctx context.Context, prepared preparedSeededProfiles, dep
 	report.Optimizer = observer.receipt(false)
 	report.Fixture = &profileFixtureReceipt{
 		SHA256: fixture.digest, DDLStatements: len(fixture.DDL), SeedStatements: len(fixture.Seed), SeedCheck: before,
-		IndexObservation: indexObservation,
+		IndexObservation: indexObservation, StatisticsPackage: statisticsPackage,
 	}
 	return report, nil
 }

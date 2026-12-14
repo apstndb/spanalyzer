@@ -88,7 +88,7 @@ func profileMatrixInputs(t *testing.T, schedule *profileSchedule) []preparedProf
 // candidate gets its own database and probes.
 func TestPlanProfileSchemaMatrixSharesBaseline(t *testing.T) {
 	prepared := profileMatrixInputs(t, &profileSchedule{Warmup: 1, Repeat: 2, Order: profileAlternatingOrder})
-	plan := planProfileSchemaMatrix(prepared)
+	plan := planProfileSchemaMatrix(prepared, 1)
 	if !slices.Equal(plan.sources, []int{0, 0, 0}) {
 		t.Fatalf("sources = %v", plan.sources)
 	}
@@ -106,7 +106,7 @@ func TestPlanProfileSchemaMatrixSharesBaseline(t *testing.T) {
 		prepared[i].pairs = append(slices.Clone(prepared[i].pairs), prepared[i].pairs[1])
 		prepared[i].skips = append(slices.Clone(prepared[i].skips), "")
 	}
-	plan = planProfileSchemaMatrix(prepared)
+	plan = planProfileSchemaMatrix(prepared, 1)
 	if plan.work.BaselineCommitProbes != 2 || plan.work.CandidateCommitProbes != 6 {
 		t.Fatalf("duplicated DML work = %+v", plan.work)
 	}
@@ -150,7 +150,7 @@ func TestPlanProfileSchemaMatrixSeparatesDifferentBaselines(t *testing.T) {
 
 	prepared[2].pairs = slices.Clone(prepared[2].pairs)
 	edits[1](&prepared[2].pairs[0])
-	plan := planProfileSchemaMatrix(prepared)
+	plan := planProfileSchemaMatrix(prepared, 1)
 	if !slices.Equal(plan.sources, []int{0, 0, 2}) {
 		t.Fatalf("sources = %v", plan.sources)
 	}

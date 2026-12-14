@@ -1,0 +1,30 @@
+{
+  "version": "v1alpha1",
+  "pairs": [
+    {
+      "case_id": "recent",
+      "baseline_sql": "SELECT Id, Occurred, Payload FROM Events WHERE Tenant = @tenant AND Occurred >= @cutoff ORDER BY Occurred, Id",
+      "candidate_sql": "SELECT Id, Occurred, Payload FROM Events WHERE Tenant = @tenant AND Occurred >= @cutoff ORDER BY Occurred, Id",
+      "bindings": {
+        "tenant": {
+          "type": {
+            "code": "INT64"
+          },
+          "value": "0"
+        },
+        "cutoff": {
+          "type": {
+            "code": "TIMESTAMP"
+          },
+          "value": "2026-01-01T08:20:00Z"
+        }
+      }
+    },
+    {
+      "case_id": "payload",
+      "baseline_sql": "UPDATE Events SET Payload = 'revised' WHERE Id = 1000",
+      "candidate_sql": "UPDATE Events SET Payload = 'revised' WHERE Id = 1000",
+      "bindings": {}
+    }
+  ]
+}

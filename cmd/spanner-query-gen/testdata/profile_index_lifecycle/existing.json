@@ -1,0 +1,14 @@
+{
+  "version": "v1alpha1",
+  "analyze": true,
+  "seed": [
+    "INSERT INTO Events (Id, Tenant, Occurred, Payload) SELECT n, MOD(n, 50), TIMESTAMP_ADD(TIMESTAMP '2026-01-01T00:00:00Z', INTERVAL n MINUTE), REPEAT('x', 128) FROM UNNEST(GENERATE_ARRAY(1, 1000)) AS n"
+  ],
+  "seed_check": {
+    "sql": "SELECT Id, Tenant, Occurred, Payload FROM Events"
+  },
+  "ddl": [
+    "CREATE TABLE Events ( Id INT64 NOT NULL, Tenant INT64 NOT NULL, Occurred TIMESTAMP NOT NULL, Payload STRING(512) NOT NULL ) PRIMARY KEY (Id)",
+    "CREATE INDEX EventsByTenant ON Events(Tenant)"
+  ]
+}

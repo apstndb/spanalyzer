@@ -137,7 +137,9 @@ func TestIntegrationProfileFixtureMatrixOnOmni(t *testing.T) {
 	}
 	for i, entry := range matrix.Fixtures {
 		inner := entry.Report.(profileSchemaMatrixReport)
-		if inner.Work.BaselineDatabases != 1 || inner.Work.CandidateDatabases != 2 || len(inner.Candidates) != 2 {
+		// The fixture matrix counts the shared runtime once; the nested
+		// matrix borrows it.
+		if inner.Work.Runtimes != 0 || inner.Work.BaselineDatabases != 1 || inner.Work.CandidateDatabases != 2 || len(inner.Candidates) != 2 {
 			t.Fatalf("%s: work %+v", names[i], inner.Work)
 		}
 		for n, candidate := range inner.Candidates {

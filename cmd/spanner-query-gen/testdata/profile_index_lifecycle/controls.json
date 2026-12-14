@@ -1,0 +1,43 @@
+{
+  "version": "v1alpha1",
+  "pairs": [
+    {
+      "case_id": "force-existing",
+      "baseline_sql": "@{OPTIMIZER_VERSION=9} SELECT Id, Occurred, Payload FROM Events WHERE Tenant = @tenant AND Occurred >= @cutoff ORDER BY Occurred, Id",
+      "candidate_sql": "@{OPTIMIZER_VERSION=9} SELECT Id, Occurred, Payload FROM Events@{FORCE_INDEX=EventsByTenant} WHERE Tenant = @tenant AND Occurred >= @cutoff ORDER BY Occurred, Id",
+      "bindings": {
+        "tenant": {
+          "type": {
+            "code": "INT64"
+          },
+          "value": "0"
+        },
+        "cutoff": {
+          "type": {
+            "code": "TIMESTAMP"
+          },
+          "value": "2026-01-01T08:20:00Z"
+        }
+      }
+    },
+    {
+      "case_id": "optimizer",
+      "baseline_sql": "@{OPTIMIZER_VERSION=8} SELECT Id, Occurred, Payload FROM Events WHERE Tenant = @tenant AND Occurred >= @cutoff ORDER BY Occurred, Id",
+      "candidate_sql": "@{OPTIMIZER_VERSION=9} SELECT Id, Occurred, Payload FROM Events WHERE Tenant = @tenant AND Occurred >= @cutoff ORDER BY Occurred, Id",
+      "bindings": {
+        "tenant": {
+          "type": {
+            "code": "INT64"
+          },
+          "value": "0"
+        },
+        "cutoff": {
+          "type": {
+            "code": "TIMESTAMP"
+          },
+          "value": "2026-01-01T08:20:00Z"
+        }
+      }
+    }
+  ]
+}

@@ -1025,6 +1025,8 @@ Usage of spanner-query-gen profile-compare:
         with --baseline-ddl and --candidate-ddl, commit each INSERT, UPDATE or DELETE case once per schema in a fresh fixture database and report CommitStats mutation counts
   -mutation-scenarios string
         with --fixture, --baseline-ddl and --candidate-ddl, JSON Mutation API write and delete scenarios; each commits once per schema in a fresh fixture database and reports CommitStats mutation counts; --capture is then optional
+  -optimizer-statistics-package string
+        with --fixture or --database, optimizer statistics package sent with every PROFILE capture and commit probe; defaults to SPANNER_OPTIMIZER_STATISTICS_PACKAGE, then none; conflicts with a fixture that sets analyze
   -optimizer-version string
         with --fixture or --database, optimizer version sent with every PROFILE capture and commit probe; defaults to SPANNER_OPTIMIZER_VERSION, then the runtime default
   -repeat int
@@ -1095,6 +1097,15 @@ compares caller-supplied fixture identities (`unattested` if missing on
 either capture, `different` if they differ while still emitting metrics).
 Matching rows alone do not establish an identical database snapshot or explain
 a timing difference.
+
+Per-side metrics include `optimizer_version`, `optimizer_statistics_package`,
+`deleted_rows_scanned` for the query and `scans[].deleted_rows` for each scan.
+Read the query total directly. Summing scan counters need not reproduce it.
+A missing value stays `null` and an explicit zero stays zero. Deletion counts
+depend on commit structure. After inserting 1,000 rows in one commit and
+deleting 980 in a second, a full scan on Omni `2026.r4-lts.3` and `2026.r6.1`
+at v9 reported 20 live and 980 deleted rows at both levels. A fixture runs
+its entire seed in one transaction and may show different counts.
 
 ### Batch and live read capture (`--batch` and `--capture`)
 
@@ -1197,7 +1208,8 @@ Use `--warmup N` (default `0`) and `--repeat N` (default `1`) with `profile-comp
 
 For scheduled live capture, each comparison includes `sample_summary` with
 `measured_rounds` and a breakdown for `baseline` and `candidate`. It summarizes
-the measured rounds for `elapsed_time_ms`, `cpu_time_ms`, and `rows_scanned`.
+the measured rounds for `elapsed_time_ms`, `cpu_time_ms`, `rows_scanned`,
+and `deleted_rows_scanned`.
 The raw `samples` still record each run, and the comparison's `baseline` and
 `candidate` metrics still describe the first measured sample.
 
@@ -1206,7 +1218,7 @@ with `min`, `median`, and `max` rendered as exact decimals. A raw `null` is
 missing. Timing strings use an unsigned decimal, one space, and one of `usecs`,
 `msecs`, or `secs`. A decimal point requires digits on both sides. The
 summary converts accepted timings to milliseconds. Bare timing numbers and
-unknown units are invalid. `rows_scanned` accepts nonnegative integer counts.
+unknown units are invalid. Both row counters accept nonnegative integers.
 A measured zero is valid. With no valid samples the three statistics are `null`. For an even
 number of valid observations the median is the average of the middle two.
 The summary excludes warmups. Each side reports `rows_scanned_stability` as
@@ -1217,6 +1229,7 @@ time. A metric is `null` if the baseline was replayed or either series is incomp
 metrics and all measured rounds as the basis for the summary. [Spanner ResultSetStats](https://docs.cloud.google.com/spanner/docs/reference/rest/v1/ResultSetStats)
 
 A backend-omitted `seek_count` remains `null` in the raw scan metrics.
+Only `rows_scanned` has a stability field.
 
 ### Capture a seeded workload on Omni
 
@@ -1228,6 +1241,10 @@ configured. See [attached-database options](#attached-database-options)
 for captures on an existing database.
 The two flags are mutually exclusive. A fixture run fails if
 `SPANNER_EMULATOR_HOST` is set, because it could redirect the client.
+
+Expression-valued `INTERVAL` operands such as `INTERVAL DIV(Id, 5) MINUTE`
+are accepted for inspection in seed DML, seed checks, live queries and
+saved captures. The original SQL goes to Spanner for execution.
 
 Save the schema and parameter-free seed DML as `fixture.json`. Seed statements
 run in one transaction. An optional read-only `seed_check` verifies the same
@@ -1277,6 +1294,36 @@ The CLI sends the requested version through RPC query options for reads, DML
 `PROFILE` and commit probes. The report records the request source and the
 version observed in `PROFILE` statistics. For commit probes it records the
 version sent, because `CommitStats` does not expose the effective version.
+
+For live `profile-compare` captures, request a statistics package with
+`--optimizer-statistics-package`. The flag takes precedence over
+`SPANNER_OPTIMIZER_STATISTICS_PACKAGE`. Without either, no package is pinned.
+The command compares fixed package names case-insensitively and fails
+without a report on a mismatch. The alias `latest` can resolve to a different
+name. Report labels such as `not_pinned` and `per_database` and version
+aliases such as `latest_version` are invalid package selections.
+A flag cannot create a package in a fresh database. The command never runs
+statistics DDL on an attached database.
+
+For a command-owned fixture, set `"analyze": true` at the top level to run
+`ANALYZE` after committing the seed. Keep `seed` for DML. The command compares
+the statistics inventory before and after `ANALYZE`, requires one new
+`analyze_*` package even if `auto_*` appears, and sets `allow_gc=false` before
+requesting it on that database. This mode conflicts with a package flag,
+environment setting or statement hint. Each workload database can take
+several minutes to analyze. Reused baselines keep their original captures
+and packages.
+
+Read `optimizer.requested.statistics_package` and
+`optimizer.effective.statistics_package` in each comparison report. With
+fixture analysis, the requested value is `per_database` and its
+`statistics_package_source` is `fixture_analyze`. The name is recorded in
+`fixture.statistics_package`, or in `schemas.baseline.statistics_package` and
+`schemas.candidate.statistics_package` for schema comparisons. The aggregate
+effective value can be a single name, `mixed` for multiple values or
+`not_recorded` for incomplete evidence. Generated names never cross into
+separate commit or mutation-scenario databases. `CommitStats` cannot confirm
+an effective package.
 
 ### Compare a seeded workload across two DDL schemas
 
@@ -1396,7 +1443,7 @@ Example `v1alpha1` mutation scenarios file (`insert` one row and `delete` a key-
 
 #### Counter and measurement units
 
-Rollback `PROFILE` counters (`rows_scanned`, `cpu_time`, `elapsed_time`, and
+Rollback `PROFILE` counters (`rows_scanned`, `deleted_rows_scanned`, `cpu_time`, `elapsed_time`, and
 affected rows) and `comparisons[].commit_stats` measure distinct things in
 different units. `PROFILE` records statement execution and scan work before
 rollback. `CommitStats` reports the total mutation count of each transaction.
@@ -1483,9 +1530,95 @@ go run ./cmd/spanner-query-gen profile-compare \
 
 For the separate schema-pair or matrix variant, omit `ddl` from each fixture JSON, include a `seed_check`, and pass `--baseline-ddl` alongside one or more `--candidate-ddl` flags.
 
+Shared runtimes count once. In a nested matrix, the parent reports
+`runtime_starts: 1` and each `fixtures[].report.work.runtimes` is `0`.
+A standalone `schema_matrix` reports `work.runtimes: 1`.
+
 - **Isolation and output structure:** All input files are preflighted before starting the runtime. `fixtures[]` preserves flag order with `ordinal`, `fixture_sha256`, and `report`. Each fixture runs on fresh databases released before the next fixture starts; baseline reuse and write-probe caching stay strictly within each fixture, and nested `schema_matrix` `work` counts are scoped to that fixture while top-level `runtime_starts` records the single outer runtime start. Each entry retains a separate report.
 - **Interpreting cross-fixture results:** `comparison_boundary` records that result equivalence is checked within each fixture. Compare scan counts in the context of each dataset, and use each report's capture schedule to interpret timings. On Omni `2026.r4-lts.3` (optimizer version 9) comparing `SELECT Id, Seq, Payload FROM Samples@{FORCE_INDEX=_BASE_TABLE} WHERE Seq > @bound` against `FORCE_INDEX=SamplesBySeq` (`1,000` rows, `@bound = 990`, matching result multisets within each fixture), total query `rows_scanned` (including the `Payload` back-join) was `1000` vs `20` on the sparse fixture (`10` output rows) and `1000` vs `1800` on the dense fixture (`900` output rows).
 - **Workflow prerequisites:** For mixed-SQL classification, distinct result shapes, `ORDER BY` preservation, transaction-scoped mutation counts, and saving CLI reports separately, see [Plan-report investigations](#plan-report-investigations).
+
+### Compare index alternatives across a migration
+
+Run the sequence below from the repository root with Docker and `jq`.
+It writes both reports to a temporary directory and prints its path.
+
+```sh
+(
+  set -eu
+  unset SPANNER_EMULATOR_HOST SPANNER_OPTIMIZER_VERSION SPANNER_OPTIMIZER_STATISTICS_PACKAGE
+  d=cmd/spanner-query-gen/testdata/profile_index_lifecycle
+  out=$(mktemp -d)
+  printf '%s\n' "$out"
+  go build -o "$out/sqg" ./cmd/spanner-query-gen
+  "$out/sqg" profile-compare --fixture "$d/existing.json" \
+    --capture "$d/controls.json" --repeat 2 > "$out/controls.json"
+
+  jq -r '.ddl[] + ";"' "$d/existing.json" > "$out/existing.sql"
+  jq 'del(.ddl)' "$d/existing.json" > "$out/sparse.json"
+  "$out/sqg" profile-compare --optimizer-version 9 \
+    --fixture "$out/sparse.json" --fixture "$d/dense.json" \
+    --baseline-ddl "$out/existing.sql" --candidate-ddl "$d/stored.sql" \
+    --candidate-ddl "$d/overlap.sql" --candidate-ddl "$d/replaced.sql" \
+    --capture "$d/workload.json" --measure-commit-stats \
+    --mutation-scenarios "$d/writes.json" > "$out/schemas.json"
+
+  jq -c --argjson updates 900 --argjson inserts 100 '
+    .fixtures[] | .ordinal as $fixture | .report.candidates[] |
+    (.comparisons[] | select(.case_id == "payload") | .commit_stats) as $update |
+    (.mutation_scenarios[] | select(.case_id == "insert")) as $insert |
+    def mutations($side):
+      $updates * $update[$side].mutation_count +
+      $inserts * $insert[$side].mutation_count;
+    {fixture: $fixture, candidate: .matrix_candidate.ordinal,
+     existing: mutations("baseline"), proposed: mutations("candidate")}
+  ' "$out/schemas.json"
+)
+```
+
+The first command compares v9 with and without `FORCE_INDEX`, then v8 and v9
+without an index hint. Each run uses one snapshot and statistics package.
+In two cold starts on Omni `2026.r4-lts.3` on 2026-12-14, both measured
+rounds returned the same 11 ordered rows for tenant 0 of 50. With 1,000
+events a minute apart and a cutoff at minute 500, v8 and v9 each scanned
+1,000 rows from `Events`. Forcing `EventsByTenant` at v9 read 20 index
+entries and 20 base rows.
+
+The second command compares two tenant distributions (50 and 2 tenants)
+with the same bindings and no index hint at v9. Each workload database gets
+its own statistics package. `stored.sql` adds `Occurred` and `Payload` to
+the existing index as stored columns. `overlap.sql` adds a second index on
+`(Tenant, Occurred) STORING (Payload)`. `replaced.sql` keeps only the new index.
+
+On Spanner Omni `2026.r4-lts.3` at v9, each layout returned the same ordered
+`SELECT` results for a given distribution (11 rows for 50 tenants, 251 for
+2 tenants). These scan counts and `CommitStats` measurements apply to this
+seed and do not predict latency.
+
+| Index layout | Rows scanned, 50 tenants | Rows scanned, 2 tenants | `UPDATE` mutations | Insert mutations | Projected mutations |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Existing | 1,000 | 1,000 | 2 | 5 | 2,300 |
+| Stored columns | 20 | 500 | 4 | 7 | 4,300 |
+| Both indexes | 11 | 251 | 4 | 7 | 4,300 |
+| Replacement | 11 | 251 | 4 | 6 | 4,200 |
+
+The existing layout read `Events`, the stored layout read `EventsByTenant`,
+and both layouts with the new index read `EventsByTime`. Retiring the original
+`(Tenant)` index reduced mutations per insert from 7 to 6. Updates to
+`Payload` alone still cost 4 mutations because the original index never
+stored `Payload`.
+
+The projection weights the measured mutation count per operation by 900
+one-row `Payload` updates and 100 one-row Mutation API inserts per period.
+It assumes separate commits and equivalent rows with distinct insert keys.
+Adjust both frequencies to your workload. Compare each candidate to its
+baseline once, even when the baseline was reused.
+
+Budget for one-time backfill separately. The example measures writes with
+both indexes present and after replacement. It does not simulate a backfill.
+Neither mutation counts nor `AVG_BYTES` measure stored bytes or billing.
+Check the rest of the query mix, uniqueness, dependencies and forced hints
+before deleting an index.
 
 ## Closed SQL choices
 

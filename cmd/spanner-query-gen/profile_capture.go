@@ -286,7 +286,7 @@ func prepareProfilePair(pair profileWorkloadPair, writes bool) (preparedProfileP
 		texts = append(texts, execution.sql)
 	}
 	for i, sql := range texts {
-		statements, err := memefish.ParseStatements("", sql)
+		statements, _, err := parseWithIntervalOperands(sql, memefish.ParseStatements)
 		if err != nil || len(statements) != 1 {
 			return out, errors.New("each capture requires one parseable GoogleSQL statement")
 		}
@@ -342,6 +342,10 @@ type profileCaptureTarget struct {
 	// scanTargets, when known, are the target schema's tables and indexes;
 	// every capture from the target carries them for its scan readings.
 	scanTargets []plancontract.ScanTarget
+	// statisticsPackage is the ANALYZE package this target's database
+	// selected under fixture analyze; captures from it, replayed ones
+	// included, must report it. Empty means the request's package.
+	statisticsPackage string
 }
 
 // executeProfileWorkload captures baselines on targets[0] and candidates on
@@ -382,7 +386,7 @@ func executeProfileWorkload(ctx context.Context, targets [2]profileCaptureTarget
 				}
 				// The recorded optimizer version joins this candidate's
 				// receipt, so a mismatch with the candidate still fails.
-				if err := target.optimizer.observe(profile); err != nil {
+				if err := target.optimizer.observeOn(profile, target.statisticsPackage); err != nil {
 					return nil, err
 				}
 				return profile, nil
@@ -404,7 +408,7 @@ func executeProfileWorkload(ctx context.Context, targets [2]profileCaptureTarget
 				return nil, err
 			}
 			profile.scanTargets = target.scanTargets
-			if err := target.optimizer.observe(profile); err != nil {
+			if err := target.optimizer.observeOn(profile, target.statisticsPackage); err != nil {
 				return nil, err
 			}
 			if side == 0 && recording != nil {

@@ -30,12 +30,12 @@ func TestProfileSampleSummary(t *testing.T) {
 		// Sorted 0.5, 0.75, 1.5, 2000: the even median is (0.75+1.5)/2.
 		`"baseline":{"elapsed_time_ms":{"valid":4,"missing":0,"invalid":0,"min":0.5,"median":1.125,"max":2000},` +
 		`"cpu_time_ms":{"valid":4,"missing":0,"invalid":0,"min":0.25,"median":1,"max":1.25},` +
-		`"rows_scanned":{"valid":4,"missing":0,"invalid":0,"min":10,"median":10.5,"max":12},"rows_scanned_stability":"varied"},` +
+		`"rows_scanned":{"valid":4,"missing":0,"invalid":0,"min":10,"median":10.5,"max":12},"rows_scanned_stability":"varied","deleted_rows_scanned":{"valid":0,"missing":4,"invalid":0,"min":null,"median":null,"max":null}},` +
 		// Sorted 1.25, 2, 3: the odd median is the middle value.
 		`"candidate":{"elapsed_time_ms":{"valid":3,"missing":1,"invalid":0,"min":1.25,"median":2,"max":3},` +
 		// Missing and invalid samples are counted, never read as zero.
 		`"cpu_time_ms":{"valid":0,"missing":3,"invalid":1,"min":null,"median":null,"max":null},` +
-		`"rows_scanned":{"valid":3,"missing":1,"invalid":0,"min":900,"median":900,"max":901},"rows_scanned_stability":"incomplete"},` +
+		`"rows_scanned":{"valid":3,"missing":1,"invalid":0,"min":900,"median":900,"max":901},"rows_scanned_stability":"incomplete","deleted_rows_scanned":{"valid":0,"missing":4,"invalid":0,"min":null,"median":null,"max":null}},` +
 		// The candidate misses one elapsed time and has no valid CPU time, so
 		// neither overlap is asserted.
 		`"timing_overlap":{"elapsed_time_ms":null,"cpu_time_ms":null}}`

@@ -52,7 +52,9 @@ type profileBaselineCaptureReceipt struct {
 	SourceCandidate int    `json:"source_candidate"`
 }
 
-// profileMatrixWork counts what a matrix executed. BaselineDatabases and
+// profileMatrixWork counts what a matrix executed. Runtimes is 1 when the
+// matrix started its runtime and 0 inside a fixture matrix, which counts the
+// shared runtime once in runtime_starts. BaselineDatabases and
 // CandidateDatabases count the seeded databases the PROFILE workload ran
 // against; each commit or scenario probe creates and drops its own database
 // and is counted only as a probe. A replayed baseline adds no baseline work.
@@ -118,6 +120,9 @@ type profileSharedBaseline struct {
 	indexObservation *profileIndexObservation
 	commitCounts     map[string]*int64
 	scenarioCounts   map[string]*int64
+	// statisticsPackage is the baseline database's ANALYZE package under
+	// fixture analyze.
+	statisticsPackage string
 }
 
 func newProfileSharedBaseline() *profileSharedBaseline {
@@ -181,9 +186,10 @@ type profileMatrixPlan struct {
 }
 
 // planProfileSchemaMatrix shares a baseline among candidates with equal
-// baseline keys. The first candidate of each key captures it live.
-func planProfileSchemaMatrix(prepared []preparedProfileSchemaPair) profileMatrixPlan {
-	plan := profileMatrixPlan{sources: make([]int, len(prepared)), work: profileMatrixWork{Runtimes: 1}}
+// baseline keys. The first candidate of each key captures it live. runtimes
+// is 1 when the matrix starts its own runtime and 0 when it borrows one.
+func planProfileSchemaMatrix(prepared []preparedProfileSchemaPair, runtimes int) profileMatrixPlan {
+	plan := profileMatrixPlan{sources: make([]int, len(prepared)), work: profileMatrixWork{Runtimes: runtimes}}
 	firstByKey := map[string]int{}
 	commitsByKey := map[string]map[string]bool{}
 	for i, p := range prepared {
@@ -244,7 +250,7 @@ func captureSchemaProfileComparisons(ctx context.Context, opts profileSchemaPair
 			result = nil
 		}
 	}()
-	return runSchemaProfileComparisons(ctx, pairs, deps, selected)
+	return runSchemaProfileComparisons(ctx, pairs, deps, selected, true)
 }
 
 // prepareSchemaProfileComparisons prepares one schema pair per candidate
@@ -266,8 +272,9 @@ func prepareSchemaProfileComparisons(opts profileSchemaPairOptions, candidates [
 
 // runSchemaProfileComparisons runs prepared candidates on an already
 // selected runtime: one candidate as a schema_pair report, several as a
-// schema_matrix.
-func runSchemaProfileComparisons(ctx context.Context, pairs []preparedProfileSchemaPair, deps profileSeededDeps, selected planReportRuntimeSelection) (any, error) {
+// schema_matrix. ownsRuntime is false when a fixture matrix started the
+// runtime and counts it; the matrix work then reports runtimes 0.
+func runSchemaProfileComparisons(ctx context.Context, pairs []preparedProfileSchemaPair, deps profileSeededDeps, selected planReportRuntimeSelection, ownsRuntime bool) (any, error) {
 	if len(pairs) == 1 {
 		report, err := runProfileSchemaPair(ctx, pairs[0], deps, selected, nil, nil)
 		if err != nil {
@@ -275,9 +282,13 @@ func runSchemaProfileComparisons(ctx context.Context, pairs []preparedProfileSch
 		}
 		return report, nil
 	}
-	plan := planProfileSchemaMatrix(pairs)
+	runtimes := 0
+	if ownsRuntime {
+		runtimes = 1
+	}
+	plan := planProfileSchemaMatrix(pairs, runtimes)
 	report := profileSchemaMatrixReport{Version: "v1alpha1", Mode: profileSchemaMatrixMode, TimingBoundary: profileSchemaMatrixTimingBoundary,
-		Work: profileMatrixWork{Runtimes: 1}, Candidates: make([]profileBatchComparison, 0, len(pairs))}
+		Work: profileMatrixWork{Runtimes: runtimes}, Candidates: make([]profileBatchComparison, 0, len(pairs))}
 	baselines := newProfileBaselineReuse(plan.sources)
 	for i, pair := range pairs {
 		baseline, mode := baselines.acquire(i)
