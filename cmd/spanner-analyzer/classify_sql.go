@@ -2,12 +2,14 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/apstndb/spanalyzer/internal/sqlinspect"
 	"github.com/cloudspannerecosystem/memefish"
 	"github.com/cloudspannerecosystem/memefish/ast"
 	"github.com/cloudspannerecosystem/memefish/token"
@@ -83,14 +85,14 @@ func classifySQLStatements(path, src string) ([]sqlFileStatement, error) {
 	if strings.HasPrefix(src, "\uFEFF") {
 		return nil, fmt.Errorf("%s: SQL input must be UTF-8 without a byte-order mark", path)
 	}
-	nodes, err := memefish.ParseStatements(path, src)
+	// AST positions describe syntax nodes and can omit punctuation consumed by
+	// the parser. Token boundaries preserve the complete statement text.
+	file := &token.File{FilePath: path, Buffer: src}
+	spans, err := sqlStatementSpans(file)
 	if err != nil {
 		return nil, err
 	}
-
-	// AST positions describe syntax nodes and can omit punctuation consumed by
-	// the parser. Token boundaries preserve the complete statement text.
-	spans, err := sqlStatementSpans(&token.File{FilePath: path, Buffer: src})
+	nodes, err := parseSQLFile(file, spans)
 	if err != nil {
 		return nil, err
 	}
@@ -116,6 +118,43 @@ func classifySQLStatements(path, src string) ([]sqlFileStatement, error) {
 		previousStart = start
 	}
 	return statements, nil
+}
+
+// parseSQLFile takes only the statement kinds from the ASTs. Offset reporting
+// and SQL extraction always use the original file's token spans.
+func parseSQLFile(file *token.File, spans []sqlStatementSpan) ([]ast.Statement, error) {
+	nodes, original := memefish.ParseStatements(file.FilePath, file.Buffer)
+	if original == nil {
+		return nodes, nil
+	}
+
+	// Retry one statement at a time. Large seed scripts can have an
+	// expression-valued INTERVAL in every statement.
+	nodes = make([]ast.Statement, len(spans))
+	recovered := false
+	for i, span := range spans {
+		stmt, rewritten, err := sqlinspect.ParseWithIntervalOperands(file.FilePath, file.Buffer[span.start:span.end], memefish.ParseStatement)
+		if err != nil {
+			if !recovered {
+				return nil, original
+			}
+			// A later error still needs the original file's line and column.
+			if list, ok := errors.AsType[memefish.MultiError](err); ok {
+				for _, e := range list {
+					if pos := e.Position; pos != nil {
+						e.Position = file.Position(token.Pos(span.start)+pos.Pos, token.Pos(span.start)+pos.End)
+					}
+				}
+			}
+			return nil, fmt.Errorf("statement %d: %w", i+1, err)
+		}
+		nodes[i] = stmt
+		recovered = recovered || rewritten
+	}
+	if !recovered {
+		return nil, original
+	}
+	return nodes, nil
 }
 
 type sqlStatementSpan struct {

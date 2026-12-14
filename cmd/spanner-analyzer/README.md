@@ -575,10 +575,13 @@ text within that span, including internal comments and string literals.
 Leading or trailing comments, surrounding whitespace, and statement
 terminators are outside the span.
 
-YAML is the default output. The mode performs syntax parsing locally.
-A syntax error anywhere in the file fails the command with a diagnostic.
-Extracted DDL still needs to be applied in dependency order with any external
-prerequisites available.
+YAML is the default output. The mode performs syntax inspection locally without
+type checking or execution, and a syntax error anywhere in the file fails the
+command with a diagnostic and no partial result. Expression-valued single-part
+`INTERVAL` operands such as `INTERVAL n MINUTE` or `INTERVAL DIV(Id, 5) MINUTE`
+are inspected while preserving the original SQL (including internal comments)
+and exact UTF-8 byte offsets. Extracted DDL still needs to be applied in
+dependency order with any external prerequisites available.
 
 ## Mutation counts
 

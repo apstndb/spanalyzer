@@ -117,3 +117,36 @@ func TestClassifySQLFlagsRejectOtherAnalysisInputs(t *testing.T) {
 		t.Fatalf("conflicting flags: %v", err)
 	}
 }
+
+func TestClassifySQLIntervalOperands(t *testing.T) {
+	const ddl = "CREATE TABLE Events (Id INT64 NOT NULL, ts TIMESTAMP) PRIMARY KEY (Id)"
+	const dml = "INSERT INTO Events (Id, ts) SELECT n, TIMESTAMP_ADD(CURRENT_TIMESTAMP(), INTERVAL /* 雪; */ n MINUTE) FROM UNNEST([1,2]) AS n"
+	const query = "SELECT TIMESTAMP_SUB(ts, INTERVAL DIV(Id, 5) MINUTE), TIMESTAMP_ADD(ts, INTERVAL (Id+1) SECOND) FROM Events"
+	src := "-- 雪\r\n" + ddl + ";\r\n  " + dml + "; -- ;\n" + query + ";"
+	got, err := classifySQLStatements("mixed.sql", src)
+	if err != nil || len(got) != 3 {
+		t.Fatalf("classification = %+v, err = %v", got, err)
+	}
+	for i, want := range []sqlFileStatement{
+		{Kind: "ddl", SQL: ddl, Line: 2, Column: 1},
+		{Kind: "dml", SQL: dml, Line: 3, Column: 3},
+		{Kind: "query", SQL: query, Line: 4, Column: 1},
+	} {
+		want.Ordinal = i + 1
+		want.StartByte = strings.Index(src, want.SQL)
+		want.EndByte = want.StartByte + len(want.SQL)
+		if got[i] != want {
+			t.Errorf("statement %d = %+v, want %+v", i+1, got[i], want)
+		}
+	}
+	for _, bad := range []string{
+		"SELECT FROM Events",
+		"SELECT TIMESTAMP_ADD(ts, INTERVAL Id FORTNIGHT) FROM Events",
+		"SELECT INTERVAL CONCAT('1', '') DAY TO SECOND",
+	} {
+		got, err := classifySQLStatements("mixed.sql", src+"\n"+bad)
+		if got != nil || err == nil || !strings.Contains(err.Error(), "mixed.sql:5:") || !strings.Contains(err.Error(), "statement 4") {
+			t.Errorf("bad SQL %q: statements = %v, err = %v", bad, got, err)
+		}
+	}
+}
