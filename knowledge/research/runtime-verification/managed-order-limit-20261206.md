@@ -335,7 +335,9 @@ test database, including cases described in the changed references.
   `FALSE` on a non-tiered control. That check covers hint admission
   and result equality. A spill-policy fixture is needed to measure
   SSD and HDD reads.
-  [Timestamp predicate pushdown](https://docs.cloud.google.com/spanner/docs/sql-best-practices#optimize-timestamp-predicate-pushdown)
+  [Timestamp predicate pushdown](https://docs.cloud.google.com/spanner/docs/sql-best-practices#optimize-timestamp-predicate-pushdown).
+  The [December 7 replay](timestamp-condition-20261207.md) measures rows
+  scanned with a commit timestamp predicate on non-tiered data.
 - The UUID comparison with a string literal and the
   array-of-STRUCT-of-array example succeeded. The typed STRUCT
   constructor with an input alias failed. The locality-group

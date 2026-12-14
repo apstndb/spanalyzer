@@ -2907,6 +2907,8 @@
     "auto-parameter-types-20261207/observations.json": "06855af1be10082ce54f9a17950b6529fbe820e98c31f33998bd0b55b34f0e5b",
     "auto-parameter-types-20261207/proto-before-after.sql": "23f090fc8f16bc503d616a57c66736e5e69e916e10a7b6c8b80cc217b88542af",
     "auto-parameter-types-20261207/type-matrix.tsv": "ffc30c3528f6d293151c887b0aeb08092eba3c0d4e921ce819a57409822db890",
+    "timestamp-condition-20261207/observations.json": "194b5ec0c9256a74dc7071386f023db5d89b1ea1b1d75ed6109bc2717c083cc0",
+    "timestamp-condition-20261207/probe.go.txt": "b0476a54a58fe5416301a526dc54555ca8fe79c99c3af2fba779b23c84451f2b",
     "spanbolt-queue-lifecycle-20261211/feature-comparison.json": "3f412d5a618dc44e63775faeffdd91f0c2fc3b231b44b3ea3e83f7352e7234ed",
     "spanbolt-queue-lifecycle-20261211/observations.json": "b1d697c55ebb81edbcf5a8ad3ab8c8365f0dae62097495835d4231d35371a9f0",
     "spanbolt-queue-lifecycle-20261211/probe.go.txt": "d91ab3d41ef1714923a0cf1797d410e217519a724a96a5b3564627d339bfab5a",
