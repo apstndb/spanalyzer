@@ -37,7 +37,6 @@ const (
 	legacyResearchBaselinePath   = "tools/okf-check/legacy-research-baseline.txt"
 	legacyResearchPlanvocabPath  = "tools/okf-check/legacy-research-planvocab.txt"
 	publicationInventoryPath     = "tools/okf-check/publication-inventory.json"
-	planvocabSourcePath          = "plancontract/planvocab/catalog_source.json"
 	researchRoot                 = "knowledge/research/"
 	researchNoteType             = "Research Note"
 	legacyResearchInitial        = 31
@@ -52,13 +51,6 @@ const (
 //
 //go:embed legacy-research-baseline.txt
 var legacyResearchBaseline string
-
-// legacyResearchMarkdown is the active migration allowlist, not a discovery
-// inventory. It may shrink to zero but must not admit a path outside the
-// immutable baseline.
-//
-//go:embed legacy-research-markdown.txt
-var legacyResearchMarkdown string
 
 // legacyResearchPlanvocab records which initial legacy bodies were hashed
 // planvocab inputs. It stays immutable after a body moves so the migration
@@ -165,6 +157,7 @@ type document struct {
 }
 
 type publicationInventory struct {
+	Transfer      *researchTransfer           `json:"research_transfer,omitempty"`
 	Repository    string                      `json:"repository,omitempty"`
 	SchemaVersion string                      `json:"schema_version"`
 	Entries       []publicationInventoryEntry `json:"entries"`
@@ -187,6 +180,7 @@ type publicationRetiredEntry struct {
 }
 
 type publicationManifest struct {
+	Transfer      *researchTransfer          `json:"research_transfer,omitempty"`
 	SchemaVersion string                     `json:"schema_version"`
 	OKFVersion    string                     `json:"okf_version"`
 	Repository    string                     `json:"repository"`
@@ -246,7 +240,7 @@ func run(args []string) error {
 	checks := map[string]func(string) error{
 		"conformance": checkConformance,
 		"quality":     profile.checkQuality,
-		"assets":      checkAssets,
+		"assets":      profile.checkAssets,
 		"publication": func(root string) error {
 			manifest, err := profile.checkPublication(root, *publicationSourceCommit, *publicationRequireClean)
 			if err != nil {
@@ -352,6 +346,9 @@ func (profile bundleProfile) checkQuality(root string) error {
 	}
 	if err := checkMarkdownInventory(root, documents); err != nil {
 		return err
+	}
+	if profile == codeProfile {
+		return checkResearchBoundary(root)
 	}
 	return profile.checkLegacyResearch(root, documents)
 }
@@ -461,6 +458,7 @@ func (profile bundleProfile) checkPublication(root, sourceCommit string, require
 	if err != nil {
 		return publicationManifest{}, err
 	}
+	manifest.Transfer = retained.Transfer
 	manifest.Retired = retained.Retired
 	return manifest, nil
 }
@@ -535,8 +533,11 @@ func (profile bundleProfile) checkPublicationInventory(candidate publicationInve
 			}
 		}
 	}
+	if err := profile.checkTransfer(retained.Transfer, seen); err != nil {
+		return publicationInventory{}, fmt.Errorf("%s: %w", publicationInventoryPath, err)
+	}
 	if !reflect.DeepEqual(retained.Entries, candidate.Entries) {
-		return publicationInventory{}, fmt.Errorf("%s: active publication identity mismatch; record removed or moved IDs in retired_entries", publicationInventoryPath)
+		return publicationInventory{}, fmt.Errorf("%s: active publication identity mismatch; reconcile the inventory and record retirements", publicationInventoryPath)
 	}
 	return retained, nil
 }
@@ -861,7 +862,7 @@ func checkOptionalTimestamp(documentPath, field, value string) error {
 	return nil
 }
 
-func checkAssets(root string) error {
+func (profile bundleProfile) checkAssets(root string) error {
 	doc, err := readDocument(filepath.Join(root, filepath.FromSlash(assetInventoryPath)), assetInventoryPath)
 	if err != nil {
 		return err
@@ -921,6 +922,9 @@ func checkAssets(root string) error {
 			sort.Strings(ids)
 			return fmt.Errorf("%s: tracked asset %q belongs to multiple families: %s", assetInventoryPath, trackedPath, strings.Join(ids, ", "))
 		}
+	}
+	if profile == codeProfile {
+		return checkResearchBoundary(root)
 	}
 	return checkEvidence(root)
 }
@@ -1086,7 +1090,7 @@ func (profile bundleProfile) checkLegacyResearch(root string, documents map[stri
 	if len(baseline) != legacyResearchInitial {
 		return fmt.Errorf("legacy research baseline has %d paths; want immutable initial count %d", len(baseline), legacyResearchInitial)
 	}
-	active, err := profile.legacyAllowlist(root)
+	active, err := researchAllowlist(root)
 	if err != nil {
 		return err
 	}
@@ -1119,31 +1123,11 @@ func (profile bundleProfile) checkLegacyResearch(root string, documents map[stri
 	if err != nil {
 		return err
 	}
-	currentPlanvocab, err := profile.planvocabEvidence(root)
+	currentPlanvocab, err := researchPlanvocabEvidence(root)
 	if err != nil {
 		return err
 	}
 	return profile.checkLegacyResearchMigrations(root, documents, baseline, allowed, initialPlanvocab, currentPlanvocab, tracked)
-}
-
-func readPlanvocabLocalEvidence(root string) (map[string]struct{}, error) {
-	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(planvocabSourcePath)))
-	if err != nil {
-		return nil, fmt.Errorf("read planvocab source: %w", err)
-	}
-	var source struct {
-		Info struct {
-			LocalEvidence []string `json:"local_evidence"`
-		} `json:"info"`
-	}
-	if err := json.Unmarshal(data, &source); err != nil {
-		return nil, fmt.Errorf("parse %s: %w", planvocabSourcePath, err)
-	}
-	result := make(map[string]struct{}, len(source.Info.LocalEvidence))
-	for _, name := range source.Info.LocalEvidence {
-		result[filepath.ToSlash(name)] = struct{}{}
-	}
-	return result, nil
 }
 
 func (profile bundleProfile) checkLegacyResearchMigrations(

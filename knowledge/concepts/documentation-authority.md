@@ -12,10 +12,10 @@ sources:
     resource: ../../cmd/spanner-query-gen/IMPLEMENTATION_STATUS.md
     title: spanner-query-gen implementation status
   - id: research-index
-    resource: ../../research/README.md
+    resource: https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/research/README.md
     title: spanalyzer legacy research index
   - id: okf-research-index
-    resource: ../research/index.md
+    resource: https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/index.md
     title: spanalyzer OKF research authoring guide
 ---
 
@@ -33,7 +33,7 @@ does not automatically override a canonical behavior surface.
 | Analyzer CLI usage and formats | [Analyzer command guide](../../cmd/spanner-analyzer/README.md) |
 | Generator CLI/configuration | [Query-generator guide](../../cmd/spanner-query-gen/README.md) |
 | Repository checks and runtime selection | [Development guide](../../DEVELOPMENT.md) |
-| Dated engine behavior and changes | [Runtime verification and engine histories](../research/runtime-verification/index.md) |
+| Dated engine behavior and changes | [Runtime verification and engine histories](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/index.md) |
 
 The README routes readers to these bodies. It does not reproduce their full
 examples or serve as an alternate API reference.
@@ -64,10 +64,7 @@ every tracked Markdown file to one of these roles.
 
 An OKF concept may summarize and link canonical material, but it must not copy
 large behavior descriptions or observation tables into a second writable body.
-New research is itself canonical inside the bundle. Use `git mv` when one
-legacy body remains one Research Note; otherwise the source-hashed
-[migration ledger](../references/legacy-research-migrations.md) records its
-split, merge, absorption, executable replacement, or retirement. A wrapper
-copy is never a migration. The `resource` and `sources` fields point to
-material that owns supporting details. This keeps the bundle useful for
-discovery without creating a shadow documentation tree.
+[spanalyzer-research](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/index.md) owns the dated studies,
+their evidence and the [migration ledger](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/references/legacy-research-migrations.md).
+Link an observation to a specific revision there. Keep the executable
+inputs and regression tests for this program in this repository.

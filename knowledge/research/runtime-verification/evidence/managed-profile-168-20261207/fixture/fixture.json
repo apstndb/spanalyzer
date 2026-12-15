@@ -1,1 +1,0 @@
-{"version":"v1alpha1","seed":["INSERT INTO Samples(Id, Seq, Payload) SELECT n, n, 'seed' FROM UNNEST(GENERATE_ARRAY(1,1000)) AS n"],"seed_check":{"sql":"SELECT Id, Seq, Payload FROM Samples"}}

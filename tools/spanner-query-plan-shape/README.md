@@ -527,7 +527,7 @@ bridging, correlated FOR, GQL-native BERNOULLI/RESERVOIR, horizontal
 aggregates, `IS_FIRST` in `RETURN`, direct and edge `FILTER`, quantified
 traversal, and `NEXT` placements, and explicit capability errors.
 See
-[`GQL_SURFACE_OBSERVATIONS_2026-08-11.md`](../../research/spanner-query-plan-shape/GQL_SURFACE_OBSERVATIONS_2026-08-11.md)
+[`GQL_SURFACE_OBSERVATIONS_2026-08-11.md`](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/research/spanner-query-plan-shape/GQL_SURFACE_OBSERVATIONS_2026-08-11.md)
 for the plan and optimizer-version evidence.
 
 Inspect GQL set-operation column propagation independently from the broad
@@ -572,7 +572,7 @@ metadata—and graph PUSH boundaries. Its focused Omni
 test enforces v4/v5 factorization equality changes, ONE_PASS v3/v4, PUSH
 v2/v3, edge BATCH v5/v6, between-path HASH v2/v3, and the v1-v9 plan effects
 that a presence-only manifest cannot express. See
-[`GQL_HINT_VERSION_OBSERVATIONS_2026-08-11.md`](../../research/spanner-query-plan-shape/GQL_HINT_VERSION_OBSERVATIONS_2026-08-11.md).
+[`GQL_HINT_VERSION_OBSERVATIONS_2026-08-11.md`](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/research/spanner-query-plan-shape/GQL_HINT_VERSION_OBSERVATIONS_2026-08-11.md).
 
 Probe generic GoogleSQL grammar surfaces with accepted PLAN shapes or explicit
 runtime/transaction boundaries:
@@ -655,7 +655,7 @@ rewriters, including internal or GoogleSQL-only features that Spanner does not
 expose. The focused Omni test repeats all 33 direct probes for optimizer
 versions 1 through 9 and verifies plan-visible array lowerings, aggregate
 modifier topology, view/control equivalence, and stable error classes. See
-[`REWRITER_SURFACE_OBSERVATIONS_2026-08-12.md`](../../research/spanner-query-plan-shape/REWRITER_SURFACE_OBSERVATIONS_2026-08-12.md).
+[`REWRITER_SURFACE_OBSERVATIONS_2026-08-12.md`](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/research/spanner-query-plan-shape/REWRITER_SURFACE_OBSERVATIONS_2026-08-12.md).
 
 Descriptor-backed GoogleSQL surfaces use a separate selector because Spanner
 must receive the serialized `FileDescriptorSet` with `CREATE PROTO BUNDLE`:
@@ -712,7 +712,7 @@ Condition` on the same Scan. Add `--optimizer-version-matrix` without the
 unprefixed expectation manifest to repeat the 441-plan matrix (49 cases
 across optimizer v1 through v9). The focused Omni integration test checks
 expression text and version boundaries. Earlier observations are recorded in
-[`CONDITION_BOUNDARY_OBSERVATIONS_2026-08-11.md`](../../research/spanner-query-plan-shape/CONDITION_BOUNDARY_OBSERVATIONS_2026-08-11.md).
+[`CONDITION_BOUNDARY_OBSERVATIONS_2026-08-11.md`](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/research/spanner-query-plan-shape/CONDITION_BOUNDARY_OBSERVATIONS_2026-08-11.md).
 
 On Omni 2026.r4-lts.3, both batched and row Apply report `seekable_key_size=2`
 when `SHA256` of an outer column remains in the full-key Seek Condition. The
@@ -774,7 +774,7 @@ controls. Add `--optimizer-version-matrix` without the unprefixed expectation
 manifest to repeat the 248-submission matrix. Exact `Agg` expression types,
 alias plan equality, and finalization outside Aggregate are checked by the
 focused Omni integration test and recorded in
-[`AGGREGATE_FUNCTION_AGG_TYPE_OBSERVATIONS_2026-08-11.md`](../../research/spanner-query-plan-shape/AGGREGATE_FUNCTION_AGG_TYPE_OBSERVATIONS_2026-08-11.md).
+[`AGGREGATE_FUNCTION_AGG_TYPE_OBSERVATIONS_2026-08-11.md`](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/research/spanner-query-plan-shape/AGGREGATE_FUNCTION_AGG_TYPE_OBSERVATIONS_2026-08-11.md).
 
 Probe join-family selection for `INTERSECT` and `EXCEPT`, ALL multiplicity
 restoration, and aggregate implementations of `UNION DISTINCT` and
@@ -803,7 +803,7 @@ not expose. The retained three-input controls also show that separately hinted
 predicates can select Hash and APPLY semi/anti comparisons in one plan, while
 a hint on the second same-level set operator is rejected. Separate NULL-bearing
 result probes use native `IS NOT DISTINCT FROM` comparisons. See
-[`SET_OPERATION_DISTINCT_HINTS_2026-08-04.md`](../../research/spanner-query-plan-shape/SET_OPERATION_DISTINCT_HINTS_2026-08-04.md)
+[`SET_OPERATION_DISTINCT_HINTS_2026-08-04.md`](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/research/spanner-query-plan-shape/SET_OPERATION_DISTINCT_HINTS_2026-08-04.md)
 for the pinned-runtime evidence and rewrite caveats.
 
 Run the populated multi-column and three-input result-equivalence test on the
@@ -817,12 +817,12 @@ go test -tags='integration omni' ./tools/spanner-query-plan-shape \
 ```
 
 See
-[`research/spanner-query-plan-shape/QUERY_EXECUTION_OPERATORS_OBSERVATIONS.md`](../../research/spanner-query-plan-shape/QUERY_EXECUTION_OPERATORS_OBSERVATIONS.md)
+[`research/spanner-query-plan-shape/QUERY_EXECUTION_OPERATORS_OBSERVATIONS.md`](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/research/spanner-query-plan-shape/QUERY_EXECUTION_OPERATORS_OBSERVATIONS.md)
 for the checked Spanner documentation examples, and
-[`research/spanner-query-plan-shape/OPTIMIZER_VERSION_MATRIX_OBSERVATIONS.md`](../../research/spanner-query-plan-shape/OPTIMIZER_VERSION_MATRIX_OBSERVATIONS.md)
+[`research/spanner-query-plan-shape/OPTIMIZER_VERSION_MATRIX_OBSERVATIONS.md`](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/research/spanner-query-plan-shape/OPTIMIZER_VERSION_MATRIX_OBSERVATIONS.md)
 for optimizer-version compact-tree-metadata observations. The prioritized DDL,
 data, query, and hint combinations for still-unobserved shapes are recorded in
-[`research/spanner-query-plan-shape/UNOBSERVED_PLAN_PROBE_MATRIX_2026-07-10.md`](../../research/spanner-query-plan-shape/UNOBSERVED_PLAN_PROBE_MATRIX_2026-07-10.md).
+[`research/spanner-query-plan-shape/UNOBSERVED_PLAN_PROBE_MATRIX_2026-07-10.md`](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/research/spanner-query-plan-shape/UNOBSERVED_PLAN_PROBE_MATRIX_2026-07-10.md).
 
 Analyze custom DDL and SQL:
 

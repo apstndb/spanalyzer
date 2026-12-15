@@ -1,4 +1,0 @@
-{
-  "image": "gcr.io/cloud-spanner-emulator/emulator@sha256:f9212d99a52ee9bf39b6e4b397eab09b90d87327dca7a985110801456b40dc9d",
-  "platform": "linux/amd64"
-}

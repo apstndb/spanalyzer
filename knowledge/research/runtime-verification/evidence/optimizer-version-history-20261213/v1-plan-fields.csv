@@ -1,5 +1,0 @@
-case,relational_nodes_in_plan_order,scan_target,scan_seek_condition,limits,serialize_result_outputs
-eq,Distributed Union / Distributed Union / Serialize Result / Filter Scan / Scan,ByK,($K = 'k01234'),,$Id
-top,Limit / Distributed Union / Serialize Result / Limit / Distributed Union / Scan,ByK,,3 / 3,$Id / $K
-elide,Distributed Union / Distributed Union / Serialize Result / Filter Scan / Scan,Docs,"BETWEEN($Id, 1, 10)",,$Id
-dup,Limit / Distributed Union / Serialize Result / Limit / Distributed Union / Filter Scan / Scan,Docs,"BETWEEN($Id, 1, 10)",3 / 3,$Id / ($G + 1) / ($G + 1)

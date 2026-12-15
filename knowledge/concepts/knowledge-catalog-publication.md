@@ -47,6 +47,12 @@ This matters because a Knowledge Catalog push is an idempotent upsert of all
 current entries, while removing a source document does not delete its former
 Entry automatically.[^knowledge-catalog-okf-blog]
 
+The program inventory lists 107 transferred paths under `research_transfer`.
+Their paths preserve the original Entry IDs in the pinned research revision.
+The program retains 18 active documents. The two repositories maintain
+separate publication inventories. A transfer records ownership only. It
+does not authorize remote deletion, synchronization or reuse of an EntryGroup.
+
 A dirty worktree may run the gate as a publication candidate. Such a candidate
 retains original references and omits document source URLs because no remote
 commit represents its bytes yet. Only a clean, committed tree can produce a

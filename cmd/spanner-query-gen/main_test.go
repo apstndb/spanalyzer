@@ -1487,34 +1487,27 @@ func planContractSummaryStatusForSnippet(evaluationStatus string) string {
 }
 
 func TestObservedNormalizationImpactFamiliesAreKnown(t *testing.T) {
-	path := filepath.Join("..", "..", "research", "spanner-query-plan-shape", "QUERY_EXECUTION_OPERATORS_OBSERVATIONS.md")
-	data, err := os.ReadFile(path)
+	// Keep this regression executable inside the standalone CLI module.
+	// Its fixture records the observed list independently of the current enum.
+	data, err := os.ReadFile("testdata/observed_operator_families.json")
 	if err != nil {
-		t.Fatalf("os.ReadFile(%s) error = %v", path, err)
+		t.Fatal(err)
 	}
-	inImpact := false
-	for _, line := range strings.Split(string(data), "\n") {
-		switch strings.TrimSpace(line) {
-		case "## Normalization Impact":
-			inImpact = true
-			continue
-		case "":
-			continue
-		}
-		if inImpact && strings.HasPrefix(line, "## ") {
-			break
-		}
-		line = strings.TrimSpace(line)
-		if !inImpact || !strings.HasPrefix(line, "- `") {
-			continue
-		}
-		rest := strings.TrimPrefix(line, "- `")
-		family, _, ok := strings.Cut(rest, "`")
-		if !ok {
-			t.Fatalf("malformed normalization impact line: %q", line)
+	var observation struct {
+		Families []string `json:"families"`
+	}
+	if err := json.Unmarshal(data, &observation); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(observation.Families); got != 28 {
+		t.Fatalf("got %d operator families, want all 28 from the normalization study", got)
+	}
+	for i, family := range observation.Families {
+		if i > 0 && family <= observation.Families[i-1] {
+			t.Fatalf("duplicate or unordered family %q", family)
 		}
 		if !planReportKnownOperatorFamily(family) {
-			t.Fatalf("normalization impact family %q is not in planReportKnownOperatorFamilies", family)
+			t.Errorf("normalization impact family %q is not in planReportKnownOperatorFamilies", family)
 		}
 	}
 }

@@ -237,7 +237,7 @@ observation is deliberately retained.
   queue `RECEIVE_<queue>` and `RENEWLEASE_<queue>` routines as
   `TABLE FUNCTION`. These functions belong to their owning objects. The exporter
   rejects queue DDL until it can reconstruct it. See the
-  [managed catalog observation](../knowledge/research/runtime-verification/managed-spanner-queues-20260918.md).
+  [managed catalog observation](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/managed-spanner-queues-20260918.md).
 
 - **Target evidence.** Redacted retained observations live under
   `infoschem/evidence/`: managed captures are timestamp-primary, while Omni and
@@ -246,8 +246,8 @@ observation is deliberately retained.
   capture; no `/tmp` output or modification-time-based `latest` file is an
   authority. Canonical capture commands require `GOWORK=off` and
   `GOFLAGS=-mod=readonly`, so the producer hash closes over the survey module's
-  pinned dependency graph. The dated reports in `docs/` remain historical
-  summaries.
+  pinned dependency graph. The [dated schema reports](https://github.com/apstndb/spanalyzer-research/tree/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/survey/docs)
+  remain historical summaries.
   SPANNER_SYS uses the same target-identity and create-once policy under
   `spannersys/evidence/`; new captures use nested managed or digest/platform
   paths while the two flat v0alpha1 files stay frozen for manifest compatibility.

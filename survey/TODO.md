@@ -1,5 +1,9 @@
 # TODO
 
+## Separate survey reports from executable inputs (2026-12-15)
+
+- [x] Verify the three archived schema reports and pin the handoff links. Preserve the producer manifests, selected captures and original import provenance.
+
 ## Refresh managed transaction statistics (2026-11-30)
 
 - [x] Retain the managed 630-column capture and register the six lock-latency
@@ -12,7 +16,7 @@
 - [x] Recognize the live `VECTOR` index type and preserve round trips for `VECTOR_INDEX` snapshots produced by `FromDDLStatements`.
 - [x] Preserve user-specified vector index options when generating GoogleSQL DDL and omit the three system-optimized tree parameters.
 - [x] Report missing `distance_type` when incomplete catalog rows cannot supply a valid index definition.
-- [x] Compared populated GoogleSQL and PostgreSQL `INDEX_OPTIONS` rows with `GetDatabaseDdl` and reapplied three index definitions per dialect. [Managed measurements](../knowledge/research/runtime-verification/evidence/managed-vector-options-20261120/receipt.json).
+- [x] Compared populated GoogleSQL and PostgreSQL `INDEX_OPTIONS` rows with `GetDatabaseDdl` and reapplied three index definitions per dialect. [Managed measurements](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/evidence/managed-vector-options-20261120/receipt.json).
 
 ## Catalog observation resilience (2026-11-08)
 

@@ -1,0 +1,70 @@
+{
+  "repository": "https://github.com/apstndb/spanalyzer",
+  "revision": "1fa18f6a0215037e0ddf290f91a8abcf079382a2",
+  "inputs": [
+    {
+      "path": "knowledge/research/runtime-verification/spanner-omni-2026.r2.1-beta-managed-plan-comparison-20260824.md",
+      "sha256": "8003a8d02dfafbc33245ea61456f5f4ed020b84bee134c95d075664482a6ce86"
+    },
+    {
+      "path": "research/spanner-query-plan-shape/AGGREGATE_FUNCTION_AGG_TYPE_OBSERVATIONS_2026-08-11.md",
+      "sha256": "7d63a93c9b4ce4b416c1c768eea6fca4acbad45c56010a26b88262056affce94"
+    },
+    {
+      "path": "research/spanner-query-plan-shape/AI_PLAN_OBSERVATIONS_2026-08-13.md",
+      "sha256": "f17dd965ced547ee6f39aeb4253e59d075399c0ef8ce2fb9176efe1b9a5404cb"
+    },
+    {
+      "path": "research/spanner-query-plan-shape/COMPACT_TREE_METADATA_OBSERVATIONS.md",
+      "sha256": "d7666d4ac5207c162f1fba2c2359503f05ba40918572a1eb2a4cee41f212f8fc"
+    },
+    {
+      "path": "research/spanner-query-plan-shape/CONDITION_BOUNDARY_OBSERVATIONS_2026-08-11.md",
+      "sha256": "89c5188eb70e27d0dfb90fe733a3454b3fc19d92086955e5aada359ec9ddea25"
+    },
+    {
+      "path": "research/spanner-query-plan-shape/FACTORIZED_MODE_OBSERVATIONS_2026-08-11.md",
+      "sha256": "3a26b972fee9cd32d523a728c3ad47af9d86132224e9bf8b65e6848de5ef2f39"
+    },
+    {
+      "path": "research/spanner-query-plan-shape/GOOGLESQL_SURFACE_CAPABILITY_OBSERVATIONS_2026-08-11.md",
+      "sha256": "aa1014a5e70e30661469696aede13a7691fc0fd7a1f00e47df029922f47b92c7"
+    },
+    {
+      "path": "research/spanner-query-plan-shape/GQL_HINT_VERSION_OBSERVATIONS_2026-08-11.md",
+      "sha256": "3aaeca00de398f1092b48fc8001da4bf186661044dae664418f09d768f096b38"
+    },
+    {
+      "path": "research/spanner-query-plan-shape/GQL_SURFACE_OBSERVATIONS_2026-08-11.md",
+      "sha256": "390b3fe217e83584107743fc2cf0d0a80ac34b3624cc7fd074835913728d5da8"
+    },
+    {
+      "path": "research/spanner-query-plan-shape/HINT_POSITION_AUDIT_2026-08-04.md",
+      "sha256": "dc0b1452da008ff6bedb0bdc386490789f44d5a075a37e4206a0cc41361eb5db"
+    },
+    {
+      "path": "research/spanner-query-plan-shape/NGRAM_SEARCH_OBSERVATIONS_2026-08-13.md",
+      "sha256": "6cfad88f2cf5cb7f554bc11a9fb36d9e84d0f4956abf61c237526f4a89a9083a"
+    },
+    {
+      "path": "research/spanner-query-plan-shape/OPTIMIZER_V9_REAL_INSTANCE_NOTES_2026-07-28.md",
+      "sha256": "d2bee1058b79dce0a19eae022a8728e3acacb197cae66dd20050468e3d0a9e48"
+    },
+    {
+      "path": "research/spanner-query-plan-shape/PLANVOCAB_INFERENCE_OBSERVATIONS.md",
+      "sha256": "85d15eee69e66b83f85e7c38c8e50dba252ef18981dc3ce189ea71dd554d7341"
+    },
+    {
+      "path": "research/spanner-query-plan-shape/QUERY_EXECUTION_OPERATORS_OBSERVATIONS.md",
+      "sha256": "fd8198c7b41ee50d73fe0b3a96f9ef29c625f903b31a6f4ea061ab9cb339963e"
+    },
+    {
+      "path": "research/spanner-query-plan-shape/REWRITER_SURFACE_OBSERVATIONS_2026-08-12.md",
+      "sha256": "b1fee8971a73398b326d3ac1d4a006b516e7114a482d75c6016598194951d8b7"
+    },
+    {
+      "path": "research/spanner-query-plan-shape/SET_OPERATION_DISTINCT_HINTS_2026-08-04.md",
+      "sha256": "f693a1a32766660ed09f11030a47918bccee3566f4cb656ec16b56f0e95a79ca"
+    }
+  ]
+}

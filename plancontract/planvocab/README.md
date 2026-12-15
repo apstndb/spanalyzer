@@ -11,6 +11,12 @@ Identifier-like metadata is redacted before fingerprinting or logging.
 The generator also mirrors only the PLAN payloads from querygen's raw fixtures
 into `testdata/fixture_plans.json`, so the lightweight module can run its gate
 without depending on an unpublished sibling-module version.
+The [research ledger](research_sources.json) pins the original paths and
+hashes of 16 studies now held by [spanalyzer-research](https://github.com/apstndb/spanalyzer-research).
+The [CLI fixture](../../cmd/spanner-query-gen/testdata/observed_operator_families.json)
+lists the 28 operator families the normalization test exercises. Both
+files are hashed inputs. Regeneration uses this checkout alone.
+
 The `v0alpha1` token intentionally identifies this catalog-specific pre-v1
 format; it is independent of the query generator's `v1alpha` report schemas.
 

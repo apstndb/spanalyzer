@@ -91,7 +91,7 @@ With a secondary index on `(FirstName, LastName)`, the offline estimate is
 narrows it to 2 for `(Ada, Reed)` (index entry unchanged) or 4 for
 `(Ada, Park)` (index entry replaced).
 
-[Managed Spanner CommitStats](knowledge/research/runtime-verification/singers-mutation-count-managed-20261204.md) matched these estimates in four single-row commits, returning counts of 2 and 4.
+[Managed Spanner CommitStats](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/singers-mutation-count-managed-20261204.md) matched these estimates in four single-row commits, returning counts of 2 and 4.
 
 ## Library components
 
@@ -110,15 +110,16 @@ mutation-count preview API. The Go `Example` tests provide runnable API examples
 | Generate Go query code or collect plan reports | [spanner-query-gen guide](cmd/spanner-query-gen/README.md) |
 | Author or evaluate structural plan contracts | [Plan contracts](cmd/spanner-query-gen/PLAN_CONTRACTS.md) and [planvocab](plancontract/planvocab/README.md) |
 | Build, test, or work with pinned runtimes | [Development guide](DEVELOPMENT.md) |
-| Read architecture notes, observations, and research | [Knowledge bundle](knowledge/index.md) |
-| Track engine behavior across versions | [Runtime verification](knowledge/research/runtime-verification/index.md) |
+| Read architecture notes and observations | [Knowledge bundle](knowledge/index.md) |
+| Track engine behavior across versions | [Verification register](https://github.com/apstndb/spanalyzer-research/blob/main/knowledge/references/verification-register.md) and [engine histories](https://github.com/apstndb/spanalyzer-research/blob/main/knowledge/research/runtime-verification/index.md) |
 | Check open work or repository agent guidelines | [TODO](TODO.md) and [AGENTS](AGENTS.md) |
 
 Design documents describe intended architecture, whereas implementation-status
 documents record current gaps; see the
 [documentation authority guide](knowledge/concepts/documentation-authority.md)
-for how they relate. Active research lives under `knowledge/research/`, while
-the [legacy research tree](research/README.md) preserves earlier material.
+for how they relate. [spanalyzer-research](https://github.com/apstndb/spanalyzer-research)
+holds the dated studies and evidence. Building and testing spanalyzer
+requires only this checkout.
 
 ## Modules
 

@@ -78,7 +78,7 @@ manifest reference; an available image tag alone is not runtime verification.
 On Linux arm64, LTS.3 passed all three suites. On r5.2 and r6, query
 generation and schema reconstruction passed, but all 18 remote-function PLAN
 requests returned `Internal` (two inputs, optimizer versions 1–9). The
-[three-image comparison](knowledge/research/runtime-verification/omni-r6-integration-20261202.md)
+[three-image comparison](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/omni-r6-integration-20261202.md)
 includes the SQL and test commands.
 
 These are the checked-in selections, not a live release-discovery result.
@@ -95,11 +95,11 @@ the starting point, not a second detailed manual.
 
 Use the [documentation authority guide](knowledge/concepts/documentation-authority.md)
 to distinguish implemented behavior, intended design, backlog, and evidence.
-New research belongs under `knowledge/research/`; the legacy `research/` tree
-remains historical. Keep engine observations in their
-[chronological histories](knowledge/research/runtime-verification/index.md).
-Retain reproduction inputs and compact measured results; routine full logs
-belong in task scratch or CI artifacts. See the
+Store dated investigations and compact results in
+[spanalyzer-research](https://github.com/apstndb/spanalyzer-research). Its
+[verification register](https://github.com/apstndb/spanalyzer-research/blob/main/knowledge/references/verification-register.md)
+links each topic to its evidence and next check. Use commit-pinned links
+for results and keep executable tests and inputs here. See the
 [evidence lifecycle](knowledge/concepts/evidence-lifecycle.md#minimum-retained-evidence).
 
 When adding or removing Markdown outside the bundle, update the
@@ -117,7 +117,9 @@ for a committed bundle before any separately authorized synchronization.
 
 ### Checking an independent research bundle
 
-An independent research checkout uses the same checker. From a spanalyzer tools directory, pass the research checkout's absolute root explicitly.
+Run `make check` in the research repository to use its pinned tools. To
+test a checker change here against that bundle, set `RESEARCH` to the
+absolute path of the research checkout and run this from `tools/`.
 
 ```sh
 go run ./okf-check --repo-root "$RESEARCH" --repository spanalyzer-research --gate all

@@ -104,7 +104,7 @@ and omits NULL option values.
 When the flag is absent or NULL, inheritance is unknown and a non-NULL option
 value is retained. Groups listed in `Schema.LocalityGroups` survive even when
 they have no explicit options. With option rows alone, a group needs at least
-one row that survives the inheritance check. See the [managed catalog observations](../knowledge/research/runtime-verification/managed-information-schema-is-inherited-rollout-20260916.md).
+one row that survives the inheritance check. See the [managed catalog observations](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/managed-information-schema-is-inherited-rollout-20260916.md).
 
 ### Scalar-expression indexes
 
@@ -356,7 +356,7 @@ Live recovery depends on the backend exposing routine metadata. On November 8,
 2026, the pinned Emulator 1.5.59 executed a named SQL UDF and dependent view but
 returned zero routine rows through `LoadSchema`, so live export omitted that
 function. AST export and Omni LTS2 live export reapplied the same dependency
-successfully. See the [verification note](../knowledge/research/runtime-verification/repository-hardening-20261108.md)
+successfully. See the [verification note](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/repository-hardening-20261108.md)
 for the precise runtime boundary. Dependency ordering cannot recover absent
 metadata; retain source DDL for such objects.
 

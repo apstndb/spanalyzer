@@ -38,7 +38,7 @@ sources:
     resource: https://www.vldb.org/pvldb/vol11/p27-guagliardo.pdf
     title: A Formal Semantics of SQL Queries, Its Validation, and Applications
   - id: runtime-observation
-    resource: ../../research/spanner-query-plan-shape/SET_OPERATION_DISTINCT_HINTS_2026-08-04.md
+    resource: https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/research/spanner-query-plan-shape/SET_OPERATION_DISTINCT_HINTS_2026-08-04.md
     title: spanalyzer set-operation and DISTINCT hint observations
   - id: runtime-probes
     resource: ../../tools/spanner-query-plan-shape/set_operation_distinct_cases.go

@@ -47,10 +47,7 @@ func profileFile(root, name string) ([]byte, error) {
 	return readEvidence(repo, name)
 }
 
-func (profile bundleProfile) legacyAllowlist(root string) (string, error) {
-	if profile == codeProfile {
-		return legacyResearchMarkdown, nil
-	}
+func researchAllowlist(root string) (string, error) {
 	// The frozen inputs travel with the archive. Only the active allowlist
 	// may shrink without a new checker version.
 	for _, item := range []struct{ path, baseline string }{
@@ -69,10 +66,7 @@ func (profile bundleProfile) legacyAllowlist(root string) (string, error) {
 	return string(data), err
 }
 
-func (profile bundleProfile) planvocabEvidence(root string) (map[string]struct{}, error) {
-	if profile == codeProfile {
-		return readPlanvocabLocalEvidence(root)
-	}
+func researchPlanvocabEvidence(root string) (map[string]struct{}, error) {
 	// The archive routes historical claims independently of today's executable catalog.
 	data, err := profileFile(root, researchEvidencePath)
 	if err != nil {

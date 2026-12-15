@@ -1,7 +1,7 @@
 ---
 okf_version: "0.3"
 title: spanalyzer Knowledge
-description: Find spanalyzer documentation and compare measured behavior across managed Spanner, Spanner Omni, and the Spanner Emulator.
+description: Find program documentation, executable evidence, and related engine studies.
 ---
 
 # spanalyzer Knowledge
@@ -20,7 +20,7 @@ For day-to-day use, start with the [library documentation](../doc.go),
 [analyzer command guide](../cmd/spanner-analyzer/README.md),
 [query-generator guide](../cmd/spanner-query-gen/README.md), or
 [development guide](../DEVELOPMENT.md). For measured engine behavior, use the
-[runtime histories](research/runtime-verification/index.md). These remain
+[runtime histories](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/index.md). These remain
 separate from the current implementation contract.
 
 ## Browse by purpose
@@ -30,8 +30,9 @@ separate from the current implementation contract.
   and plan tooling.
 - [Observations](observations/index.md) - curated, non-normative findings tied
   to identified sources and an explicit verification scope.
-- [Research](research/index.md) - canonical authoring guidance for new
-  environment-scoped research notes and migration from the legacy tree.
+- [Research register](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/references/verification-register.md) -
+  dated investigations, engine comparisons and follow-up checks in
+  spanalyzer-research.
 - [References](references/index.md) - role-based inventories of canonical
   Markdown documents and selected knowledge-bearing repository assets that
   remain outside this bundle.
@@ -42,8 +43,6 @@ separate from the current implementation contract.
 - `Documentation Guide`: how to select and interpret repository documentation.
 - `Observation`: non-normative evidence tied to identified sources and a
   specific comparison or verification scope.
-- `Research Note`: environment-scoped probe results, design background, or
-  candidate ideas with explicit provenance and lifecycle metadata.
 - `Reference`: discovery metadata for canonical material and durable routing
   metadata such as historical migration lineage.
 

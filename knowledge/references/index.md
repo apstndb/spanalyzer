@@ -6,6 +6,6 @@
 - [Repository asset inventory](repository-assets.md) - selected schemas,
   observational catalogs, executable evidence, and fixtures grouped without
   treating the entire Git tree as knowledge.
-- [Legacy research migration ledger](legacy-research-migrations.md) -
-  machine-checked disposition and reverse provenance for the frozen legacy
-  research baseline.
+- [Research register](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/references/verification-register.md) -
+  engine studies and the [legacy migration ledger](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/references/legacy-research-migrations.md)
+  in the independent research repository.
