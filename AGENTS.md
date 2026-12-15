@@ -138,10 +138,11 @@ Write dated studies and compact evidence in
 [spanalyzer-research](https://github.com/apstndb/spanalyzer-research). Follow its
 [authoring guide](https://github.com/apstndb/spanalyzer-research/blob/main/knowledge/research/index.md)
 and update the [verification register](https://github.com/apstndb/spanalyzer-research/blob/main/knowledge/references/verification-register.md)
-and relevant runtime histories there. Pin citations from this repository
-to a full research commit. Retain inputs, versions, failure details and
-measurements. Keep bulk logs in task scratch or CI artifacts. Check
-consumers and hashes before retiring evidence. See
+and relevant runtime histories there. Links for navigation or authoring
+may follow `main`. Pin citations for measured results to a full research
+commit. Retain inputs, versions, failure details and measurements.
+Keep bulk logs in task scratch or CI artifacts. Check consumers and hashes
+before retiring evidence. See
 [Evidence lifecycle](knowledge/concepts/evidence-lifecycle.md#minimum-retained-evidence).
 
 When adding or removing tracked Markdown outside the program bundle, update
