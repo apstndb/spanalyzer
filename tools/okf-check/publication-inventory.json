@@ -97,12 +97,6 @@
       "document_kind": "navigation"
     },
     {
-      "entry_id": "references/legacy-research-migrations",
-      "path": "knowledge/references/legacy-research-migrations.md",
-      "parent_entry_id": "references/index",
-      "document_kind": "concept"
-    },
-    {
       "entry_id": "references/repository-assets",
       "path": "knowledge/references/repository-assets.md",
       "parent_entry_id": "references/index",
@@ -113,643 +107,120 @@
       "path": "knowledge/references/repository-documents.md",
       "parent_entry_id": "references/index",
       "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/index",
-      "path": "knowledge/research/index.md",
-      "parent_entry_id": "index",
-      "document_kind": "navigation"
-    },
-    {
-      "entry_id": "research/runtime-verification/catalog-identity-20260906",
-      "path": "knowledge/research/runtime-verification/catalog-identity-20260906.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/cloud-spanner-emulator-1.5.57-source-audit",
-      "path": "knowledge/research/runtime-verification/cloud-spanner-emulator-1.5.57-source-audit.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/cloud-spanner-emulator-1.5.57-verification",
-      "path": "knowledge/research/runtime-verification/cloud-spanner-emulator-1.5.57-verification.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/cloud-spanner-emulator-1.5.60-20261208",
-      "path": "knowledge/research/runtime-verification/cloud-spanner-emulator-1.5.60-20261208.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/cross-engine-comparison-20261005",
-      "path": "knowledge/research/runtime-verification/cross-engine-comparison-20261005.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/cross-engine-doc-delta-20261030",
-      "path": "knowledge/research/runtime-verification/cross-engine-doc-delta-20261030.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/cross-engine-json-and-change-streams-20261010",
-      "path": "knowledge/research/runtime-verification/cross-engine-json-and-change-streams-20261010.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/cross-engine-managed-recheck-20261112",
-      "path": "knowledge/research/runtime-verification/cross-engine-managed-recheck-20261112.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/documentation-delta-review-20261031",
-      "path": "knowledge/research/runtime-verification/documentation-delta-review-20261031.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/documentation-runtime-and-memefish-audit-20261031",
-      "path": "knowledge/research/runtime-verification/documentation-runtime-and-memefish-audit-20261031.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/emulator-gql-ordering-release-bisect-20261031",
-      "path": "knowledge/research/runtime-verification/emulator-gql-ordering-release-bisect-20261031.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/emulator-gql-ordering-root-cause-20261030",
-      "path": "knowledge/research/runtime-verification/emulator-gql-ordering-root-cause-20261030.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/emulator-issue-candidates-20261031",
-      "path": "knowledge/research/runtime-verification/emulator-issue-candidates-20261031.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/emulator-open-issue-runtime-20261030",
-      "path": "knowledge/research/runtime-verification/emulator-open-issue-runtime-20261030.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/emulator/index",
-      "path": "knowledge/research/runtime-verification/emulator/index.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "navigation"
-    },
-    {
-      "entry_id": "research/runtime-verification/finite-sql-choices-20261109",
-      "path": "knowledge/research/runtime-verification/finite-sql-choices-20261109.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/fk-backing-index-predictability-20261112",
-      "path": "knowledge/research/runtime-verification/fk-backing-index-predictability-20261112.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/fk-backing-index-resolution-20261118",
-      "path": "knowledge/research/runtime-verification/fk-backing-index-resolution-20261118.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/fk-enforcement-20261113",
-      "path": "knowledge/research/runtime-verification/fk-enforcement-20261113.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/fk-full-name-analysis-20261113",
-      "path": "knowledge/research/runtime-verification/fk-full-name-analysis-20261113.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/fts-index-choice-and-emulator-1.5.58-20260915",
-      "path": "knowledge/research/runtime-verification/fts-index-choice-and-emulator-1.5.58-20260915.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/googlesql-release-20261202",
-      "path": "knowledge/research/runtime-verification/googlesql-release-20261202.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/googlesql-release-deltas-20261125",
-      "path": "knowledge/research/runtime-verification/googlesql-release-deltas-20261125.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/index",
-      "path": "knowledge/research/runtime-verification/index.md",
-      "parent_entry_id": "research/index",
-      "document_kind": "navigation"
-    },
-    {
-      "entry_id": "research/runtime-verification/inspection-feedback-20261108",
-      "path": "knowledge/research/runtime-verification/inspection-feedback-20261108.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/join-type-method-matrix",
-      "path": "knowledge/research/runtime-verification/join-type-method-matrix.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/json-parser-analyzer-impact-20261010",
-      "path": "knowledge/research/runtime-verification/json-parser-analyzer-impact-20261010.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-column-semantic-options-20260918",
-      "path": "knowledge/research/runtime-verification/managed-column-semantic-options-20260918.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-documentation-delta-revalidation-20261029",
-      "path": "knowledge/research/runtime-verification/managed-documentation-delta-revalidation-20261029.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-documentation-history-and-preflight-20261021",
-      "path": "knowledge/research/runtime-verification/managed-documentation-history-and-preflight-20261021.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-hash-join-20261213",
-      "path": "knowledge/research/runtime-verification/managed-hash-join-20261213.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-information-schema-is-inherited-rollout-20260916",
-      "path": "knowledge/research/runtime-verification/managed-information-schema-is-inherited-rollout-20260916.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-json-comparison-and-change-streams-20261010",
-      "path": "knowledge/research/runtime-verification/managed-json-comparison-and-change-streams-20261010.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-omni-emulator-catalogs-20261125",
-      "path": "knowledge/research/runtime-verification/managed-omni-emulator-catalogs-20261125.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-optimizer-replay-20261213",
-      "path": "knowledge/research/runtime-verification/managed-optimizer-replay-20261213.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-order-limit-20261206",
-      "path": "knowledge/research/runtime-verification/managed-order-limit-20261206.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-placements-and-omni-privileges-20261124",
-      "path": "knowledge/research/runtime-verification/managed-placements-and-omni-privileges-20261124.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-profile-168-20261207",
-      "path": "knowledge/research/runtime-verification/managed-profile-168-20261207.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-profile-181-20261211",
-      "path": "knowledge/research/runtime-verification/managed-profile-181-20261211.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-profile-184-20261212",
-      "path": "knowledge/research/runtime-verification/managed-profile-184-20261212.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-profile-199-20261214",
-      "path": "knowledge/research/runtime-verification/managed-profile-199-20261214.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-profile-schema-20261204",
-      "path": "knowledge/research/runtime-verification/managed-profile-schema-20261204.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-quantified-comparisons-20260921",
-      "path": "knowledge/research/runtime-verification/managed-quantified-comparisons-20260921.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-queue-search-upsert-20261121",
-      "path": "knowledge/research/runtime-verification/managed-queue-search-upsert-20261121.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-release-notes-20260922",
-      "path": "knowledge/research/runtime-verification/managed-release-notes-20260922.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-revalidation-20260925",
-      "path": "knowledge/research/runtime-verification/managed-revalidation-20260925.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-revalidation-20260929",
-      "path": "knowledge/research/runtime-verification/managed-revalidation-20260929.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-revalidation-20261005",
-      "path": "knowledge/research/runtime-verification/managed-revalidation-20261005.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-revalidation-20261007",
-      "path": "knowledge/research/runtime-verification/managed-revalidation-20261007.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-revalidation-20261009",
-      "path": "knowledge/research/runtime-verification/managed-revalidation-20261009.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-revalidation-20261011",
-      "path": "knowledge/research/runtime-verification/managed-revalidation-20261011.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-revalidation-20261105",
-      "path": "knowledge/research/runtime-verification/managed-revalidation-20261105.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-revalidation-20261108",
-      "path": "knowledge/research/runtime-verification/managed-revalidation-20261108.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-revalidation-20261112",
-      "path": "knowledge/research/runtime-verification/managed-revalidation-20261112.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-revalidation-20261127",
-      "path": "knowledge/research/runtime-verification/managed-revalidation-20261127.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-revalidation-and-omni-differences-20261103",
-      "path": "knowledge/research/runtime-verification/managed-revalidation-and-omni-differences-20261103.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-spanner-queues-20260918",
-      "path": "knowledge/research/runtime-verification/managed-spanner-queues-20260918.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-spanner-sys-distribution-columns-rollout-20260916",
-      "path": "knowledge/research/runtime-verification/managed-spanner-sys-distribution-columns-rollout-20260916.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-trial-revalidation-20261023",
-      "path": "knowledge/research/runtime-verification/managed-trial-revalidation-20261023.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed-vector-rebuild-20260919",
-      "path": "knowledge/research/runtime-verification/managed-vector-rebuild-20260919.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/managed/index",
-      "path": "knowledge/research/runtime-verification/managed/index.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "navigation"
-    },
-    {
-      "entry_id": "research/runtime-verification/memefish-origin-audit-20260923",
-      "path": "knowledge/research/runtime-verification/memefish-origin-audit-20260923.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/mixed-disjoint-key-bounds-20261112",
-      "path": "knowledge/research/runtime-verification/mixed-disjoint-key-bounds-20261112.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/mutation-count-20261110",
-      "path": "knowledge/research/runtime-verification/mutation-count-20261110.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/mutation-count-feedback-20261112",
-      "path": "knowledge/research/runtime-verification/mutation-count-feedback-20261112.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/mutation-count-managed-20261110",
-      "path": "knowledge/research/runtime-verification/mutation-count-managed-20261110.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/ndv-index-choice-20261212",
-      "path": "knowledge/research/runtime-verification/ndv-index-choice-20261212.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/omni-large-in-20261212",
-      "path": "knowledge/research/runtime-verification/omni-large-in-20261212.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/omni-optimizer-access-20261213",
-      "path": "knowledge/research/runtime-verification/omni-optimizer-access-20261213.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/omni-optimizer-controls-20261212",
-      "path": "knowledge/research/runtime-verification/omni-optimizer-controls-20261212.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/omni-optimizer-joins-20261212",
-      "path": "knowledge/research/runtime-verification/omni-optimizer-joins-20261212.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/omni-optimizer-patterns-20261213",
-      "path": "knowledge/research/runtime-verification/omni-optimizer-patterns-20261213.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/omni-optimizer-statistics-matrix-20261212",
-      "path": "knowledge/research/runtime-verification/omni-optimizer-statistics-matrix-20261212.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/omni-order-limit-replay-20261206",
-      "path": "knowledge/research/runtime-verification/omni-order-limit-replay-20261206.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/omni-r6-integration-20261202",
-      "path": "knowledge/research/runtime-verification/omni-r6-integration-20261202.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/omni-statistics-lifecycle-20261212",
-      "path": "knowledge/research/runtime-verification/omni-statistics-lifecycle-20261212.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/omni/index",
-      "path": "knowledge/research/runtime-verification/omni/index.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "navigation"
-    },
-    {
-      "entry_id": "research/runtime-verification/optimizer-hints-20261214",
-      "path": "knowledge/research/runtime-verification/optimizer-hints-20261214.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/optimizer-version-history",
-      "path": "knowledge/research/runtime-verification/optimizer-version-history.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/organization",
-      "path": "knowledge/research/runtime-verification/organization.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/plan-report-access-paths-omni-20261108",
-      "path": "knowledge/research/runtime-verification/plan-report-access-paths-omni-20261108.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/plan-summary-omni-lts-20261108",
-      "path": "knowledge/research/runtime-verification/plan-summary-omni-lts-20261108.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/query-advice-index-replacement-20261214",
-      "path": "knowledge/research/runtime-verification/query-advice-index-replacement-20261214.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/queue-mutation-count-managed-20261110",
-      "path": "knowledge/research/runtime-verification/queue-mutation-count-managed-20261110.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/remote-function-endpoints-and-search-branches-20261210",
-      "path": "knowledge/research/runtime-verification/remote-function-endpoints-and-search-branches-20261210.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/repository-hardening-20261108",
-      "path": "knowledge/research/runtime-verification/repository-hardening-20261108.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/research-evidence-retention-20261112",
-      "path": "knowledge/research/runtime-verification/research-evidence-retention-20261112.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/runtime-upgrades-20261108",
-      "path": "knowledge/research/runtime-verification/runtime-upgrades-20261108.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/seek-boundary-controls-20261211",
-      "path": "knowledge/research/runtime-verification/seek-boundary-controls-20261211.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/seek-count-prefix-units-20261129",
-      "path": "knowledge/research/runtime-verification/seek-count-prefix-units-20261129.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/seek-disjoint-intervals-20261201",
-      "path": "knowledge/research/runtime-verification/seek-disjoint-intervals-20261201.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/seek-type-function-atlas-20261202",
-      "path": "knowledge/research/runtime-verification/seek-type-function-atlas-20261202.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/singers-mutation-count-managed-20261204",
-      "path": "knowledge/research/runtime-verification/singers-mutation-count-managed-20261204.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/spanbolt-queue-lifecycle-20261211",
-      "path": "knowledge/research/runtime-verification/spanbolt-queue-lifecycle-20261211.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/spanemuboost-alpha-downstream-20261007",
-      "path": "knowledge/research/runtime-verification/spanemuboost-alpha-downstream-20261007.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/spanner-omni-2026.r2.1-beta-managed-plan-comparison-20260824",
-      "path": "knowledge/research/runtime-verification/spanner-omni-2026.r2.1-beta-managed-plan-comparison-20260824.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/spanner-omni-2026.r2.1-beta-verification",
-      "path": "knowledge/research/runtime-verification/spanner-omni-2026.r2.1-beta-verification.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/spanner-omni-2026.r3-beta-verification",
-      "path": "knowledge/research/runtime-verification/spanner-omni-2026.r3-beta-verification.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/spanner-omni-2026.r4-lts-verification",
-      "path": "knowledge/research/runtime-verification/spanner-omni-2026.r4-lts-verification.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/timestamp-condition-20261207",
-      "path": "knowledge/research/runtime-verification/timestamp-condition-20261207.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/runtime-verification/unnamed-generated-reads-20261203",
-      "path": "knowledge/research/runtime-verification/unnamed-generated-reads-20261203.md",
-      "parent_entry_id": "research/runtime-verification/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/write-analysis/index",
-      "path": "knowledge/research/write-analysis/index.md",
-      "parent_entry_id": "research/index",
-      "document_kind": "navigation"
-    },
-    {
-      "entry_id": "research/write-analysis/mixed-transactions-and-evidence-20261112",
-      "path": "knowledge/research/write-analysis/mixed-transactions-and-evidence-20261112.md",
-      "parent_entry_id": "research/write-analysis/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/write-analysis/mutation-count-alternatives-20261110",
-      "path": "knowledge/research/write-analysis/mutation-count-alternatives-20261110.md",
-      "parent_entry_id": "research/write-analysis/index",
-      "document_kind": "concept"
-    },
-    {
-      "entry_id": "research/write-analysis/mutation-count-reference-audit-20261110",
-      "path": "knowledge/research/write-analysis/mutation-count-reference-audit-20261110.md",
-      "parent_entry_id": "research/write-analysis/index",
-      "document_kind": "concept"
     }
   ],
-  "retired_entries": []
+  "retired_entries": [],
+  "research_transfer": {
+    "repository": "https://github.com/apstndb/spanalyzer-research",
+    "revision": "bb55d33460bcf39caf39e5a7a35653aea38c7bcf",
+    "paths": [
+      "knowledge/references/legacy-research-migrations.md",
+      "knowledge/research/index.md",
+      "knowledge/research/runtime-verification/catalog-identity-20260906.md",
+      "knowledge/research/runtime-verification/cloud-spanner-emulator-1.5.57-source-audit.md",
+      "knowledge/research/runtime-verification/cloud-spanner-emulator-1.5.57-verification.md",
+      "knowledge/research/runtime-verification/cloud-spanner-emulator-1.5.60-20261208.md",
+      "knowledge/research/runtime-verification/cross-engine-comparison-20261005.md",
+      "knowledge/research/runtime-verification/cross-engine-doc-delta-20261030.md",
+      "knowledge/research/runtime-verification/cross-engine-json-and-change-streams-20261010.md",
+      "knowledge/research/runtime-verification/cross-engine-managed-recheck-20261112.md",
+      "knowledge/research/runtime-verification/documentation-delta-review-20261031.md",
+      "knowledge/research/runtime-verification/documentation-runtime-and-memefish-audit-20261031.md",
+      "knowledge/research/runtime-verification/emulator-gql-ordering-release-bisect-20261031.md",
+      "knowledge/research/runtime-verification/emulator-gql-ordering-root-cause-20261030.md",
+      "knowledge/research/runtime-verification/emulator-issue-candidates-20261031.md",
+      "knowledge/research/runtime-verification/emulator-open-issue-runtime-20261030.md",
+      "knowledge/research/runtime-verification/emulator/index.md",
+      "knowledge/research/runtime-verification/finite-sql-choices-20261109.md",
+      "knowledge/research/runtime-verification/fk-backing-index-predictability-20261112.md",
+      "knowledge/research/runtime-verification/fk-backing-index-resolution-20261118.md",
+      "knowledge/research/runtime-verification/fk-enforcement-20261113.md",
+      "knowledge/research/runtime-verification/fk-full-name-analysis-20261113.md",
+      "knowledge/research/runtime-verification/fts-index-choice-and-emulator-1.5.58-20260915.md",
+      "knowledge/research/runtime-verification/googlesql-release-20261202.md",
+      "knowledge/research/runtime-verification/googlesql-release-deltas-20261125.md",
+      "knowledge/research/runtime-verification/index.md",
+      "knowledge/research/runtime-verification/inspection-feedback-20261108.md",
+      "knowledge/research/runtime-verification/join-type-method-matrix.md",
+      "knowledge/research/runtime-verification/json-parser-analyzer-impact-20261010.md",
+      "knowledge/research/runtime-verification/managed-column-semantic-options-20260918.md",
+      "knowledge/research/runtime-verification/managed-documentation-delta-revalidation-20261029.md",
+      "knowledge/research/runtime-verification/managed-documentation-history-and-preflight-20261021.md",
+      "knowledge/research/runtime-verification/managed-hash-join-20261213.md",
+      "knowledge/research/runtime-verification/managed-information-schema-is-inherited-rollout-20260916.md",
+      "knowledge/research/runtime-verification/managed-json-comparison-and-change-streams-20261010.md",
+      "knowledge/research/runtime-verification/managed-omni-emulator-catalogs-20261125.md",
+      "knowledge/research/runtime-verification/managed-optimizer-replay-20261213.md",
+      "knowledge/research/runtime-verification/managed-order-limit-20261206.md",
+      "knowledge/research/runtime-verification/managed-placements-and-omni-privileges-20261124.md",
+      "knowledge/research/runtime-verification/managed-profile-168-20261207.md",
+      "knowledge/research/runtime-verification/managed-profile-181-20261211.md",
+      "knowledge/research/runtime-verification/managed-profile-184-20261212.md",
+      "knowledge/research/runtime-verification/managed-profile-199-20261214.md",
+      "knowledge/research/runtime-verification/managed-profile-schema-20261204.md",
+      "knowledge/research/runtime-verification/managed-quantified-comparisons-20260921.md",
+      "knowledge/research/runtime-verification/managed-queue-search-upsert-20261121.md",
+      "knowledge/research/runtime-verification/managed-release-notes-20260922.md",
+      "knowledge/research/runtime-verification/managed-revalidation-20260925.md",
+      "knowledge/research/runtime-verification/managed-revalidation-20260929.md",
+      "knowledge/research/runtime-verification/managed-revalidation-20261005.md",
+      "knowledge/research/runtime-verification/managed-revalidation-20261007.md",
+      "knowledge/research/runtime-verification/managed-revalidation-20261009.md",
+      "knowledge/research/runtime-verification/managed-revalidation-20261011.md",
+      "knowledge/research/runtime-verification/managed-revalidation-20261105.md",
+      "knowledge/research/runtime-verification/managed-revalidation-20261108.md",
+      "knowledge/research/runtime-verification/managed-revalidation-20261112.md",
+      "knowledge/research/runtime-verification/managed-revalidation-20261127.md",
+      "knowledge/research/runtime-verification/managed-revalidation-and-omni-differences-20261103.md",
+      "knowledge/research/runtime-verification/managed-spanner-queues-20260918.md",
+      "knowledge/research/runtime-verification/managed-spanner-sys-distribution-columns-rollout-20260916.md",
+      "knowledge/research/runtime-verification/managed-trial-revalidation-20261023.md",
+      "knowledge/research/runtime-verification/managed-vector-rebuild-20260919.md",
+      "knowledge/research/runtime-verification/managed/index.md",
+      "knowledge/research/runtime-verification/memefish-origin-audit-20260923.md",
+      "knowledge/research/runtime-verification/mixed-disjoint-key-bounds-20261112.md",
+      "knowledge/research/runtime-verification/mutation-count-20261110.md",
+      "knowledge/research/runtime-verification/mutation-count-feedback-20261112.md",
+      "knowledge/research/runtime-verification/mutation-count-managed-20261110.md",
+      "knowledge/research/runtime-verification/ndv-index-choice-20261212.md",
+      "knowledge/research/runtime-verification/omni-large-in-20261212.md",
+      "knowledge/research/runtime-verification/omni-optimizer-access-20261213.md",
+      "knowledge/research/runtime-verification/omni-optimizer-controls-20261212.md",
+      "knowledge/research/runtime-verification/omni-optimizer-joins-20261212.md",
+      "knowledge/research/runtime-verification/omni-optimizer-patterns-20261213.md",
+      "knowledge/research/runtime-verification/omni-optimizer-statistics-matrix-20261212.md",
+      "knowledge/research/runtime-verification/omni-order-limit-replay-20261206.md",
+      "knowledge/research/runtime-verification/omni-r6-integration-20261202.md",
+      "knowledge/research/runtime-verification/omni-statistics-lifecycle-20261212.md",
+      "knowledge/research/runtime-verification/omni/index.md",
+      "knowledge/research/runtime-verification/optimizer-hints-20261214.md",
+      "knowledge/research/runtime-verification/optimizer-version-history.md",
+      "knowledge/research/runtime-verification/organization.md",
+      "knowledge/research/runtime-verification/plan-report-access-paths-omni-20261108.md",
+      "knowledge/research/runtime-verification/plan-summary-omni-lts-20261108.md",
+      "knowledge/research/runtime-verification/query-advice-index-replacement-20261214.md",
+      "knowledge/research/runtime-verification/queue-mutation-count-managed-20261110.md",
+      "knowledge/research/runtime-verification/remote-function-endpoints-and-search-branches-20261210.md",
+      "knowledge/research/runtime-verification/repository-hardening-20261108.md",
+      "knowledge/research/runtime-verification/research-evidence-retention-20261112.md",
+      "knowledge/research/runtime-verification/runtime-upgrades-20261108.md",
+      "knowledge/research/runtime-verification/seek-boundary-controls-20261211.md",
+      "knowledge/research/runtime-verification/seek-count-prefix-units-20261129.md",
+      "knowledge/research/runtime-verification/seek-disjoint-intervals-20261201.md",
+      "knowledge/research/runtime-verification/seek-type-function-atlas-20261202.md",
+      "knowledge/research/runtime-verification/singers-mutation-count-managed-20261204.md",
+      "knowledge/research/runtime-verification/spanbolt-queue-lifecycle-20261211.md",
+      "knowledge/research/runtime-verification/spanemuboost-alpha-downstream-20261007.md",
+      "knowledge/research/runtime-verification/spanner-omni-2026.r2.1-beta-managed-plan-comparison-20260824.md",
+      "knowledge/research/runtime-verification/spanner-omni-2026.r2.1-beta-verification.md",
+      "knowledge/research/runtime-verification/spanner-omni-2026.r3-beta-verification.md",
+      "knowledge/research/runtime-verification/spanner-omni-2026.r4-lts-verification.md",
+      "knowledge/research/runtime-verification/timestamp-condition-20261207.md",
+      "knowledge/research/runtime-verification/unnamed-generated-reads-20261203.md",
+      "knowledge/research/write-analysis/index.md",
+      "knowledge/research/write-analysis/mixed-transactions-and-evidence-20261112.md",
+      "knowledge/research/write-analysis/mutation-count-alternatives-20261110.md",
+      "knowledge/research/write-analysis/mutation-count-reference-audit-20261110.md"
+    ]
+  }
 }

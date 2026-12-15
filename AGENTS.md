@@ -108,7 +108,7 @@ Keep tests close to the code under test:
 
 When a new Spanner GoogleSQL function appears in documentation or on a
 runtime, add a minimal reproducible SQL case in a new dated batch and link
-it from the runtime index. Follow the [typed function atlas](knowledge/research/runtime-verification/seek-type-function-atlas-20261202.md)
+it from the runtime index. Follow the [typed function atlas](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/seek-type-function-atlas-20261202.md)
 for the function index and evidence format. Where valid, test the function on
 the key and on the bound value. Record the runtime and the operators that own
 the seek, split and residual conditions, or why the case could not run.
@@ -117,7 +117,7 @@ For PLAN and PROFILE comparisons after `ANALYZE`, prefer the per-query
 `optimizer_statistics_package` option with the generated package name.
 Record the effective package from PROFILE query statistics. Use the
 default selection when testing automatic adoption itself. See the
-[selectivity and ANALYZE replay](knowledge/research/runtime-verification/managed-profile-184-20261212.md#unforced-access-paths-and-analyze).
+[selectivity and ANALYZE replay](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/managed-profile-184-20261212.md#unforced-access-paths-and-analyze).
 
 Prefer focused regression tests using small inline DDL. For proto tests, use
 the descriptor fixture at:
@@ -128,39 +128,29 @@ testdata/protos/order_descriptors.pb
 
 ## Documentation Guidelines
 
-The [`knowledge/`](knowledge/index.md) directory is the repository's embedded
-OKF v0.3 bundle. Keep canonical command, design, and status documents at their
-repository-native paths; represent them in OKF through concepts and links
-instead of copying their bodies. Author new substantive research directly
-under [`knowledge/research/<area>/`](knowledge/research/index.md) as `Research Note`
-concepts. The existing [`research/`](research/README.md) tree is a frozen
-legacy store: maintain or migrate its current notes, but do not add new notes
-there. Save Emulator and Spanner Omni verification findings under
-[`knowledge/research/runtime-verification/`](knowledge/research/runtime-verification/index.md),
-with runtime identity and retained evidence. Use `.cursor/handoffs` for
-coordination and links to those notes, not as the canonical result store.
-Retain reproduction inputs and compact dated observations, rather than routine
-build/test logs or redundant full reports; gzip does not change this policy.
-Keep full command logs in task scratch or CI artifacts. Preserve meaningful
-failure details and source/runtime identities, and check consumers and hashes
-before retiring evidence. See [Evidence lifecycle](knowledge/concepts/evidence-lifecycle.md#minimum-retained-evidence).
-When adding or removing tracked Markdown outside the bundle, update
-[`knowledge/references/repository-documents.md`](knowledge/references/repository-documents.md).
-Every non-`index.md` concept inside the bundle must have parseable YAML
-frontmatter with a non-empty `type`, and every concept must be reachable from
-the root `knowledge/index.md` through directory indexes.
+The [`knowledge/`](knowledge/index.md) bundle covers the program. Keep
+commands, design and status documents at their repository-native paths.
+Link them from OKF concepts. Keep reusable probes, regression fixtures,
+survey captures and their producer contracts here. A clean checkout must
+build and test without a sibling repository or network access to research.
 
-Repository policy requires every `Research Note` to declare a non-empty
-`title`, `description`, `tags`, explicit `status`, and at least one `sources`
-entry. Use `generated`, `verified`, credibility signals, and `stale_after` only
-when the corresponding producer, verification event, source fact, or expiry is
-actually known. Use `git mv` when one coherent legacy body remains one
-`Research Note`. Split, merge, absorption, executable replacement, and
-retirement instead require a completed, source-hashed entry in
-[`legacy-research-migrations.md`](knowledge/references/legacy-research-migrations.md).
-In the same change, remove the path from the active legacy allowlist, update
-every inbound link, and disposition any hashed `planvocab` evidence. Never
-leave a duplicate writable body.
+Write dated studies and compact evidence in
+[spanalyzer-research](https://github.com/apstndb/spanalyzer-research). Follow its
+[authoring guide](https://github.com/apstndb/spanalyzer-research/blob/main/knowledge/research/index.md)
+and update the [verification register](https://github.com/apstndb/spanalyzer-research/blob/main/knowledge/references/verification-register.md)
+and relevant runtime histories there. Links for navigation or authoring
+may follow `main`. Pin citations for measured results to a full research
+commit. Retain inputs, versions, failure details and measurements.
+Keep bulk logs in task scratch or CI artifacts. Check consumers and hashes
+before retiring evidence. See
+[Evidence lifecycle](knowledge/concepts/evidence-lifecycle.md#minimum-retained-evidence).
+
+When adding or removing tracked Markdown outside the program bundle, update
+[`knowledge/references/repository-documents.md`](knowledge/references/repository-documents.md).
+Every non-`index.md` concept must have YAML frontmatter with a non-empty
+`type` and be reachable through directory indexes from `knowledge/index.md`.
+Keep the transfer ledger and the frozen legacy baselines in `tools/okf-check`
+intact. The research checkout owns its active inventory.
 
 Non-Markdown discovery is intentionally narrower than repository inventory.
 [`knowledge/references/repository-assets.md`](knowledge/references/repository-assets.md)

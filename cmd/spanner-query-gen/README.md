@@ -44,7 +44,7 @@ five-module layout.
   current implementation intentionally differs from or lags behind the design.
 - [`PLAN_CONTRACTS.md`](PLAN_CONTRACTS.md) documents the current experimental
   `plan-report --contracts` surface.
-- [`../../research/spanner-query-gen/PLAN_CONTRACT_CANDIDATES.md`](../../research/spanner-query-gen/PLAN_CONTRACT_CANDIDATES.md)
+- [`../../research/spanner-query-gen/PLAN_CONTRACT_CANDIDATES.md`](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/research/spanner-query-gen/PLAN_CONTRACT_CANDIDATES.md)
   collects possible future plan contracts from query-optimization practices.
 - [`../../tools/spanner-query-plan-shape`](../../tools/spanner-query-plan-shape)
   is a developer-only Spanner Omni probe for inspecting raw query plan shapes
@@ -266,7 +266,7 @@ go run ./cmd/spanner-query-gen plan-report \
 
 This last command commits the selected fixture writes. The counts are 6 for
 the indexed-key update, 3 for the unrelated-column update and 6 for the partial
-replace on the [recorded LTS execution](../../knowledge/research/runtime-verification/mutation-count-feedback-20261112.md#latest-feedback-and-cli-revalidation).
+replace on the [recorded LTS execution](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/mutation-count-feedback-20261112.md#latest-feedback-and-cli-revalidation).
 The replace target keeps SQL PLAN status `skipped`; its count contract still
 evaluates. These values describe these exact scenarios, not every update or
 replace. Managed, Omni and Emulator evidence remains separately identified in
@@ -821,7 +821,7 @@ alias, for example `COUNT(*) AS total`, including expressions in
 `ARRAY(SELECT AS STRUCT ...)` and the first branch of a `UNION ALL`.
 Spanner drops top-level names beginning with `$` from result metadata.
 `vet`, `generate`, and `check` identify the unnamed field by position. This error cannot be suppressed or downgraded.
-`plan-report` can still inspect the SQL. [Runtime examples](../../knowledge/research/runtime-verification/unnamed-generated-reads-20261203.md).
+`plan-report` can still inspect the SQL. [Runtime examples](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/unnamed-generated-reads-20261203.md).
 
 The same typed Spanner readers (`many`, `one`, and `maybe_one`) also reject
 top-level result shapes that managed Spanner does not return. They report
@@ -1122,7 +1122,7 @@ infer a miss). Missing values stay `null`, explicit zeros stay `0`, and
 `Rows Spooled` is distinct from `Rows Spilled`.
 
 In an offline comparison of 140 raw managed captures from the
-[Hash Join study](../../knowledge/research/runtime-verification/managed-hash-join-20261213.md),
+[Hash Join study](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/managed-hash-join-20261213.md),
 the parser verified 280 scan execution counts, 140 extra-pass counters, 46
 disk and spooled totals, and 21 `query_plan_cached` entries, with no
 `Rows Spilled` reported. At v9 with 24 repeats of the key padding and no

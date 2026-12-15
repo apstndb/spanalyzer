@@ -12,10 +12,10 @@ sources:
     resource: ../../tools/spanner-query-plan-shape/README.md
     title: spanner-query-plan-shape README
   - id: evidence-index
-    resource: ../../research/spanner-query-plan-shape/README.md
+    resource: https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/research/spanner-query-plan-shape/README.md
     title: legacy spanner-query-plan-shape research index
   - id: okf-research-index
-    resource: ../research/index.md
+    resource: https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/index.md
     title: spanalyzer OKF research authoring guide
   - id: planvocab-source
     resource: ../../plancontract/planvocab/catalog_source.json
@@ -51,8 +51,8 @@ structural evidence. It deliberately separates observation from contract:
    surfacing unknown vocabulary instead of silently accepting it. Its reviewed
    source, generated catalog, and schemas are separate assets with explicit
    provenance.[^planvocab-source][^planvocab-catalog][^planvocab-schema][^planvocab-expectations-schema]
-4. [OKF-native research notes](../research/index.md), together with the
-   [legacy plan-shape research](../../research/spanner-query-plan-shape/README.md),
+4. [OKF-native research notes](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/index.md), together with the
+   [legacy plan-shape research](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/research/spanner-query-plan-shape/README.md),
    retain environments, controls, negative results, and interpretation limits.
 5. [OKF observations](../observations/index.md) curate cross-source conclusions
    that are useful beyond a single probe session.

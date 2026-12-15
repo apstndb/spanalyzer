@@ -18,25 +18,25 @@ sources:
     resource: ../../cmd/spanner-query-gen/README.md
     title: Configured writes, scenarios, runtime reports and contracts
   - id: local
-    resource: ../research/runtime-verification/mutation-count-20261110.md
+    resource: https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/mutation-count-20261110.md
     title: Local Omni and Emulator evidence
   - id: managed
-    resource: ../research/runtime-verification/mutation-count-managed-20261110.md
+    resource: https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/mutation-count-managed-20261110.md
     title: Managed ordinary-write verification
   - id: queues
-    resource: ../research/runtime-verification/queue-mutation-count-managed-20261110.md
+    resource: https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/queue-mutation-count-managed-20261110.md
     title: Managed queue matrix and focused follow-up
   - id: integration
-    resource: ../research/runtime-verification/mutation-count-feedback-20261112.md
+    resource: https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/mutation-count-feedback-20261112.md
     title: Shared observed indexes, scenario measurement and latest CLI revalidation
   - id: mixed-transactions
-    resource: ../research/write-analysis/mixed-transactions-and-evidence-20261112.md
+    resource: https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/write-analysis/mixed-transactions-and-evidence-20261112.md
     title: Mixed-transaction integration, remaining uncertainties and evidence retention
   - id: fk-predictability
-    resource: ../research/runtime-verification/fk-backing-index-predictability-20261112.md
+    resource: https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/fk-backing-index-predictability-20261112.md
     title: FK backing-index source and runtime investigation
   - id: disjoint-keys
-    resource: ../research/runtime-verification/mixed-disjoint-key-bounds-20261112.md
+    resource: https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/mixed-disjoint-key-bounds-20261112.md
     title: Disjoint primary-key upper bounds and local mixed-commit controls
 ---
 
@@ -89,14 +89,14 @@ It does not invent generated index names.
 
 | Concern | Retained evidence and present limitation |
 | --- | --- |
-| Insert, update, insert-or-update, replace, delete; partial updates | [Managed ordinary writes](../research/runtime-verification/mutation-count-managed-20261110.md), plus [Omni/API integration](../research/runtime-verification/mutation-count-feedback-20261112.md); observations identify their schema, input and runtime |
-| Index keys, STORING, NULL_FILTERED, FK backing indexes, automatic columns and cascades | [Local comparison](../research/runtime-verification/mutation-count-20261110.md) and [reference audit](../research/write-analysis/mutation-count-reference-audit-20261110.md); unresolved values or fanout preserve intervals/unknown upper bounds |
-| FK nullability, referenced-column order and generated physical names | [November 12 source/runtime investigation](../research/runtime-verification/fk-backing-index-predictability-20261112.md): nullable PKs and reordered composite keys retain an extra-index upper bound; observed shared physical indexes are counted once |
-| Queue Send/Ack, missing messages, payload/key variants, same-key composition, DML and limit probes | [Managed queue matrix](../research/runtime-verification/queue-mutation-count-managed-20261110.md), with the completed 43-attempt follow-up retained separately |
-| Mixed DML and buffered Mutation commits | [Initial integration](../research/write-analysis/mixed-transactions-and-evidence-20261112.md) replays both retained managed observations; the [disjoint-key follow-up](../research/runtime-verification/mixed-disjoint-key-bounds-20261112.md) retains component upper sums for provably disjoint keys on isolated ordinary tables. On unindexed shared tables, two exact component counts now give their exact sum under the same proof. Other related stages remain uncertain. A whole-commit measurement refines only the total |
-| Queue RECEIVE and RENEWLEASE | The queue API and CLI classify these separately; the [managed note](../research/runtime-verification/queue-mutation-count-managed-20261110.md) explains why their query responses do not provide caller CommitStats |
-| Emulator | [Local controls](../research/runtime-verification/mutation-count-20261110.md) execute writes and inspect metadata; unavailable CommitStats do not provide numerical agreement or zero counts |
-| Latest feedback and command integration | [November 12 follow-up](../research/runtime-verification/mutation-count-feedback-20261112.md#latest-feedback-and-cli-revalidation): foundation-versus-main disposition, strict input correction, runnable workflow, fresh runtime and contract results |
+| Insert, update, insert-or-update, replace, delete; partial updates | [Managed ordinary writes](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/mutation-count-managed-20261110.md), plus [Omni/API integration](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/mutation-count-feedback-20261112.md); observations identify their schema, input and runtime |
+| Index keys, STORING, NULL_FILTERED, FK backing indexes, automatic columns and cascades | [Local comparison](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/mutation-count-20261110.md) and [reference audit](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/write-analysis/mutation-count-reference-audit-20261110.md); unresolved values or fanout preserve intervals/unknown upper bounds |
+| FK nullability, referenced-column order and generated physical names | [November 12 source/runtime investigation](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/fk-backing-index-predictability-20261112.md): nullable PKs and reordered composite keys retain an extra-index upper bound; observed shared physical indexes are counted once |
+| Queue Send/Ack, missing messages, payload/key variants, same-key composition, DML and limit probes | [Managed queue matrix](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/queue-mutation-count-managed-20261110.md), with the completed 43-attempt follow-up retained separately |
+| Mixed DML and buffered Mutation commits | [Initial integration](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/write-analysis/mixed-transactions-and-evidence-20261112.md) replays both retained managed observations; the [disjoint-key follow-up](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/mixed-disjoint-key-bounds-20261112.md) retains component upper sums for provably disjoint keys on isolated ordinary tables. On unindexed shared tables, two exact component counts now give their exact sum under the same proof. Other related stages remain uncertain. A whole-commit measurement refines only the total |
+| Queue RECEIVE and RENEWLEASE | The queue API and CLI classify these separately; the [managed note](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/queue-mutation-count-managed-20261110.md) explains why their query responses do not provide caller CommitStats |
+| Emulator | [Local controls](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/mutation-count-20261110.md) execute writes and inspect metadata; unavailable CommitStats do not provide numerical agreement or zero counts |
+| Latest feedback and command integration | [November 12 follow-up](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/mutation-count-feedback-20261112.md#latest-feedback-and-cli-revalidation): foundation-versus-main disposition, strict input correction, runnable workflow, fresh runtime and contract results |
 
 Same-key operations are not generally additive. Arbitrary application commit
 assembly, source-code write discovery and queue internal bookkeeping need their
@@ -105,7 +105,7 @@ The offline mixed API accepts an explicit complete input instead. Mutation
 counts also do not measure transaction bytes, latency,
 contention, DDL backfill cost or future commit success.
 
-See the [implemented strategy comparison](../research/write-analysis/mutation-count-alternatives-20261110.md)
+See the [implemented strategy comparison](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/write-analysis/mutation-count-alternatives-20261110.md)
 for why conditional bounds were selected over a universal scalar, and the
-[integration alternatives](../research/runtime-verification/mutation-count-feedback-20261112.md#alternatives-and-chosen-boundaries)
+[integration alternatives](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/mutation-count-feedback-20261112.md#alternatives-and-chosen-boundaries)
 for observed-index reuse, explicit scenarios and opt-in measurement.

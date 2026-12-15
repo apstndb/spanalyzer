@@ -1611,7 +1611,7 @@ Queue Send/Ack wire messages and queue DML are analyzed through the core API;
 this change does not add queue Send/Ack SDK generation to the `writes` config.
 Queue receive/lease queries explicitly lack caller CommitStats. Unknown internal
 effects remain unknown. The
-[alternatives and integration research](../../knowledge/research/write-analysis/mutation-count-alternatives-20261110.md)
+[alternatives and integration research](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/write-analysis/mutation-count-alternatives-20261110.md)
 retain calibration and upstream-parser boundaries. No new enforcing CI contract
 is introduced by the mutable preview projection.
 

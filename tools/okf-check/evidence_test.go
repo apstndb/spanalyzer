@@ -25,7 +25,7 @@ func TestAssetsGateEvidence(t *testing.T) {
 	})
 	check := func(t *testing.T, wants ...string) {
 		t.Helper()
-		err := run([]string{"--repo-root", root, "--gate", "assets"})
+		err := run([]string{"--repo-root", root, "--gate", "assets", "--repository", "spanalyzer-research"})
 		if len(wants) == 0 {
 			if err != nil {
 				t.Fatal(err)

@@ -2,7 +2,7 @@
 
 This repository is still experimental. This file tracks open follow-up work
 only. Completed items and historical audit trails are archived in
-[`research/archive/RESOLVED_TODO_2026-06-12.md`](research/archive/RESOLVED_TODO_2026-06-12.md)
+[`research/archive/RESOLVED_TODO_2026-06-12.md`](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/research/archive/RESOLVED_TODO_2026-06-12.md)
 and in git history.
 
 ## Long-Term Repository Hardening Backlog
@@ -19,7 +19,7 @@ architecture.
   with one universal folded key. Add creation conflict checks across tables
   and views, honor missing-object errors versus `IF EXISTS`, and review rename,
   index, and synonym bookkeeping while preserving public map compatibility.
-  The [2026-09-06 runtime comparison](knowledge/research/runtime-verification/catalog-identity-20260906.md)
+  The [2026-09-06 runtime comparison](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/catalog-identity-20260906.md)
   reproduces duplicate-name and silent-DROP gaps and records an Emulator/Omni
   difference for ALTER through a synonym; managed-service behavior for that
   difference remains unverified.
@@ -89,22 +89,21 @@ architecture.
 
 ## Analyzer And Catalog
 
-- [ ] **Replay the row-type and function differential across engines.** At
-  `2f8ed3f`, 10 of the 70 queries analyzed locally failed Omni LTS.3 PLAN
-  and seven of those still generated Go code. Preserve the SQL, required DDL
-  and compact outcomes, with dialect and runtime identity. Compare managed,
-  Emulator 1.5.59 and Omni r5.2/r6
-  against LTS.3, distinguishing analyzer rejection, PLAN rejection and
-  returned row metadata. Add the existing direct STRUCT and top-level
-  `SELECT AS VALUE` runtime observations to the
-  [generated-reader note](knowledge/research/runtime-verification/unnamed-generated-reads-20261203.md)
-  alongside its array-subquery controls. Prioritize these controls before adding diagnostics:
-  - Compare `ARRAY_AGG(STRUCT(...))` on empty and populated input with an
-    explicitly typed empty-array fallback using `COALESCE`.
+- [x] **Replay the 70 historical row-type queries on four Omni images.**
+  [December 15 results](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/reverification-20261215.md) include 10 local analyzer
+  successes rejected by PLAN on each image. Current `vet` and `generate`
+  both accepted five of those ten. The same study separates generated
+  reader failures from analysis and PLAN rejection.
+- [ ] **Check the physical schema before introducing diagnostics.** Compare
+  managed and local PLAN, returned metadata and generated reads on the same
+  empty and seeded tables. The managed CTE controls cover only part of the
+  fixture. Keep the SQL and DDL with each outcome.
+  - Contrast `ARRAY_AGG(STRUCT(...))` with an explicitly typed empty-array
+    fallback using `COALESCE` and with an array subquery.
   - Run `ROW_NUMBER` and `SUM` separately and together with identical and
     different window specifications.
-  - Compare a SELECT-list call with each supported context: `SEARCH` in
-    `WHERE`, `PENDING_COMMIT_TIMESTAMP()` in an eligible write, and
+  - Compare SELECT-list calls with `SEARCH` in `WHERE`,
+    `PENDING_COMMIT_TIMESTAMP()` in an eligible write, and
     `APPROX_COSINE_DISTANCE` in a vector-index `ORDER BY ... LIMIT`.
 - Continue comparing native proto/enum analyzer behavior with Cloud Spanner
   and the Cloud Spanner emulator (top-level proto outputs, nested fields,
@@ -119,10 +118,12 @@ architecture.
 
 ## Queue Mutation Counts
 
-- [ ] Revisit scalar-inside-array lease-token binding, redelivery after ACK,
-  malformed tokens and the availability of CommitStats for RECEIVE/RENEWLEASE.
-  Use the [existing queue observations](knowledge/research/write-analysis/mixed-transactions-and-evidence-20261112.md#remaining-known-unknowns-after-document-review)
-  to select controls. A missing caller commit count does not establish zero.
+- [x] [Local queue replay](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/reverification-20261215.md#catalog-and-lease-boundaries)
+  covered scalar-in-array and array bindings, invalid tokens, repeated ACK
+  and bounded receive windows on two Emulator versions and SpanBolt.
+- [ ] Repeat those controls on a matched managed queue. Check whether caller
+  CommitStats expose RECEIVE and RENEWLEASE costs. A missing count leaves
+  the cost unknown. See the [earlier observations](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/write-analysis/mixed-transactions-and-evidence-20261112.md#remaining-known-unknowns-after-document-review).
 
 ## Generated Code Surface
 
@@ -197,7 +198,7 @@ config/output freeze (v1 freeze is deliberately deferred).
   Local Split Union, MiniBatch/RowCount, generic TVFs, join elimination,
   historical spellings, and other operators Omni cannot produce. Use the
   exact DDL/data/query/hint recipes in
-  `research/spanner-query-plan-shape/UNOBSERVED_PLAN_PROBE_MATRIX_2026-07-10.md`
+  [probe matrix](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/research/spanner-query-plan-shape/UNOBSERVED_PLAN_PROBE_MATRIX_2026-07-10.md)
   rather than empty-schema variants for the data-dependent cases.
 - [ ] **Canonicalize operator-tree digests independently of PlanNode numbers.**
   Concrete normalization IDs now change when digest inputs or family semantics
@@ -230,7 +231,7 @@ config/output freeze (v1 freeze is deliberately deferred).
   `ALTER DATABASE` (empty-message InvalidArgument) and does not parse the
   documented `SET DATABASE OPTIONS` syntax, while `version_retention_period`
   applies fine — the gap is the option, not the harness. See
-  `research/spanner-query-gen/PLAN_REPORT_OPERATOR_COVERAGE_2026-06-12.md`.
+  [operator coverage report](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/research/spanner-query-gen/PLAN_REPORT_OPERATOR_COVERAGE_2026-06-12.md).
 
 ## Schema-Aware Plan Rendering (this repo, not spannerplan)
 

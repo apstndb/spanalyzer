@@ -1,2 +1,0 @@
-pyfarmhash==0.5.1
-z3-solver==5.4.1.0

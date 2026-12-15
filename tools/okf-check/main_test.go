@@ -415,25 +415,21 @@ func TestPublicationManifest(t *testing.T) {
 	if manifest.DocumentCount != len(manifest.Documents) || manifest.DocumentCount == 0 {
 		t.Fatalf("document_count = %d, documents = %d", manifest.DocumentCount, len(manifest.Documents))
 	}
+	if err := codeProfile.checkTransfer(manifest.Transfer, nil); err != nil {
+		t.Fatalf("manifest must preserve the research transfer: %v", err)
+	}
 	if !gitObjectIDPattern.MatchString(manifest.SourceCommit) {
 		t.Fatalf("source_commit = %q, want full object ID", manifest.SourceCommit)
 	}
 }
 
-func TestLegacyResearchAllowlist(t *testing.T) {
+func TestLegacyResearchBaseline(t *testing.T) {
 	baseline, err := parseLegacyResearchMarkdown(legacyResearchBaseline)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := len(baseline); got != legacyResearchInitial {
 		t.Fatalf("legacy baseline has %d paths, want %d", got, legacyResearchInitial)
-	}
-	allowed, err := parseLegacyResearchMarkdown(legacyResearchMarkdown)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if unknown := setDifference(allowed, baseline); len(unknown) != 0 {
-		t.Fatalf("legacy allowlist has paths outside baseline: %v", unknown)
 	}
 	planvocab, err := parseLegacyResearchMarkdown(legacyResearchPlanvocab)
 	if err != nil {

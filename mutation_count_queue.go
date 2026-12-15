@@ -15,7 +15,7 @@ import (
 // table conversion can also construct the write-only queue catalog. It never rewrites strings, comments or identifiers and
 // does not register queue TVFs in the ordinary query analyzer. See the write
 // analysis design's upstream constraints section before extending this grammar:
-// knowledge/research/write-analysis/mutation-count-alternatives-20261110.md#upstream-constraints-and-workarounds.
+// https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/write-analysis/mutation-count-alternatives-20261110.md#upstream-constraints-and-workarounds.
 func prepareMutationCountDDL(ddl string) (string, map[token.Pos]bool, error) {
 	lexer := &memefish.Lexer{File: &token.File{Buffer: ddl}}
 	buffer := []byte(ddl)

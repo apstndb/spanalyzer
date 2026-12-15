@@ -46,7 +46,7 @@ Use the canonical documents according to the question being asked:
   for explicit drift between the mutable `v1alpha` implementation and design.
 - [PLAN_CONTRACTS](../../cmd/spanner-query-gen/PLAN_CONTRACTS.md) for the
   external plan-contract format and evaluation semantics.
-- [Query-generator research](../../research/spanner-query-gen/README.md) for
+- [Query-generator research](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/research/spanner-query-gen/README.md) for
   non-normative design background and verification sessions.
 
 The checked-in configuration, plan-report, and plan-contract JSON Schemas are

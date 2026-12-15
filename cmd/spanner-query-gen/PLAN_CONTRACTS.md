@@ -15,7 +15,7 @@ positioning of this whole plan-tooling surface (see the repository README).
 Plan contracts target structural PLAN output only. They do not use PROFILE
 runtime statistics such as rows scanned, rows returned, latency, or CPU. The
 research note
-[`Optimizer Decision Control And Plan Observability`](../../research/spanner-query-plan-shape/OPTIMIZER_DECISION_CONTROL_AND_OBSERVABILITY.md)
+[`Optimizer Decision Control And Plan Observability`](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/research/spanner-query-plan-shape/OPTIMIZER_DECISION_CONTROL_AND_OBSERVABILITY.md)
 tracks which optimizer-version differences and hints are visible enough to be
 PLAN-contract candidates.
 
@@ -657,7 +657,7 @@ contracts:
 
 These optimizer behaviors, verified on Spanner Omni 2026.r1-beta, change what
 a contract actually asserts. Details and reproductions live in
-[`research/spanner-query-gen/PLAN_REPORT_OPERATOR_COVERAGE_2026-06-12.md`](../../research/spanner-query-gen/PLAN_REPORT_OPERATOR_COVERAGE_2026-06-12.md).
+[`research/spanner-query-gen/PLAN_REPORT_OPERATOR_COVERAGE_2026-06-12.md`](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/research/spanner-query-gen/PLAN_REPORT_OPERATOR_COVERAGE_2026-06-12.md).
 
 - **Join elimination can make join-family contracts vacuous.** An INNER JOIN
   backed by declared referential integrity (interleaving, an enforced

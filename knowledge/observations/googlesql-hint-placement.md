@@ -13,7 +13,7 @@ sources:
     resource: ../../analyzer_hint_position_test.go
     title: spanalyzer GoogleSQL frontend hint-position tests
   - id: runtime-audit
-    resource: ../../research/spanner-query-plan-shape/HINT_POSITION_AUDIT_2026-08-04.md
+    resource: https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/research/spanner-query-plan-shape/HINT_POSITION_AUDIT_2026-08-04.md
     title: spanalyzer frontend, Emulator, and Omni hint-position audit
   - id: runtime-cases
     resource: ../../tools/spanner-query-plan-shape/hint_position_cases.go
@@ -29,7 +29,7 @@ normalizes every generic `hint` placement in the reviewed upstream GoogleSQL
 grammar into semantic families. It does not claim that every generic GoogleSQL
 placement or hint key is supported by Cloud Spanner.
 
-For the December 14 [runtime recheck](../research/runtime-verification/optimizer-hints-20261214.md), see the [74 placement controls](../research/runtime-verification/evidence/optimizer-hints-20261214/positions.csv) and [parser mode differences](../research/runtime-verification/evidence/optimizer-hints-20261214/parser-modes.csv). The inventory below retains the August snapshot.
+For the December 14 [runtime recheck](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/optimizer-hints-20261214.md), see the [74 placement controls](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/evidence/optimizer-hints-20261214/positions.csv) and [parser mode differences](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/evidence/optimizer-hints-20261214/parser-modes.csv). The inventory below retains the August snapshot.
 
 ## Provenance and scope
 
@@ -42,7 +42,7 @@ For the December 14 [runtime recheck](../research/runtime-verification/optimizer
 - spanalyzer comparison snapshot:
   `653a014e379daa2941f9eb7164d8df0317bdf6fb`.
 - Runtime evidence is summarized separately in the
-  [hint-position audit](../../research/spanner-query-plan-shape/HINT_POSITION_AUDIT_2026-08-04.md).
+  [hint-position audit](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/research/spanner-query-plan-shape/HINT_POSITION_AUDIT_2026-08-04.md).
 
 The inventory distinguishes four evidence layers:
 

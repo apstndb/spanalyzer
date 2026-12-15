@@ -1,1 +1,0 @@
-{"version":"v1alpha1","cases":[{"case_id":"read-tail","target":"query/BySeq","values":{"seq":"990"}},{"case_id":"update-one","target":"write/Relabel","values":{"Id":"1","Payload":"changed"}}]}

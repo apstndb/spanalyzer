@@ -325,8 +325,7 @@ func (s *mutationCountSchemaModel) potentialManaged(table string) int64 {
 			// Composite referenced keys can also reorder the referencing keys;
 			// only rule that out for an unchanged referenced PK prefix. Other
 			// layouts retain the upper bound until an index snapshot is supplied.
-			// See knowledge/research/runtime-verification/
-			// fk-backing-index-predictability-20261112.md for the runtime evidence.
+			// See https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/fk-backing-index-predictability-20261112.md
 			if covered && len(fk.Columns) > 1 {
 				referenced := s.Tables[strings.ToLower(fk.Referenced)]
 				covered = referenced != nil && mutationPrefixEqual(mutationPrimaryKeys(referenced.Table), fk.ReferenceColumns)

@@ -85,7 +85,7 @@ func analyzeMixedMutationCount(s *mutationCountSchemaModel, dml, buffered []muta
 	// A complete key proof on isolated ordinary tables permits a combined
 	// upper. An exact sum requires exact components and independent index
 	// effects for the calibrated ordinary non-unique index shapes.
-	// See knowledge/research/write-analysis/mixed-transactions-and-evidence-20261112.md.
+	// See https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/write-analysis/mixed-transactions-and-evidence-20261112.md.
 	related := mutationRelatedTables(s, dml)
 	for _, op := range buffered {
 		if !related[strings.ToLower(op.Table)] {

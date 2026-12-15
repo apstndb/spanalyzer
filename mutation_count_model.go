@@ -438,7 +438,7 @@ func classifyMutationCount(r *MutationCountEstimate) {
 
 // mutationTouchedColumns follows dependency edges without evaluating SQL. A
 // virtual column has no base cell, but can be a key or stored index column. See
-// knowledge/research/write-analysis/mutation-count-reference-audit-20261110.md
+// https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/write-analysis/mutation-count-reference-audit-20261110.md
 // for generated/ON UPDATE semantics and the source-backed validation boundary.
 func mutationTouchedColumns(t *mutationCountTableModel, op mutationCountOperation, present bool) map[string]bool {
 	touched := map[string]bool{}

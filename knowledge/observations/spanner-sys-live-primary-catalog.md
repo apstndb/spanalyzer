@@ -158,10 +158,10 @@ that a future managed or Omni release preserves the same surface.
 
 ## Historical navigation
 
-The [runtime index](../research/runtime-verification/index.md) links current
+The [runtime index](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/index.md) links current
 selected investigations and retained historical notes. Separate
-[managed](../research/runtime-verification/managed/index.md),
-[Omni](../research/runtime-verification/omni/index.md) and
-[Emulator](../research/runtime-verification/emulator/index.md) timelines retain
+[managed](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/managed/index.md),
+[Omni](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/omni/index.md) and
+[Emulator](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/emulator/index.md) timelines retain
 observation and correction dates. Appending history does not change the
 selected captures or analyzer projection policy described here.

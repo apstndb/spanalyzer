@@ -625,8 +625,8 @@ Developer-only probes live under `tools/`. For example,
 Spanner Omni through [`spanemuboost`](https://github.com/apstndb/spanemuboost)
 and prints raw query plan node shapes for plan normalization work.
 Existing legacy investigation notes and review archives live under
-[`research/`](../../research/); new substantive research is authored under
-[`knowledge/research/`](../../knowledge/research/index.md). Both are non-normative
+[`research/`](https://github.com/apstndb/spanalyzer-research/tree/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/research); new substantive research is authored under
+[`knowledge/research/`](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/index.md). Both are non-normative
 supporting material rather than the public CLI contract.
 
 The repository includes the Protocol Buffers example from the

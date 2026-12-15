@@ -4,7 +4,7 @@ This is the August 25, 2026 import snapshot. Support statements, "latest"
 comparisons and registry counts in that snapshot describe that date. Current
 conversion boundaries live in [`UNSUPPORTED_DDL.md`](UNSUPPORTED_DDL.md),
 producer guidance in [`AGENTS.md`](AGENTS.md), and later observations in the
-[runtime histories](../knowledge/research/runtime-verification/index.md).
+[runtime histories](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/index.md).
 
 ## Retained in spanalyzer (2026-08-25)
 
@@ -119,17 +119,17 @@ material disagreement requires interpretation.
 
 ## Historical evidence
 
-Later [managed](../knowledge/research/runtime-verification/managed/index.md),
-[Omni](../knowledge/research/runtime-verification/omni/index.md) and
-[Emulator](../knowledge/research/runtime-verification/emulator/index.md)
+Later [managed](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/managed/index.md),
+[Omni](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/omni/index.md) and
+[Emulator](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/emulator/index.md)
 timelines retain dated changes, rechecks and corrections. They do not replace
 the import measurements above or update analyzer selectors implicitly.
 
 The dated Emulator-versus-managed metadata observations are retained in:
 
-- [`docs/spanner-schema-diff-report-20260309.md`](docs/spanner-schema-diff-report-20260309.md)
-- [`docs/spanner-schema-diff-report-20260429.md`](docs/spanner-schema-diff-report-20260429.md)
-- [`docs/spanner-schema-diff-report-20260509.md`](docs/spanner-schema-diff-report-20260509.md)
+- [March 9, 2026 schema report](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/survey/docs/spanner-schema-diff-report-20260309.md)
+- [April 29, 2026 schema report](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/survey/docs/spanner-schema-diff-report-20260429.md)
+- [May 9, 2026 schema report](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/survey/docs/spanner-schema-diff-report-20260509.md)
 
 These reports are historical observations, not current compatibility claims.
 Current code behavior is defined by code, executable tests, and manifests;

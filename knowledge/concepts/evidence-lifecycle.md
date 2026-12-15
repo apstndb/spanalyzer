@@ -77,13 +77,12 @@ managed-primary surface.
 
 ## Runtime investigations
 
-Canonical managed Spanner, Spanner Omni, and Emulator verification findings live in
-[Runtime verification](../research/runtime-verification/index.md). Notes bind
-claims to exact runtime identities, cases and retained results. Existing
-producer captures stay under `survey/`; compact observations and probe source
-may be retained beside a Research Note with artifact hashes and documented
-redactions. Coordination handoffs link to the notes. Recovered historical
-reports remain distinct from direct captures and fresh execution receipts.
+[Runtime verification](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/index.md) in
+spanalyzer-research binds each observation to a runtime, a reproducer and
+dated results. Maintain the timelines and compact evidence there. Producer
+captures, schemas, reusable probes and regression tests stay with the
+program. Cite the exact revision used for a study. Distinguish recovered
+records from new measurements and document any redactions.
 
 ## Minimum retained evidence
 
@@ -109,9 +108,9 @@ When retiring tracked artifacts, first check consumers and hashed provenance.
 Preserve the dated conclusion and failure status, update live links and hash
 manifests, and record the original commit/path with the compact replacement.
 Do not rewrite Git history or retain a dangling path as current evidence. The
-[November 12 integration](../research/write-analysis/mixed-transactions-and-evidence-20261112.md)
+[November 12 integration](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/write-analysis/mixed-transactions-and-evidence-20261112.md)
 applies this policy to redundant mutation-count reports and logs. The
-[historical retention review](../research/runtime-verification/research-evidence-retention-20261112.md)
+[historical retention review](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/research-evidence-retention-20261112.md)
 also covers API metadata, Go test output and duplicate captures. Preserve the
 original acquisition/import hash as historical provenance; record a distinct
 current retained hash and transformation instead of silently replacing the
@@ -152,10 +151,10 @@ This is a reproducibility criterion, not authorization to delete the checkout.
 
 ## Historical navigation
 
-The [runtime index](../research/runtime-verification/index.md) links current
+The [runtime index](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/index.md) links current
 selected investigations and retained historical notes. Separate
-[managed](../research/runtime-verification/managed/index.md),
-[Omni](../research/runtime-verification/omni/index.md) and
-[Emulator](../research/runtime-verification/emulator/index.md) timelines retain
+[managed](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/managed/index.md),
+[Omni](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/omni/index.md) and
+[Emulator](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/emulator/index.md) timelines retain
 observation and correction dates. Appending history does not change the
 selected captures or analyzer projection policy described here.

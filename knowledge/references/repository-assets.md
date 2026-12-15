@@ -20,6 +20,7 @@ asset_families:
     paths:
       - plancontract/planvocab/catalog.json
       - plancontract/planvocab/catalog_source.json
+      - plancontract/planvocab/research_sources.json
       - plancontract/planvocab/testdata/fixture_plans.json
   - id: plan-contract-fixtures
     paths:
@@ -53,6 +54,7 @@ asset_families:
       - tools/spanner-query-plan-shape/testdata/*_expectations.json
   - id: query-generator-fixtures
     paths:
+      - cmd/spanner-query-gen/testdata/observed_operator_families.json
       - cmd/spanner-query-gen/testdata/plan_fixtures/*.json
       - cmd/spanner-query-gen/testdata/profile_compare/*.json
       - cmd/spanner-query-gen/testdata/profile_index_lifecycle/*.json
@@ -107,6 +109,11 @@ generated [`catalog.json`](../../plancontract/planvocab/catalog.json), and the
 generated [`fixture_plans.json`](../../plancontract/planvocab/testdata/fixture_plans.json)
 mirror. The source catalog's `info.local_evidence` list remains the authority
 for hashed catalog provenance; this inventory does not replace it.
+
+[Research source hashes](../../plancontract/planvocab/research_sources.json)
+identify the original studies. The CLI checks the
+[observed operator families](../../cmd/spanner-query-gen/testdata/observed_operator_families.json)
+directly, so tests can run without retrieving historical Markdown.
 
 ## Plan-contract fixtures
 
@@ -174,9 +181,9 @@ point-in-time managed timestamp, or exact Omni platform manifest.
 The [`spanner-query-plan-shape`](../../tools/spanner-query-plan-shape/)
 developer tool retains case selectors, deterministic tests, and structural
 expectation manifests. Together they provide executable evidence for the
-environment-scoped notes authored under [`knowledge/research`](../research/)
+environment-scoped notes authored under [`knowledge/research`](https://github.com/apstndb/spanalyzer-research/tree/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research)
 or retained in the legacy
-[`research/spanner-query-plan-shape`](../../research/spanner-query-plan-shape/)
+[`research/spanner-query-plan-shape`](https://github.com/apstndb/spanalyzer-research/tree/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/research/spanner-query-plan-shape)
 tree.
 
 ## Query-generator fixtures
@@ -206,14 +213,14 @@ upper bound remains unknown; they do not assert a universal Send coefficient.
 
 The experimental [mutation-count lab](../../tools/mutation-count-lab/) retains
 compressed primary local-runtime receipts alongside small wire-input and DDL
-examples. The [runtime note](../research/runtime-verification/mutation-count-20261110.md)
+examples. The [runtime note](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/mutation-count-20261110.md)
 links the producer, identity receipt and derived comparison. Calibration
 fixtures do not independently establish managed-service behavior.
 The [managed fixture](../../testdata/mutation-count/managed-20261110.json.gz)
-and its [dated note](../research/runtime-verification/mutation-count-managed-20261110.md)
+and its [dated note](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/mutation-count-managed-20261110.md)
 retain a separate source, partial-completion boundary and verified cleanup.
 The [expanded queue corpus](../../testdata/mutation-count/managed-queues-20261110.json.gz)
-is separately scoped in its [matrix note](../research/runtime-verification/queue-mutation-count-managed-20261110.md),
+is separately scoped in its [matrix note](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/queue-mutation-count-managed-20261110.md),
 including large successful boundary commits and unavailable query/API statistics.
 These compressed replay inputs are consumed by tests. Redundant full reports
 and ordinary logs follow the [minimum-evidence policy](../concepts/evidence-lifecycle.md#minimum-retained-evidence)

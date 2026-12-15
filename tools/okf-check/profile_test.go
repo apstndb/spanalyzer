@@ -38,8 +38,8 @@ func TestResearchPublicationUsesCheckedInventoryAndRepository(t *testing.T) {
 	if manifest.Repository != want || len(manifest.Documents) != 1 || manifest.Documents[0].SourceURL != prefix+doc || len(manifest.Documents[0].Links) != 1 || manifest.Documents[0].Links[0].Published != prefix+"README.md#start" {
 		t.Fatalf("unexpected manifest: %s", raw)
 	}
-	if _, err := codeProfile.checkPublication(root, "", true); err == nil {
-		t.Fatal("spanalyzer accepted a research inventory")
+	if _, err := codeProfile.checkPublication(root, "", true); err == nil || !strings.Contains(err.Error(), "inventory provenance") {
+		t.Fatalf("expected embedded inventory provenance mismatch, got %v", err)
 	}
 	if _, err := selectProfile("arbitrary"); err == nil {
 		t.Fatal("unknown repository accepted")
@@ -69,16 +69,16 @@ func TestResearchPoliciesUseArchiveFiles(t *testing.T) {
 	writeTestFile(t, root, legacyResearchPlanvocabPath, legacyResearchPlanvocab)
 	const local = "research/a.md\n"
 	writeTestFile(t, root, activeLegacyPath, local)
-	if got, err := researchProfile.legacyAllowlist(root); err != nil || got != local {
+	if got, err := researchAllowlist(root); err != nil || got != local {
 		t.Fatalf("active paths = %q, %v", got, err)
 	}
 	writeTestFile(t, root, legacyResearchBaselinePath, "research/extra.md\n")
-	if _, err := researchProfile.legacyAllowlist(root); err == nil {
+	if _, err := researchAllowlist(root); err == nil {
 		t.Fatal("changed baseline accepted")
 	}
 	writeTestFile(t, root, "research/a.md", "# A")
 	writeTestFile(t, root, researchEvidencePath, `["research/a.md"]`)
-	got, err := researchProfile.planvocabEvidence(root)
+	got, err := researchPlanvocabEvidence(root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestResearchPoliciesUseArchiveFiles(t *testing.T) {
 	}
 	for _, body := range []string{`null`, `[]`, `["research/missing.md"]`, `["research/a.md","research/a.md"]`, `["research/../research/a.md"]`, `["tools/okf-check/legacy-research-baseline.txt"]`} {
 		writeTestFile(t, root, researchEvidencePath, body)
-		if _, err := researchProfile.planvocabEvidence(root); err == nil {
+		if _, err := researchPlanvocabEvidence(root); err == nil {
 			t.Fatalf("accepted %s", body)
 		}
 	}
