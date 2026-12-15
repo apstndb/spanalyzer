@@ -20,6 +20,7 @@ import (
 // target's SQL and parameter types, and the cases file supplies case IDs and
 // binding values.
 type profileConfigInput struct {
+	Extraction                     *extractionEvidence
 	ConfigPath, Catalog, CasesPath string
 }
 
@@ -112,6 +113,17 @@ func profileConfigPairs(input profileConfigInput, baselineDDL, candidateDDL stri
 		}
 		pairs = append(pairs, pair)
 		receipt.Targets = append(receipt.Targets, record)
+	}
+	if input.Extraction != nil {
+		selected := make(map[string]bool, len(receipt.Targets))
+		for _, t := range receipt.Targets {
+			selected[t.TargetID] = true
+		}
+		for _, side := range sides {
+			if err := input.Extraction.checkPlanTargets(side.config, side.plan, selected); err != nil {
+				return nil, nil, err
+			}
+		}
 	}
 	return pairs, receipt, nil
 }

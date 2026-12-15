@@ -58,6 +58,7 @@ type profileCommitProbe struct {
 }
 
 type profileSchemaPairOptions struct {
+	Extraction                *extractionEvidence
 	FixturePath, WorkloadPath string
 	BaselineDDL, CandidateDDL string
 	Schedule                  *profileSchedule
@@ -156,7 +157,9 @@ func prepareProfileSchemaPair(opts profileSchemaPairOptions) (preparedProfileSch
 	var pairs []preparedProfilePair
 	var configReceipt *profileConfigReceipt
 	if opts.Config != nil {
-		if pairs, configReceipt, err = profileConfigPairs(*opts.Config, opts.BaselineDDL, opts.CandidateDDL); err != nil {
+		input := *opts.Config
+		input.Extraction = opts.Extraction
+		if pairs, configReceipt, err = profileConfigPairs(input, opts.BaselineDDL, opts.CandidateDDL); err != nil {
 			return preparedProfileSchemaPair{}, err
 		}
 	} else if opts.WorkloadPath != "" {
@@ -165,6 +168,11 @@ func prepareProfileSchemaPair(opts profileSchemaPairOptions) (preparedProfileSch
 			return preparedProfileSchemaPair{}, err
 		}
 		if pairs, err = readProfileWorkload(data, true); err != nil {
+			return preparedProfileSchemaPair{}, err
+		}
+	}
+	if opts.Config == nil {
+		if err := opts.Extraction.checkWorkload(pairs); err != nil {
 			return preparedProfileSchemaPair{}, err
 		}
 	}
@@ -422,6 +430,7 @@ func runProfileSchemaPair(ctx context.Context, prepared preparedProfileSchemaPai
 	report.Runtime = &identity
 	report.Optimizer = observer.schemaReceipt(eligible > 0)
 	report.Config = configReceipt
+	report.Extraction = opts.Extraction
 	report.Schemas = &receipts
 	setup.SeedCheck = &seed
 	report.Fixture = setup

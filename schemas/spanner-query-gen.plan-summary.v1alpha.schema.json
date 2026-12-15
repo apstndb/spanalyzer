@@ -3242,6 +3242,12 @@
               }
             ],
             "properties": {
+              "commit": {
+                "description": "Full source commit ID.",
+                "minLength": 1,
+                "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$",
+                "type": "string"
+              },
               "fidelity": {
                 "description": "Caller-declared fidelity.",
                 "enum": [
@@ -3268,6 +3274,11 @@
                 ],
                 "type": "object"
               },
+              "permalink": {
+                "description": "Caller-declared HTTPS link pinned to a source commit.",
+                "minLength": 1,
+                "type": "string"
+              },
               "reason": {
                 "description": "Extraction note.",
                 "minLength": 1,
@@ -3282,6 +3293,11 @@
                 "description": "Digest of the report SQL.",
                 "minLength": 1,
                 "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "symbol": {
+                "description": "Caller-declared symbol.",
+                "minLength": 1,
                 "type": "string"
               },
               "target_id": {

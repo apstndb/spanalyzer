@@ -29,7 +29,7 @@ queries:
     struct: ValueRow
 `)
 	digest := planReportDigest("SELECT 1 AS value")
-	manifest := fmt.Sprintf(`{"version":"v1alpha1","origins":[{"target_id":"query/Q","sql_sha256":"%s","source":"pkg/store.go","lines":{"start":3,"end":8},"fidelity":"substituted","reason":"dynamic ordering"}],"unanalysed":[{"source":"pkg/missing.go","reason":"unknown branches"}]}`, digest)
+	manifest := fmt.Sprintf(`{"version":"v1alpha1","origins":[{"target_id":"query/Q","sql_sha256":"%s","source":"pkg/store.go","lines":{"start":3,"end":8},"fidelity":"substituted","symbol":"Repo.Select","commit":"0123456789abcdef0123456789abcdef01234567","permalink":"https://example.org/repo/blob/0123456789abcdef0123456789abcdef01234567/pkg/store.go#L3","original_sql":"SELECT dynamicProjection","reason":"dynamic ordering"}],"unanalysed":[{"source":"pkg/missing.go","reason":"unknown branches"}]}`, digest)
 	path := filepath.Join(dir, "extraction.json")
 	writeTestFile(t, path, manifest)
 	for _, opts := range [][]string{{"--output", "json"}, {"--summary", "--output", "json"}, {"--output", "yaml"}, {"--output", "markdown"}} {
@@ -44,10 +44,13 @@ queries:
 		if err := run(append(args, "--extraction-manifest", "extraction.json"), &out, &bytes.Buffer{}); err != nil {
 			t.Fatal(err)
 		}
-		for _, s := range []string{"pkg/store.go", "unknown branches", "query/Q", "substituted", "skipped"} {
+		for _, s := range []string{"Repo.Select", "0123456789abcdef0123456789abcdef01234567", "example.org", "pkg/store.go", "unknown branches", "query/Q", "substituted", "skipped"} {
 			if !strings.Contains(out.String(), s) {
 				t.Errorf("missing %q", s)
 			}
+		}
+		if strings.Contains(out.String(), "dynamicProjection") == (opts[0] == "--summary") {
+			t.Fatal("wrong source SQL visibility")
 		}
 		if !strings.Contains(out.String(), planReportDigest(manifest)) {
 			t.Fatal("missing manifest digest")
@@ -71,6 +74,15 @@ queries:
 		}
 	}
 	for _, invalid := range []string{
+		strings.Replace(manifest, "0123456789abcdef0123456789abcdef01234567", strings.Repeat("f", 40), 1),
+		strings.ReplaceAll(manifest, "0123456789abcdef0123456789abcdef01234567", "main"),
+		strings.Replace(manifest, "https://", "http://", 1),
+		strings.Replace(manifest, "https://", "https://secret@example.com/", 1),
+		strings.Replace(manifest, "Repo.Select", "  ", 1),
+		strings.Replace(manifest, `"symbol":`, `"ſymbol":"Other","symbol":`, 1),
+		strings.Replace(manifest, "substituted", "verbatim", 1),
+		strings.Replace(manifest, `"Repo.Select"`, `null`, 1),
+		strings.Replace(manifest, `"symbol":`, `"symbol":"Other","symbol":`, 1),
 		strings.Replace(manifest, `"unanalysed":`, `"unanalysed":[],"unanalysed":`, 1),
 		strings.Replace(manifest, `"source":`, `"Source":"elsewhere","source":`, 1),
 		strings.Replace(manifest, `"start":3`, `"start":2,"start":3`, 1),
@@ -127,7 +139,7 @@ func TestExtractionEnumeratedVariantsAndUnanalysedSources(t *testing.T) {
 	m.Unanalysed = []sourceGap{{sourceLocation: sourceLocation{Source: "app/orders.go"}, Reason: "runtime branch"}}
 	m.Unanalysed = append(m.Unanalysed, m.Unanalysed[0])
 	check(true)
-	gaps := extractionSchema()["properties"].(map[string]any)["unanalysed"].(map[string]any)
+	gaps := extractionSchema(false)["properties"].(map[string]any)["unanalysed"].(map[string]any)
 	if gaps["uniqueItems"] == true {
 		t.Fatal("schema rejects identical unanalysed entries")
 	}

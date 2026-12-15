@@ -232,7 +232,7 @@ func planReportJSONSchema() map[string]interface{} {
 			},
 		}},
 		"properties": map[string]interface{}{
-			"extraction":              extractionSchema(),
+			"extraction":              extractionSchema(false),
 			"report_version":          map[string]interface{}{"const": planReportVersionV1Alpha, "description": "Plan-report output format version."},
 			"status":                  enumSchema([]interface{}{planReportStatusOK, planReportStatusNoTargets}, "Artifact production status. This does not mean every query target was successfully planned; use target_summary and queries[].status for target-level success."),
 			"backend":                 enumSchema([]interface{}{"omni"}, "Runtime backend used to obtain query plans."),

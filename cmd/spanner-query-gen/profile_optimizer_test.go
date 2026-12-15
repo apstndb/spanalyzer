@@ -279,7 +279,7 @@ func TestProfileSeededRuntimeTargets(t *testing.T) {
 	work := path("work.json", `{"version":"v1alpha1","pairs":[{"case_id":"c","baseline_sql":"SELECT A FROM T","candidate_sql":"SELECT A FROM T","bindings":{}}]}`)
 	var registries []string
 	deps := defaultProfileSeededDeps()
-	deps.Runtime.ResolveImage = func(registry, kind, platform string) (string, error) {
+	deps.Runtime.ResolveImage = func(registry, kind, _, platform string) (string, error) {
 		registries = append(registries, registry+" "+kind)
 		return "", fmt.Errorf("stop")
 	}
@@ -315,7 +315,7 @@ func TestProfileEligibleAllIneligibleReachesRuntime(t *testing.T) {
 	 {"case_id":"hint","baseline_sql":"@{OPTIMIZER_VERSION=8} UPDATE T SET A = 1 WHERE Id = @id","candidate_sql":"UPDATE T SET A = 1 WHERE Id = @id","bindings":{"id":{"type":{"code":"INT64"},"value":"1"}}},
 	 {"case_id":"read","baseline_sql":"SELECT A FROM T","candidate_sql":"SELECT A FROM T","bindings":{}}]}`)
 	deps := defaultProfileSeededDeps()
-	deps.Runtime.ResolveImage = func(string, string, string) (string, error) { return "", fmt.Errorf("stop") }
+	deps.Runtime.ResolveImage = func(string, string, string, string) (string, error) { return "", fmt.Errorf("stop") }
 	opts := profileSchemaPairOptions{FixturePath: shared, WorkloadPath: work, BaselineDDL: ddl, CandidateDDL: ddl, MeasureCommitStats: true}
 	if _, err := captureSchemaPairProfiles(t.Context(), opts, deps); err == nil || !strings.Contains(err.Error(), "pair 1: --measure-commit-stats requires the same executed DML") {
 		t.Fatalf("strict err = %v", err)

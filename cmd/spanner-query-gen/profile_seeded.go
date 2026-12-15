@@ -259,6 +259,7 @@ func (f preparedProfileFixture) captureSetup(hasSQL bool) *profileFixtureReceipt
 
 // profileSeededDeps lets tests replace the runtime and the fixture database.
 type profileSeededDeps struct {
+	OmniTag string
 	Runtime planReportRuntimeDeps
 	Open    func(ctx context.Context, runtime spanemuboost.RuntimeHandle, ddl []string, commits [][]spanner.Statement) (*spanemuboost.Clients, error)
 	// ObserveIndexes reads each fixture database's index snapshot for the
@@ -385,11 +386,12 @@ func startOwnedProfileRuntime(deps profileSeededDeps, runtimeTargets string) (pl
 	if err := checkNoEmulatorHost(); err != nil {
 		return planReportRuntimeSelection{}, err
 	}
-	return selectPlanReportRuntime(planReportOptions{Backend: "omni", RuntimeTargets: runtimeTargets}, "", deps.Runtime)
+	return selectPlanReportRuntime(planReportOptions{Backend: "omni", RuntimeTargets: runtimeTargets, OmniTag: deps.OmniTag}, "", deps.Runtime)
 }
 
 // profileSeededOptions configures a single-fixture seeded capture.
 type profileSeededOptions struct {
+	Extraction                *extractionEvidence
 	FixturePath, WorkloadPath string
 	Schedule                  *profileSchedule
 	Optimizer                 profileOptimizerRequest
@@ -471,6 +473,9 @@ func prepareSeededProfiles(opts profileSeededOptions) (preparedSeededProfiles, e
 	if err != nil {
 		return preparedSeededProfiles{}, err
 	}
+	if err := opts.Extraction.checkWorkload(pairs); err != nil {
+		return preparedSeededProfiles{}, err
+	}
 	if opts.Optimizer, err = opts.Optimizer.withFixtureAnalyze(fixture.Analyze); err != nil {
 		return preparedSeededProfiles{}, err
 	}
@@ -520,6 +525,7 @@ func runSeededProfiles(ctx context.Context, prepared preparedSeededProfiles, dep
 		before.UnchangedAfterWorkload = true
 	}
 	identity := selected.Identity
+	report.Extraction = opts.Extraction
 	report.Runtime = &identity
 	report.Optimizer = observer.receipt(false)
 	receipt.SeedCheck = before

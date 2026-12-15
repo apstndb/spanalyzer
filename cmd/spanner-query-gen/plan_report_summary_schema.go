@@ -9,6 +9,7 @@ func planReportSummaryJSONSchema() map[string]interface{} {
 	schema["description"] = "Lightweight structured evidence. Full operator graphs and SQL are omitted; contract results cannot generally be replayed from this artifact."
 	properties := schema["properties"].(map[string]interface{})
 	properties["report_version"] = map[string]interface{}{"const": planReportSummaryVersionV1Alpha}
+	properties["extraction"] = extractionSchema(true)
 	delete(properties, "format")
 	delete(properties, "render_mode")
 	var required []interface{}

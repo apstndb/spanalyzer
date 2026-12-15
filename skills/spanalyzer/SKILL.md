@@ -10,7 +10,11 @@ checkout and pass absolute paths for external `--ddl`, `--sql-file`, `--config`,
 and external `--out` paths. Paths inside a query-generator config (and config
 companions such as `--contracts`, `--extraction-manifest`,
 `--mutation-facts-file`, and `--mutation-indexes-file`) resolve relative to the
-config directory. Run examples from the spanalyzer checkout root, or use
+config directory. With `profile-compare --capture`, resolve
+`--extraction-manifest` from the working directory and key origins by
+`baseline/<case_id>` or `candidate/<case_id>`. Use `--omni-tag` for a
+registered cold-start image on PLAN commands or seeded PROFILE runs.
+Run examples from the spanalyzer checkout root, or use
 binaries built from that same revision. Record `git rev-parse HEAD` with saved
 reports.
 

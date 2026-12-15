@@ -20,7 +20,7 @@ type planReportRuntimeSelection struct {
 type planReportRuntimeDeps struct {
 	InspectOmniEndpoint func() (attached bool, err error)
 	HostGOARCH          string
-	ResolveImage        func(registry, kind, platform string) (string, error)
+	ResolveImage        func(registry, kind, tag, platform string) (string, error)
 	NewAttachedRuntime  func() (spanemuboost.RuntimeHandle, error)
 	NewColdStartRuntime func(image string) (spanemuboost.RuntimeHandle, error)
 }
@@ -64,6 +64,9 @@ func selectPlanReportRuntime(opts planReportOptions, _ string, deps planReportRu
 			return planReportRuntimeSelection{}, err
 		}
 		if attached {
+			if opts.OmniTag != "" {
+				return planReportRuntimeSelection{}, fmt.Errorf("--omni-tag selects a cold-start image and cannot be used with an attached Omni endpoint")
+			}
 			if deps.NewAttachedRuntime == nil {
 				return planReportRuntimeSelection{}, fmt.Errorf("attached Omni runtime constructor is required")
 			}
@@ -86,7 +89,7 @@ func selectPlanReportRuntime(opts planReportOptions, _ string, deps planReportRu
 	if deps.ResolveImage == nil {
 		return planReportRuntimeSelection{}, fmt.Errorf("resolve Omni runtime pin for %s: pin resolver is required", platform)
 	}
-	image, err := deps.ResolveImage(opts.RuntimeTargets, "omni", platform)
+	image, err := deps.ResolveImage(opts.RuntimeTargets, "omni", opts.OmniTag, platform)
 	if err != nil {
 		return planReportRuntimeSelection{}, fmt.Errorf("resolve Omni runtime pin for %s: %w", platform, err)
 	}
