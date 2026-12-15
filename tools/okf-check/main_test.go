@@ -206,7 +206,7 @@ func TestPublicationReference(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := publicationReference(root, "knowledge/concepts/example.md", "../../README.md#overview", commit, true)
+	got, err := codeProfile.publicationReference(root, "knowledge/concepts/example.md", "../../README.md#overview", commit, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +219,7 @@ func TestPublicationReference(t *testing.T) {
 func TestPublicationReferenceDirtyCandidatePreservesOriginalReference(t *testing.T) {
 	root := t.TempDir()
 	commit := strings.Repeat("a", 40)
-	got, err := publicationReference(root, "knowledge/concepts/example.md", "../../missing.md#overview", commit, false)
+	got, err := codeProfile.publicationReference(root, "knowledge/concepts/example.md", "../../missing.md#overview", commit, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -237,7 +237,7 @@ func TestPublicationReferenceRejectsIgnoredWorktreeTarget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := publicationReference(root, "knowledge/concepts/example.md", "../../ignored.md", commit, true); err == nil {
+	if _, err := codeProfile.publicationReference(root, "knowledge/concepts/example.md", "../../ignored.md", commit, true); err == nil {
 		t.Fatal("publicationReference() accepted an ignored worktree-only target")
 	}
 }
@@ -251,7 +251,7 @@ func TestPublicationReferenceResolvesRepositoryRootTree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := publicationReference(root, "knowledge/references/repository-assets.md", "../../", commit, true)
+	got, err := codeProfile.publicationReference(root, "knowledge/references/repository-assets.md", "../../", commit, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -277,10 +277,10 @@ func TestPublicationReferenceDoesNotTraverseTrackedSymlink(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := publicationReference(root, "knowledge/concepts/example.md", "../linked/file.md", commit, true); err == nil {
+	if _, err := codeProfile.publicationReference(root, "knowledge/concepts/example.md", "../linked/file.md", commit, true); err == nil {
 		t.Fatal("publicationReference() traversed a tracked symlink")
 	}
-	got, err := publicationReference(root, "knowledge/concepts/example.md", "../linked", commit, true)
+	got, err := codeProfile.publicationReference(root, "knowledge/concepts/example.md", "../linked", commit, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -567,7 +567,7 @@ func TestCheckLegacyResearchMigrationLedgerMembership(t *testing.T) {
 					},
 				},
 			}
-			err := checkLegacyResearchMigrations(t.TempDir(), documents, baseline, tt.allowed, initialPlanvocab, currentPlanvocab, nil)
+			err := codeProfile.checkLegacyResearchMigrations(t.TempDir(), documents, baseline, tt.allowed, initialPlanvocab, currentPlanvocab, nil)
 			if (err != nil) != tt.wantError {
 				t.Fatalf("checkLegacyResearchMigrations() error = %v, wantError %v", err, tt.wantError)
 			}
@@ -634,7 +634,7 @@ func TestCheckCompletedLegacyResearchMigration(t *testing.T) {
 		}},
 		PlanvocabAction: "not-applicable",
 	}
-	if err := checkCompletedLegacyResearchMigration(root, documents, validRetire, false, nil, tracked); err != nil {
+	if err := codeProfile.checkCompletedLegacyResearchMigration(root, documents, validRetire, false, nil, tracked); err != nil {
 		t.Fatal(err)
 	}
 
@@ -644,7 +644,7 @@ func TestCheckCompletedLegacyResearchMigration(t *testing.T) {
 	validHashed.PlanvocabEvidence = []string{successor}
 	validHashed.PlanvocabSelectors = []string{"/operators/Scan"}
 	current := map[string]struct{}{successor: {}}
-	if err := checkCompletedLegacyResearchMigration(root, documents, validHashed, true, current, tracked); err != nil {
+	if err := codeProfile.checkCompletedLegacyResearchMigration(root, documents, validHashed, true, current, tracked); err != nil {
 		t.Fatal(err)
 	}
 
@@ -667,7 +667,7 @@ func TestCheckCompletedLegacyResearchMigration(t *testing.T) {
 			entry := validRetire
 			entry.Dispositions = append([]legacyResearchDisposition(nil), validRetire.Dispositions...)
 			tt.mutate(&entry)
-			if err := checkCompletedLegacyResearchMigration(root, documents, entry, tt.wasHashed, tt.current, tracked); err == nil {
+			if err := codeProfile.checkCompletedLegacyResearchMigration(root, documents, entry, tt.wasHashed, tt.current, tracked); err == nil {
 				t.Fatal("checkCompletedLegacyResearchMigration() succeeded, want error")
 			}
 		})

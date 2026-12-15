@@ -114,3 +114,13 @@ inventory membership as described in [AGENTS.md](AGENTS.md). Run:
 
 These checks do not publish to Google Cloud. Use `--publication-require-clean`
 for a committed bundle before any separately authorized synchronization.
+
+### Checking an independent research bundle
+
+An independent research checkout uses the same checker. From a spanalyzer tools directory, pass the research checkout's absolute root explicitly.
+
+```sh
+go run ./okf-check --repo-root "$RESEARCH" --repository spanalyzer-research --gate all
+```
+
+The research checkout owns its publication inventory and evidence hashes. A clean manifest pins links to that repository. Ordinary spanalyzer checks do not require a second checkout.
