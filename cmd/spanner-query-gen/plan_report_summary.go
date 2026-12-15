@@ -69,7 +69,7 @@ type planReportSummaryVariant struct {
 
 func summarizePlanReport(report planReport) planReportSummary {
 	summary := planReportSummary{
-		Extraction:             report.Extraction,
+		Extraction:             report.Extraction.summary(),
 		IndexComparisonTarget:  report.IndexComparisonTarget,
 		IndexComparisonTargets: report.IndexComparisonTargets,
 		ReportVersion:          planReportSummaryVersionV1Alpha,

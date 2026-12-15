@@ -312,6 +312,8 @@ fail before starting Omni. Repository maintainers update the canonical root
 `runtime_targets.json`, then run `go generate ./internal/runtimepins` from this
 module to refresh its checked bundled copy.
 
+The default LTS runtime stays pinned. `plan-report`, `plan-compare`, and `profile-compare --fixture` accept `--omni-tag` (such as `2026.r5.2`) to select a registered tag within the active registry, and `--runtime-targets FILE` to select a custom registry instead of the bundled one. The two flags can be combined. The host platform determines the digest. On attached PLAN endpoints (`plan-report` and `plan-compare`), only `--omni-tag` is rejected, while `--runtime-targets` remains unused and `--backend-version` continues to assert endpoint identity. `profile-compare` accepts these runtime flags only with `--fixture`.
+
 It depends on Spanner Omni execution-plan support and is intended for review,
 testing, and prototyping. Do not treat plan contracts as production performance
 guarantees; they are review contracts for a described plan environment.
@@ -475,6 +477,8 @@ Pass a config-relative `--extraction-manifest FILE` to display caller-supplied S
 }
 ```
 
+Caller-declared `v1alpha1` extraction origins retain the required `target_id`, `source`, `fidelity`, and one digest. Optional fields add `symbol`, `commit` (40 or 64 lowercase hexadecimal characters), `permalink` (HTTPS with the full commit as a path segment, consistent with `commit` when both are supplied), and `original_sql` (explicit source text before expansion or substitution, which must match the registered template when supplied with `template_sha256`). `original_sql` is never executed and appears in full reports, including PROFILE captures. PLAN summaries omit this field. For `verbatim` origins with `sql_sha256`, supplied `original_sql` must hash to that same digest. Omit sensitive text. Origin metadata is never fetched or verified remotely.
+
 For an optional SQL family, an extractor can instead record one origin with
 `target_id: query/<Name>` and `template_sha256`. Hash the decoded inline
 `sql` value as UTF-8, including marker text and any trailing newline, before
@@ -524,6 +528,8 @@ Usage of spanner-query-gen plan-report:
         JSON one-row scenarios keyed by write name and API
   -mutation-indexes-file string
         JSON complete regular-index snapshots keyed by catalog
+  -omni-tag string
+        cold-start Omni tag from the selected registry (omit to use its default)
   -optimizer-statistics-package string
         Spanner optimizer statistics package to pass to AnalyzeQuery
   -optimizer-version string
@@ -1021,12 +1027,16 @@ Usage of spanner-query-gen profile-compare:
         with --cases, query code generation config whose registered targets of --catalog form the schema-pair workload
   -database string
         Spanner database resource for --capture
+  -extraction-manifest string
+        caller-declared SQL origins and gaps for --capture or --cases (config-relative with --cases)
   -fixture value
         JSON fixture (DDL and seed) for --capture on a cold-started pinned Omni; allows INSERT, UPDATE and DELETE pairs, each rolled back; repeat to run the same workload on several seeded data sets on one runtime
   -measure-commit-stats
         with --baseline-ddl and --candidate-ddl, commit each INSERT, UPDATE or DELETE case once per schema in a fresh fixture database and report CommitStats mutation counts
   -mutation-scenarios string
         with --fixture, --baseline-ddl and --candidate-ddl, JSON Mutation API write and delete scenarios; each commits once per schema in a fresh fixture database and reports CommitStats mutation counts; --capture is then optional
+  -omni-tag string
+        cold-start Omni tag from the selected registry (omit to use its default)
   -optimizer-statistics-package string
         with --fixture or --database, optimizer statistics package sent with every PROFILE capture and commit probe; defaults to SPANNER_OPTIMIZER_STATISTICS_PACKAGE, then none; conflicts with a fixture that sets analyze
   -optimizer-version string
@@ -1378,9 +1388,28 @@ together fails with an uncommitted commit timestamp, whereas splitting them in
 `seed_commits` passes `SELECT COUNT(*), COUNT(DISTINCT Stamp) FROM Samples`
 (`[["2", "1"]]`).
 
+#### SQL origins in PROFILE captures
+
+`profile-compare --extraction-manifest FILE` accepts caller-declared provenance for live SQL workloads. Offline comparisons and mutation-only runs reject the flag. With `--capture` on a fixture or database, entries use `baseline/<case_id>` and `candidate/<case_id>` as `target_id` with unique case IDs, `sql_sha256` of the identifying SQL before execution overrides, and at most one origin per side. With `--config --cases`, entries use the selected plan target IDs and `sql_sha256`, or their registered template IDs and `template_sha256`. Manifest paths resolve relative to the config file in `--config` mode and relative to the working directory with `--capture`. Output reports extraction per batch alongside the manifest hash, coverage gaps, and caller attestation.
+
+For a baseline query `SELECT 1 AS value`, put this entry in the manifest’s `origins` array.
+
+```json
+{
+  "target_id": "baseline/q1",
+  "source": "app/store.go",
+  "fidelity": "verbatim",
+  "sql_sha256": "b8ccac726e885e4bae2a0596e87cc88c5113c16e87c3bdec2ffb0e09e49cb29e",
+  "symbol": "SelectOne",
+  "original_sql": "SELECT 1 AS value"
+}
+```
+
+When extracting real SQL for review, do not concatenate dynamic fragments directly. Because `ORDER BY 1` can alter sort behavior, enumerate safe finite variants and record coverage gaps. Use `classify_sql` for mixed DDL and DML, assign separate targets for distinct result shapes and `INSERT` column lists, model API calls in their actual commit groups, and measure selectivity, skew, and deletes with fixtures. Redirect output to a new file and merge it with existing frontmatter separately.
+
 #### Optimizer and runtime selection for seeded fixtures
 
-`--optimizer-version` and `--runtime-targets` apply to both single-fixture and schema-pair `profile-compare` runs. Optimizer version precedence is `--optimizer-version`, then `SPANNER_OPTIMIZER_VERSION`, then the runtime default.
+`--optimizer-version`, `--omni-tag`, and `--runtime-targets` apply to both single-fixture and schema-pair `profile-compare` runs. Optimizer version precedence is `--optimizer-version`, then `SPANNER_OPTIMIZER_VERSION`, then the runtime default.
 
 - **Hint conflicts:** When an optimizer version is pinned, an explicit statement hint with a conflicting `OPTIMIZER_VERSION` is rejected.
 The CLI sends the requested version through RPC query options for reads, DML

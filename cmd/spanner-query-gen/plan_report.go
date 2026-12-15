@@ -48,6 +48,7 @@ func runPlanReport(args []string, stdout, stderr io.Writer) error {
 	summary := fs.Bool("summary", false, "emit a lightweight JSON/YAML summary without rendered plans, SQL, or operator graphs")
 	backend := fs.String("backend", "omni", "runtime backend: omni")
 	dropCreatedDatabases := fs.Bool("drop-created-databases", false, "drop databases created by this command when closing clients; default retains random databases on attached endpoints")
+	omniTag := fs.String("omni-tag", "", "cold-start Omni tag from the selected registry (omit to use its default)")
 	runtimeTargets := fs.String("runtime-targets", "", "runtime target registry file for cold starts; default uses pins bundled with this binary")
 	renderFormat := fs.String("format", "current", "spannerplan tree format: current, traditional, or compact")
 	annotate := fs.String("annotate", "", "rendered annotation: seekability (k/N compares backend width with schema key width; prefix coverage is separate)")
@@ -217,6 +218,7 @@ func runPlanReport(args []string, stdout, stderr io.Writer) error {
 		Summary:               *summary,
 		DropCreatedDatabases:  *dropCreatedDatabases,
 		RuntimeTargets:        *runtimeTargets,
+		OmniTag:               *omniTag,
 		Identity:              identity,
 		Optimizer: planReportOptimizerEnvironment{
 			Version:           strings.TrimSpace(*optimizerVersion),
@@ -293,6 +295,7 @@ type planReportOptions struct {
 	Summary               bool
 	DropCreatedDatabases  bool
 	RuntimeTargets        string
+	OmniTag               string
 	Identity              planReportBackendIdentity
 	Optimizer             planReportOptimizerEnvironment
 }
@@ -529,6 +532,9 @@ type planReportOptimizerEffective = plancontract.OptimizerEffective
 
 func buildPlanReport(ctx context.Context, config querygen.QueryCodegenConfig, plan *querygen.QueryCodegenPlan, baseDir string, opts planReportOptions) (report planReport, err error) {
 	if !planReportNeedsRuntime(config, plan) && !opts.MeasureMutationCounts {
+		if err := validateUnusedOmniTag(opts, defaultPlanReportRuntimeDeps()); err != nil {
+			return planReport{}, err
+		}
 		opts.Identity = attachedPlanReportIdentity(emptyDefault(opts.Backend, "omni"), opts.Identity)
 		return buildPlanReportWithRuntime(ctx, config, plan, baseDir, opts, nil)
 	}

@@ -80,6 +80,7 @@ type preparedProfilePair struct {
 
 // profileDatabaseOptions configures --capture --database.
 type profileDatabaseOptions struct {
+	Extraction             *extractionEvidence
 	Database, WorkloadPath string
 	Schedule               *profileSchedule
 	Optimizer              profileOptimizerRequest
@@ -178,6 +179,9 @@ func captureAndCompareProfiles(ctx context.Context, opts profileDatabaseOptions,
 	if err != nil {
 		return profileBatchComparison{}, err
 	}
+	if err := opts.Extraction.checkWorkload(pairs); err != nil {
+		return profileBatchComparison{}, err
+	}
 	var scanTargets []plancontract.ScanTarget
 	var scanSchema *profileScanSchemaReceipt
 	var scanDDL []string
@@ -224,11 +228,30 @@ func captureAndCompareProfiles(ctx context.Context, opts profileDatabaseOptions,
 		return profileBatchComparison{}, err
 	}
 	report.Optimizer = observer.receipt(false)
+	report.Extraction = opts.Extraction
 	report.ScanSchema = scanSchema
 	if writes {
 		report.WriteIsolation = &profileWriteIsolation{Mode: "rollback_only", Locks: "may_hold_until_rollback", Seed: "unattested", NontransactionalEffects: "not_attested"}
 	}
 	return report, nil
+}
+
+// Each side has its own identifying SQL. Execution overrides are attested
+// by the server separately and never participate in source matching.
+func (m *extractionEvidence) checkWorkload(pairs []preparedProfilePair) error {
+	if m == nil {
+		return nil
+	}
+	targets := make(map[string]string, 2*len(pairs))
+	for _, p := range pairs {
+		id := "baseline/" + p.CaseID
+		if _, ok := targets[id]; ok {
+			return fmt.Errorf("duplicate case_id %q in extraction workload", p.CaseID)
+		}
+		targets[id] = planReportDigest(p.Baseline)
+		targets["candidate/"+p.CaseID] = planReportDigest(p.Candidate)
+	}
+	return m.checkDigests(targets, nil)
 }
 
 // readProfileWorkload accepts INSERT, UPDATE and DELETE pairs only when

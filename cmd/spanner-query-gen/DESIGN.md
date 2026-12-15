@@ -388,7 +388,11 @@ root registry bundled in the CLI module, with `--runtime-targets` as an explicit
 override. Searching upward from a user config was rejected because a valid
 external project and an installed binary need not live under this repository.
 There is no implicit working-directory override that could change execution
-identity unnoticed.
+identity unnoticed. The `--omni-tag` selector picks a registered image.
+`--backend-version` remains an identity assertion. PLAN and PROFILE bind
+caller-declared extraction origins by `sql_sha256` or `template_sha256`.
+These digests check the SQL supplied to the tool. They cannot verify the
+caller's account of how it was extracted.
 
 Random database retention is an intentional default for attached endpoints:
 unique names avoid collisions while deferring deletion operation cost. An

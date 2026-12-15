@@ -28,7 +28,7 @@ func TestSelectPlanReportRuntimeColdStartUsesExactPlatformPin(t *testing.T) {
 			selected, err := selectPlanReportRuntime(planReportOptions{Backend: "omni"}, t.TempDir(), planReportRuntimeDeps{
 				InspectOmniEndpoint: func() (bool, error) { return false, nil },
 				HostGOARCH:          tt.arch,
-				ResolveImage: func(registry, kind, platform string) (string, error) {
+				ResolveImage: func(registry, kind, _, platform string) (string, error) {
 					pinCalls++
 					if registry != "" || kind != "omni" || platform != "linux/"+tt.arch {
 						t.Fatalf("ResolveImage(%q, %q, %q)", registry, kind, platform)
@@ -79,7 +79,7 @@ func TestSelectPlanReportRuntimeMissingPinDoesNotConstructRuntime(t *testing.T) 
 	_, err := selectPlanReportRuntime(planReportOptions{Backend: "omni"}, ".", planReportRuntimeDeps{
 		InspectOmniEndpoint: func() (bool, error) { return false, nil },
 		HostGOARCH:          "arm64",
-		ResolveImage: func(string, string, string) (string, error) {
+		ResolveImage: func(string, string, string, string) (string, error) {
 			return "", errors.New("runtime target \"omni\" has no platform \"linux/arm64\"")
 		},
 		NewColdStartRuntime: func(string) (spanemuboost.RuntimeHandle, error) {
@@ -132,7 +132,7 @@ func TestSelectPlanReportRuntimeAttachedNeverResolvesPin(t *testing.T) {
 			var pinCalls, attachedCalls, coldCalls int
 			selected, err := selectPlanReportRuntime(planReportOptions{Backend: "omni", Identity: tt.assertion}, ".", planReportRuntimeDeps{
 				InspectOmniEndpoint: func() (bool, error) { return true, nil },
-				ResolveImage: func(string, string, string) (string, error) {
+				ResolveImage: func(string, string, string, string) (string, error) {
 					pinCalls++
 					return "", errors.New("pin resolver must not run")
 				},
@@ -206,7 +206,7 @@ func TestSelectPlanReportRuntimeEmulatorEndpointFileIsNotAttachedOmni(t *testing
 	deps := defaultPlanReportRuntimeDeps()
 	var attachedCalls, coldCalls int
 	deps.HostGOARCH = "arm64"
-	deps.ResolveImage = func(string, string, string) (string, error) { return image, nil }
+	deps.ResolveImage = func(string, string, string, string) (string, error) { return image, nil }
 	deps.NewAttachedRuntime = func() (spanemuboost.RuntimeHandle, error) {
 		attachedCalls++
 		return spanemuboost.NewLazyRuntime(spanemuboost.BackendOmni), nil
@@ -270,7 +270,7 @@ func TestSelectPlanReportRuntimeRejectsConflictingColdStartAssertion(t *testing.
 	}, ".", planReportRuntimeDeps{
 		InspectOmniEndpoint: func() (bool, error) { return false, nil },
 		HostGOARCH:          "arm64",
-		ResolveImage:        func(string, string, string) (string, error) { return image, nil },
+		ResolveImage:        func(string, string, string, string) (string, error) { return image, nil },
 		NewColdStartRuntime: func(string) (spanemuboost.RuntimeHandle, error) {
 			constructed++
 			return nil, nil
@@ -297,7 +297,7 @@ func TestSelectPlanReportRuntimeMatchingColdStartAssertionKeepsConfiguredIdentit
 	}, ".", planReportRuntimeDeps{
 		InspectOmniEndpoint: func() (bool, error) { return false, nil },
 		HostGOARCH:          "arm64",
-		ResolveImage:        func(string, string, string) (string, error) { return image, nil },
+		ResolveImage:        func(string, string, string, string) (string, error) { return image, nil },
 		NewColdStartRuntime: func(string) (spanemuboost.RuntimeHandle, error) {
 			return spanemuboost.NewLazyRuntime(spanemuboost.BackendOmni), nil
 		},

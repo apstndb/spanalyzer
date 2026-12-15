@@ -27,9 +27,10 @@ type profileSideTimestamps struct {
 }
 
 type profileBatchComparison struct {
-	Version       string           `json:"version"`
-	ReadTimestamp *time.Time       `json:"read_timestamp,omitempty"`
-	Schedule      *profileSchedule `json:"schedule,omitempty"`
+	Extraction    *extractionEvidence `json:"extraction,omitempty"`
+	Version       string              `json:"version"`
+	ReadTimestamp *time.Time          `json:"read_timestamp,omitempty"`
+	Schedule      *profileSchedule    `json:"schedule,omitempty"`
 	// Runtime, Optimizer and Fixture are set by the seeded --fixture mode.
 	Runtime   *planReportBackendIdentity `json:"runtime,omitempty"`
 	Optimizer *profileOptimizerReceipt   `json:"optimizer,omitempty"`

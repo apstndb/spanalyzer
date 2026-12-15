@@ -10,6 +10,7 @@ import (
 	"io"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -224,6 +225,8 @@ func runProfileCompare(args []string, stdout, stderr io.Writer) error {
 	commitStatsPolicy := fs.String("commit-stats-policy", "", "with --measure-commit-stats: strict (default) requires every INSERT, UPDATE or DELETE pair to execute the same DML on both sides; eligible skips the commit probe of pairs that do not and reports commit_stats null with a reason")
 	optimizerVersion := fs.String("optimizer-version", "", "with --fixture or --database, optimizer version sent with every PROFILE capture and commit probe; defaults to SPANNER_OPTIMIZER_VERSION, then the runtime default")
 	optimizerStatisticsPackage := fs.String("optimizer-statistics-package", "", "with --fixture or --database, optimizer statistics package sent with every PROFILE capture and commit probe; defaults to SPANNER_OPTIMIZER_STATISTICS_PACKAGE, then none; conflicts with a fixture that sets analyze")
+	extractionPath := fs.String("extraction-manifest", "", "caller-declared SQL origins and gaps for --capture or --cases (config-relative with --cases)")
+	omniTag := fs.String("omni-tag", "", "cold-start Omni tag from the selected registry (omit to use its default)")
 	runtimeTargets := fs.String("runtime-targets", "", "with --fixture, runtime target registry file for the cold-started Omni; default uses pins bundled with this binary")
 	warmup := fs.Int("warmup", 0, "unreported warmup rounds per --capture pair")
 	repeat := fs.Int("repeat", 1, "measured rounds per --capture pair; even rounds run the candidate first")
@@ -253,6 +256,9 @@ func runProfileCompare(args []string, stdout, stderr io.Writer) error {
 	if *cases != "" {
 		workload = *cases
 	}
+	if *extractionPath != "" && workload == "" {
+		return errors.New("--extraction-manifest requires --capture or --cases")
+	}
 	if scheduled && workload == "" {
 		return errors.New("--warmup and --repeat require --capture or --cases")
 	}
@@ -272,6 +278,9 @@ func runProfileCompare(args []string, stdout, stderr io.Writer) error {
 	}
 	if err := profileSchemaPairFlagError(fixture, *baselineDDL, len(candidateDDLs) != 0, *measureCommitStats, *commitStatsPolicy); err != nil {
 		return err
+	}
+	if *omniTag != "" && fixture == "" {
+		return errors.New("--omni-tag requires --fixture")
 	}
 	if *runtimeTargets != "" && fixture == "" {
 		return errors.New("--runtime-targets requires --capture and --fixture")
@@ -308,16 +317,28 @@ func runProfileCompare(args []string, stdout, stderr io.Writer) error {
 				return err
 			}
 		}
+		var extraction *extractionEvidence
+		if *extractionPath != "" {
+			file := *extractionPath
+			if *cases != "" {
+				file = resolveOutputPath(filepath.Dir(*configPath), file)
+			}
+			extraction, err = loadExtraction(file)
+			if err != nil {
+				return err
+			}
+		}
 		pairOptions := profileSchemaPairOptions{
-			FixturePath: fixture, WorkloadPath: *capture, BaselineDDL: *baselineDDL, MutationScenariosPath: *mutationScenarios,
+			FixturePath: fixture, WorkloadPath: *capture, Extraction: extraction, BaselineDDL: *baselineDDL, MutationScenariosPath: *mutationScenarios,
 			Schedule: schedule, MeasureCommitStats: *measureCommitStats, CommitStatsPolicy: *commitStatsPolicy,
 			Optimizer: optimizer, RuntimeTargets: *runtimeTargets, Config: profileConfigOptions(*configPath, *catalog, *cases),
 		}
 		seededOptions := profileSeededOptions{
-			FixturePath: fixture, WorkloadPath: *capture, Schedule: schedule, Optimizer: optimizer, RuntimeTargets: *runtimeTargets,
+			FixturePath: fixture, WorkloadPath: *capture, Extraction: extraction, Schedule: schedule, Optimizer: optimizer, RuntimeTargets: *runtimeTargets,
 		}
+		deps := defaultProfileSeededDeps()
+		deps.OmniTag = *omniTag
 		if len(fixtures) > 1 {
-			deps := defaultProfileSeededDeps()
 			prepare := prepareSeededFixtureRun(seededOptions, deps)
 			if *baselineDDL != "" {
 				prepare = prepareSchemaFixtureRun(pairOptions, candidateDDLs, deps)
@@ -330,16 +351,16 @@ func runProfileCompare(args []string, stdout, stderr io.Writer) error {
 		}
 		switch {
 		case *baselineDDL != "":
-			pairReport, err := captureSchemaProfileComparisons(context.Background(), pairOptions, candidateDDLs, defaultProfileSeededDeps())
+			pairReport, err := captureSchemaProfileComparisons(context.Background(), pairOptions, candidateDDLs, deps)
 			if err != nil {
 				return err
 			}
 			return enc.Encode(pairReport)
 		case fixture != "":
-			report, err = captureSeededProfiles(context.Background(), seededOptions, defaultProfileSeededDeps())
+			report, err = captureSeededProfiles(context.Background(), seededOptions, deps)
 		default:
 			report, err = captureAndCompareProfiles(context.Background(), profileDatabaseOptions{
-				Database: *database, WorkloadPath: *capture, Schedule: schedule, Optimizer: optimizer, RollbackDML: *rollbackDML, ScanDDLPath: *scanDDL,
+				Database: *database, WorkloadPath: *capture, Extraction: extraction, Schedule: schedule, Optimizer: optimizer, RollbackDML: *rollbackDML, ScanDDLPath: *scanDDL,
 			}, defaultProfileDatabaseDeps())
 		}
 		if err != nil {

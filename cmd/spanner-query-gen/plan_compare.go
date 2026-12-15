@@ -107,6 +107,7 @@ func runPlanCompare(args []string, stdout, stderr io.Writer) error {
 	stable := fs.Bool("stable", false, "omit free-form per-target errors from the report")
 	summary := fs.Bool("summary", false, "embed each side's plan-report --summary projection instead of the full report")
 	dropCreatedDatabases := fs.Bool("drop-created-databases", false, "drop databases created by this command when closing clients; default retains random databases on attached endpoints")
+	omniTag := fs.String("omni-tag", "", "cold-start Omni tag from the selected registry (omit to use its default)")
 	runtimeTargets := fs.String("runtime-targets", "", "runtime target registry file for cold starts; default uses pins bundled with this binary")
 	optimizerVersion := fs.String("optimizer-version", "", "Spanner optimizer version to pass to AnalyzeQuery")
 	optimizerStatisticsPackage := fs.String("optimizer-statistics-package", "", "Spanner optimizer statistics package to pass to AnalyzeQuery")
@@ -145,7 +146,7 @@ func runPlanCompare(args []string, stdout, stderr io.Writer) error {
 		Catalog: *catalog, BaselineDDL: *baselineDDL, CandidateDDL: *candidateDDL,
 		Report: planReportOptions{
 			Backend: "omni", Format: reference.FormatCurrent, RenderMode: reference.RenderModePlan,
-			Summary: *summary, Stable: *stable, DropCreatedDatabases: *dropCreatedDatabases, RuntimeTargets: *runtimeTargets, Identity: identity,
+			Summary: *summary, Stable: *stable, DropCreatedDatabases: *dropCreatedDatabases, RuntimeTargets: *runtimeTargets, OmniTag: *omniTag, Identity: identity,
 			Optimizer: planReportOptimizerEnvironment{
 				Version:           strings.TrimSpace(*optimizerVersion),
 				StatisticsPackage: strings.TrimSpace(*optimizerStatisticsPackage),
@@ -232,6 +233,9 @@ func runPlanCompareSides(ctx context.Context, sides [2]*planCompareInputSide, op
 		}
 		runtime, reportOpts.Identity = selected.Runtime, selected.Identity
 	} else {
+		if err := validateUnusedOmniTag(reportOpts, deps); err != nil {
+			return report, err
+		}
 		reportOpts.Identity = attachedPlanReportIdentity("omni", reportOpts.Identity)
 	}
 	if open == nil {

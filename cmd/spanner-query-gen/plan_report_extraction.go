@@ -6,7 +6,10 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net/url"
 	"os"
+	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -38,6 +41,10 @@ type sourceLines struct {
 }
 
 type sqlOrigin struct {
+	Symbol      string `json:"symbol,omitempty"`
+	Commit      string `json:"commit,omitempty"`
+	Permalink   string `json:"permalink,omitempty"`
+	OriginalSQL string `json:"original_sql,omitempty"`
 	sourceLocation
 	TargetID       string `json:"target_id"`
 	SQLSHA256      string `json:"sql_sha256,omitempty"`
@@ -57,6 +64,36 @@ func (l sourceLocation) validate() error {
 	}
 	if l.Lines != nil && (l.Lines.Start < 1 || l.Lines.End < l.Lines.Start) {
 		return fmt.Errorf("invalid inclusive line range in %q", l.Source)
+	}
+	return nil
+}
+
+const extractionCommitPattern = "^([0-9a-f]{40}|[0-9a-f]{64})$"
+
+var extractionCommit = regexp.MustCompile(extractionCommitPattern)
+
+func (o sqlOrigin) validate() error {
+	if err := o.sourceLocation.validate(); err != nil {
+		return err
+	}
+	if strings.TrimSpace(o.Symbol) != o.Symbol || strings.IndexFunc(o.Symbol, unicode.IsControl) >= 0 {
+		return fmt.Errorf("invalid symbol for %q", o.TargetID)
+	}
+	if o.Commit != "" && !extractionCommit.MatchString(o.Commit) {
+		return fmt.Errorf("expected a full commit ID for %q", o.TargetID)
+	}
+	if o.Permalink != "" {
+		u, err := url.Parse(o.Permalink)
+		if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.RawPath != "" || strings.ContainsAny(o.Permalink, " \\") {
+			return fmt.Errorf("invalid HTTPS permalink for %q", o.TargetID)
+		}
+		// Treat the URL as opaque provenance. Never dereference it.
+		parts := strings.Split(u.Path, "/")
+		if slices.Contains(parts, "..") || slices.Contains(parts, ".") || !slices.ContainsFunc(parts, func(part string) bool {
+			return extractionCommit.MatchString(part) && (o.Commit == "" || part == o.Commit)
+		}) {
+			return fmt.Errorf("permalink must include the matching full commit ID for %q", o.TargetID)
+		}
 	}
 	return nil
 }
@@ -82,10 +119,21 @@ func checkExtractionKeys(dec *json.Decoder) error {
 				return err
 			}
 			name, ok := key.(string)
-			if !ok || strings.ToLower(name) != name || seen[name] {
+			if !ok || strings.ToLower(name) != name || strings.IndexFunc(name, func(r rune) bool { return r > unicode.MaxASCII }) >= 0 || seen[name] {
 				return fmt.Errorf("duplicate or noncanonical extraction field %q", key)
 			}
 			seen[name] = true
+			switch name {
+			case "symbol", "commit", "permalink", "original_sql":
+				val, err := dec.Token()
+				if err != nil {
+					return err
+				}
+				if str, ok := val.(string); !ok || strings.TrimSpace(str) == "" {
+					return fmt.Errorf("expected nonempty extraction field %q", name)
+				}
+				continue
+			}
 		}
 		if err := checkExtractionKeys(dec); err != nil {
 			return err
@@ -104,7 +152,58 @@ func readExtractionManifest(baseDir, file string, config querygen.QueryCodegenCo
 	if file == "" {
 		return nil, nil
 	}
-	data, err := os.ReadFile(resolveOutputPath(baseDir, file))
+	m, err := loadExtraction(resolveOutputPath(baseDir, file))
+	if err != nil {
+		return nil, err
+	}
+	if err = m.checkPlanTargets(config, plan, nil); err != nil {
+		return nil, err
+	}
+	return m, nil
+}
+
+// A nil selection includes the entire PLAN. PROFILE attests only to selected targets.
+func (m *extractionEvidence) checkPlanTargets(config querygen.QueryCodegenConfig, plan *querygen.QueryCodegenPlan, selected map[string]bool) error {
+	queries := queryCodegenQueriesByName(config.Queries)
+	digests := map[string]string{}
+	families := map[string]bool{}
+	for _, q := range querygen.ExpandPlanReportQueries(plan.Queries) {
+		target, _ := initialReportQuery(q, planReportConfigQuery(queries, q))
+		if selected != nil && !selected[target.TargetID] {
+			continue
+		}
+		families[planReportTargetID(q.Name, q.ReportScope)] = true
+		if strings.TrimSpace(target.SQL) != "" {
+			digests[target.TargetID] = target.SQLSHA256
+		}
+	}
+	templates := map[string]string{}
+	for _, q := range plan.Queries {
+		configQuery := planReportConfigQuery(queries, q)
+		if families[planReportTargetID(q.Name, q.ReportScope)] && len(q.Variants) > 0 && q.PlanningError == "" && strings.TrimSpace(configQuery.SQL) != "" &&
+			planReportFederatedQueryIsZero(configQuery.Federated) {
+			templates[planReportTargetID(q.Name, q.ReportScope)] = configQuery.SQL
+		}
+	}
+	return m.checkDigests(digests, templates)
+}
+
+func (m *extractionEvidence) checkDigests(digests, templates map[string]string) error {
+	for _, o := range m.Origins {
+		if o.TemplateSHA256 != "" {
+			sql, ok := templates[o.TargetID]
+			if !ok || planReportDigest(sql) != o.TemplateSHA256 || (o.OriginalSQL != "" && sql != o.OriginalSQL) {
+				return fmt.Errorf("extraction target or template digest does not match: %q", o.TargetID)
+			}
+		} else if digests[o.TargetID] != o.SQLSHA256 || (o.Fidelity == "verbatim" && o.OriginalSQL != "" && planReportDigest(o.OriginalSQL) != o.SQLSHA256) {
+			return fmt.Errorf("extraction target or SQL digest does not match: %q", o.TargetID)
+		}
+	}
+	return nil
+}
+
+func loadExtraction(file string) (*extractionEvidence, error) {
+	data, err := os.ReadFile(file)
 	if err != nil {
 		return nil, err
 	}
@@ -123,22 +222,6 @@ func readExtractionManifest(baseDir, file string, config querygen.QueryCodegenCo
 	if m.Version != "v1alpha1" || len(m.Origins)+len(m.Unanalysed) == 0 {
 		return nil, fmt.Errorf("extraction manifest requires version v1alpha1 and at least one origin or unanalysed location")
 	}
-	queries := queryCodegenQueriesByName(config.Queries)
-	digests := map[string]string{}
-	for _, q := range querygen.ExpandPlanReportQueries(plan.Queries) {
-		target, _ := initialReportQuery(q, planReportConfigQuery(queries, q))
-		if strings.TrimSpace(target.SQL) != "" {
-			digests[target.TargetID] = target.SQLSHA256
-		}
-	}
-	templateDigests := map[string]string{}
-	for _, q := range plan.Queries {
-		configQuery := planReportConfigQuery(queries, q)
-		if len(q.Variants) > 0 && q.PlanningError == "" && strings.TrimSpace(configQuery.SQL) != "" &&
-			planReportFederatedQueryIsZero(configQuery.Federated) {
-			templateDigests[planReportTargetID(q.Name, q.ReportScope)] = planReportDigest(configQuery.SQL)
-		}
-	}
 	seen := map[string]bool{}
 	for _, o := range m.Origins {
 		if err := o.validate(); err != nil {
@@ -152,13 +235,6 @@ func readExtractionManifest(baseDir, file string, config querygen.QueryCodegenCo
 			return nil, fmt.Errorf("duplicate extraction target %q", o.TargetID)
 		}
 		seen[o.TargetID] = true
-		if isTemplate {
-			if templateDigests[o.TargetID] != o.TemplateSHA256 {
-				return nil, fmt.Errorf("extraction target or template digest does not match: %q", o.TargetID)
-			}
-		} else if digests[o.TargetID] != o.SQLSHA256 {
-			return nil, fmt.Errorf("extraction target or SQL digest does not match: %q", o.TargetID)
-		}
 		if o.Reason != "" && strings.TrimSpace(o.Reason) == "" {
 			return nil, fmt.Errorf("empty extraction reason for %q", o.TargetID)
 		}
@@ -199,6 +275,18 @@ func (m extractionEvidence) markdown(b *strings.Builder) {
 			scope = " (SQL template)"
 		}
 		fmt.Fprintf(b, "    %q%s: %s, %s", o.TargetID, scope, o.Fidelity, o.sourceLocation)
+		if o.Symbol != "" {
+			fmt.Fprintf(b, " symbol=%q", o.Symbol)
+		}
+		if o.Commit != "" {
+			fmt.Fprintf(b, " commit=%q", o.Commit)
+		}
+		if o.Permalink != "" {
+			fmt.Fprintf(b, " permalink=%q", o.Permalink)
+		}
+		if o.OriginalSQL != "" {
+			fmt.Fprintf(b, " original_sql=%q", o.OriginalSQL)
+		}
 		if o.Reason != "" {
 			fmt.Fprintf(b, " (%q)", o.Reason)
 		}
@@ -210,10 +298,27 @@ func (m extractionEvidence) markdown(b *strings.Builder) {
 	b.WriteByte('\n')
 }
 
-func extractionSchema() map[string]interface{} {
+// Keep caller SQL out of lightweight artifacts without modifying the full report.
+func (m *extractionEvidence) summary() *extractionEvidence {
+	if m == nil {
+		return nil
+	}
+	out := *m
+	out.Origins = slices.Clone(m.Origins)
+	for i := range out.Origins {
+		out.Origins[i].OriginalSQL = ""
+	}
+	return &out
+}
+
+func extractionSchema(summary bool) map[string]interface{} {
 	pos := map[string]interface{}{"type": "integer", "minimum": 1}
 	lines := objectSchema([]interface{}{"start", "end"}, map[string]interface{}{"start": pos, "end": pos})
 	origin := objectSchema([]interface{}{"target_id", "fidelity", "source"}, map[string]interface{}{
+		"symbol":          stringSchema("Caller-declared symbol."),
+		"commit":          patternStringSchema(extractionCommitPattern, "Full source commit ID."),
+		"permalink":       stringSchema("Caller-declared HTTPS link pinned to a source commit."),
+		"original_sql":    stringSchema("Caller-supplied SQL before expansion or substitution."),
 		"target_id":       targetIDSchema("Expanded target or registered template."),
 		"template_sha256": patternStringSchema("^[0-9a-f]{64}$", "Digest of the configured SQL template before variant expansion."),
 		"sql_sha256":      patternStringSchema("^[0-9a-f]{64}$", "Digest of the report SQL."),
@@ -221,6 +326,9 @@ func extractionSchema() map[string]interface{} {
 	origin["oneOf"] = []map[string]any{{"required": []string{"sql_sha256"}}, {"required": []string{"template_sha256"}}}
 	origin["if"] = map[string]any{"properties": map[string]any{"fidelity": map[string]any{"const": "substituted"}}}
 	origin["then"] = map[string]any{"required": []string{"reason"}}
+	if summary {
+		delete(origin["properties"].(map[string]interface{}), "original_sql")
+	}
 	gap := objectSchema([]interface{}{"source", "reason"}, map[string]interface{}{"source": stringSchema("Logical source path."), "lines": lines, "reason": stringSchema("Reason for missing coverage.")})
 	// Independent extraction sites can report identical whole-source gaps.
 	gaps := map[string]any{"type": "array", "minItems": 1, "items": gap}

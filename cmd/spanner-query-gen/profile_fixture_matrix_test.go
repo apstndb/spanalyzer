@@ -34,7 +34,7 @@ func fakeFixtureMatrixDeps(t *testing.T, starts, closes *int, closeErr error) pr
 	t.Setenv("SPANNER_EMULATOR_HOST", "")
 	deps := defaultProfileSeededDeps()
 	deps.Runtime.HostGOARCH = "arm64"
-	deps.Runtime.ResolveImage = func(string, string, string) (string, error) {
+	deps.Runtime.ResolveImage = func(string, string, string, string) (string, error) {
 		return "us-docker.pkg.dev/spanner-omni/images/spanner-omni:2026.r4-lts.3@sha256:" + strings.Repeat("e", 64), nil
 	}
 	deps.Runtime.NewColdStartRuntime = func(string) (spanemuboost.RuntimeHandle, error) {
@@ -132,7 +132,7 @@ func TestProfileFixtureMatrixPreflightsEveryFixture(t *testing.T) {
 	ddl := path("t.sql", table+";")
 	indexed := path("indexed.sql", table+";\nCREATE INDEX TByA ON T(A);")
 	deps := defaultProfileSeededDeps()
-	deps.Runtime.ResolveImage = func(string, string, string) (string, error) {
+	deps.Runtime.ResolveImage = func(string, string, string, string) (string, error) {
 		t.Fatal("resolved a runtime before every fixture was checked")
 		return "", nil
 	}
