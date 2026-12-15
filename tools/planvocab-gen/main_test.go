@@ -104,10 +104,10 @@ func TestHistoricalEvidence(t *testing.T) {
 	// frozen data independently of regeneration, even in a shallow clone.
 	// The pre-split catalog supplied the sorted (path, SHA-256) pairs and
 	// the Normalization Impact section supplied the families in list order.
-	digest := sha256.New()
+	var lines []string
 	found := false
 	for _, input := range snapshot.Inputs {
-		fmt.Fprintf(digest, "%s\t%s\n", input.Path, input.SHA256)
+		lines = append(lines, input.Path+"\t"+input.SHA256)
 		if input.Path == "research/spanner-query-plan-shape/QUERY_EXECUTION_OPERATORS_OBSERVATIONS.md" {
 			want := snapshot.Repository + "/blob/" + snapshot.Revision + "/" + input.Path + "#normalization-impact"
 			found = observation.Source == want && observation.SHA256 == input.SHA256
@@ -116,11 +116,10 @@ func TestHistoricalEvidence(t *testing.T) {
 	if !found {
 		t.Fatal("operator family fixture does not match the historical source")
 	}
-	for _, family := range observation.Families {
-		fmt.Fprintln(digest, family)
-	}
+	lines = append(lines, observation.Families...)
+	digest := sha256.Sum256([]byte(strings.Join(lines, "\n") + "\n"))
 	const original = "bd75c7164bf5b007161c0ed5f5819583c1e273d6250a07913c0ad045f7041be4"
-	if fmt.Sprintf("%x", digest.Sum(nil)) != original {
+	if fmt.Sprintf("%x", digest) != original {
 		t.Fatal("historical study hashes or operator families differ from the original revision")
 	}
 }
