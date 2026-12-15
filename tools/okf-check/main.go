@@ -22,6 +22,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/apstndb/spanalyzer/tools/internal/strictjson"
+
 	"github.com/goccy/go-yaml"
 )
 
@@ -163,6 +165,7 @@ type document struct {
 }
 
 type publicationInventory struct {
+	Repository    string                      `json:"repository,omitempty"`
 	SchemaVersion string                      `json:"schema_version"`
 	Entries       []publicationInventoryEntry `json:"entries"`
 	Retired       []publicationRetiredEntry   `json:"retired_entries"`
@@ -221,6 +224,7 @@ func main() {
 func run(args []string) error {
 	flags := flag.NewFlagSet("okf-check", flag.ContinueOnError)
 	repoRoot := flags.String("repo-root", "", "repository root (auto-detected when omitted)")
+	repository := flags.String("repository", "spanalyzer", "bundle owner: spanalyzer or spanalyzer-research")
 	gate := flags.String("gate", "all", "gate to run: conformance, quality, assets, publication, or all")
 	publicationSourceCommit := flags.String("publication-source-commit", "", "full source commit for publication URLs (defaults to HEAD)")
 	publicationManifestPath := flags.String("publication-manifest", "", "optional path for the ephemeral publication manifest")
@@ -234,12 +238,17 @@ func run(args []string) error {
 		return err
 	}
 
+	profile, err := selectProfile(*repository)
+	if err != nil {
+		return err
+	}
+
 	checks := map[string]func(string) error{
 		"conformance": checkConformance,
-		"quality":     checkQuality,
+		"quality":     profile.checkQuality,
 		"assets":      checkAssets,
 		"publication": func(root string) error {
-			manifest, err := checkPublication(root, *publicationSourceCommit, *publicationRequireClean)
+			manifest, err := profile.checkPublication(root, *publicationSourceCommit, *publicationRequireClean)
 			if err != nil {
 				return err
 			}
@@ -318,7 +327,7 @@ func checkConformance(root string) error {
 	return nil
 }
 
-func checkQuality(root string) error {
+func (profile bundleProfile) checkQuality(root string) error {
 	documents, err := readBundle(root)
 	if err != nil {
 		return err
@@ -344,10 +353,10 @@ func checkQuality(root string) error {
 	if err := checkMarkdownInventory(root, documents); err != nil {
 		return err
 	}
-	return checkLegacyResearch(root, documents)
+	return profile.checkLegacyResearch(root, documents)
 }
 
-func checkPublication(root, sourceCommit string, requireClean bool) (publicationManifest, error) {
+func (profile bundleProfile) checkPublication(root, sourceCommit string, requireClean bool) (publicationManifest, error) {
 	documents, err := readBundle(root)
 	if err != nil {
 		return publicationManifest{}, err
@@ -373,9 +382,13 @@ func checkPublication(root, sourceCommit string, requireClean bool) (publication
 	if requireClean && sourceState != "committed-tree" {
 		return publicationManifest{}, errors.New("repository worktree differs from the publication source commit")
 	}
+	inventory, err := profile.inventory(root)
+	if err != nil {
+		return publicationManifest{}, err
+	}
 	commitPinned := sourceState == "committed-tree"
 	if commitPinned {
-		if err := verifyPublicationBlob(root, sourceCommit, publicationInventoryPath, publicationInventoryJSON); err != nil {
+		if err := verifyPublicationBlob(root, sourceCommit, publicationInventoryPath, inventory); err != nil {
 			return publicationManifest{}, fmt.Errorf("verify publication inventory provenance: %w", err)
 		}
 	}
@@ -387,7 +400,7 @@ func checkPublication(root, sourceCommit string, requireClean bool) (publication
 	manifest := publicationManifest{
 		SchemaVersion: publicationSchemaVersion,
 		OKFVersion:    rootDoc.Front.OKFVersion,
-		Repository:    publicationRepositoryURL,
+		Repository:    string(profile),
 		SourceCommit:  sourceCommit,
 		SourceState:   sourceState,
 	}
@@ -399,7 +412,7 @@ func checkPublication(root, sourceCommit string, requireClean bool) (publication
 			if err := verifyPublicationDocument(root, sourceCommit, doc); err != nil {
 				return publicationManifest{}, err
 			}
-			sourceURL = publicationPathURL("blob", sourceCommit, name)
+			sourceURL = profile.publicationPathURL("blob", sourceCommit, name)
 		}
 		entry := publicationManifestEntry{
 			publicationInventoryEntry: publicationIdentity(name),
@@ -422,14 +435,14 @@ func checkPublication(root, sourceCommit string, requireClean bool) (publication
 			if strings.TrimSpace(resource) == "" {
 				continue
 			}
-			resolved, err := publicationReference(root, name, resource, sourceCommit, commitPinned)
+			resolved, err := profile.publicationReference(root, name, resource, sourceCommit, commitPinned)
 			if err != nil {
 				return publicationManifest{}, fmt.Errorf("%s: publication resource %q: %w", name, resource, err)
 			}
 			entry.Resources = append(entry.Resources, resolved)
 		}
 		for _, target := range markdownTargets(doc.Body) {
-			resolved, err := publicationReference(root, name, target, sourceCommit, commitPinned)
+			resolved, err := profile.publicationReference(root, name, target, sourceCommit, commitPinned)
 			if err != nil {
 				return publicationManifest{}, fmt.Errorf("%s: publication link %q: %w", name, target, err)
 			}
@@ -444,7 +457,7 @@ func checkPublication(root, sourceCommit string, requireClean bool) (publication
 	for _, entry := range manifest.Documents {
 		candidate.Entries = append(candidate.Entries, entry.publicationInventoryEntry)
 	}
-	retained, err := checkPublicationInventory(candidate)
+	retained, err := profile.checkPublicationInventory(candidate, inventory)
 	if err != nil {
 		return publicationManifest{}, err
 	}
@@ -481,10 +494,13 @@ func publicationIdentity(documentPath string) publicationInventoryEntry {
 	}
 }
 
-func checkPublicationInventory(candidate publicationInventory) (publicationInventory, error) {
+func (profile bundleProfile) checkPublicationInventory(candidate publicationInventory, data []byte) (publicationInventory, error) {
 	var retained publicationInventory
-	if err := json.Unmarshal(publicationInventoryJSON, &retained); err != nil {
+	if err := strictjson.Decode(data, &retained, publicationInventoryPath); err != nil {
 		return publicationInventory{}, fmt.Errorf("parse %s: %w", publicationInventoryPath, err)
+	}
+	if retained.Repository != string(profile) && (profile != codeProfile || retained.Repository != "") {
+		return publicationInventory{}, fmt.Errorf("%s: repository = %q, want %q", publicationInventoryPath, retained.Repository, profile)
 	}
 	if retained.SchemaVersion != publicationSchemaVersion {
 		return publicationInventory{}, fmt.Errorf("%s: schema_version = %q, want %q", publicationInventoryPath, retained.SchemaVersion, publicationSchemaVersion)
@@ -550,12 +566,12 @@ func findPublicationEntry(entries []publicationInventoryEntry, entryID string) (
 	return publicationInventoryEntry{}, false
 }
 
-func publicationReference(root, documentPath, reference, sourceCommit string, commitPinned bool) (publicationResource, error) {
+func (profile bundleProfile) publicationReference(root, documentPath, reference, sourceCommit string, commitPinned bool) (publicationResource, error) {
 	result := publicationResource{Original: reference, Published: reference}
 	trimmed := strings.TrimSpace(reference)
 	if strings.HasPrefix(trimmed, "#") {
 		if commitPinned {
-			result.Published = publicationPathURL("blob", sourceCommit, documentPath) + trimmed
+			result.Published = profile.publicationPathURL("blob", sourceCommit, documentPath) + trimmed
 		}
 		return result, nil
 	}
@@ -571,7 +587,7 @@ func publicationReference(root, documentPath, reference, sourceCommit string, co
 		return result, err
 	}
 	kind := entry.ObjectType
-	result.Published = publicationPathURL(kind, sourceCommit, resolved)
+	result.Published = profile.publicationPathURL(kind, sourceCommit, resolved)
 	parsed, err := url.Parse(normalizeMarkdownTarget(reference))
 	if err == nil {
 		if parsed.RawQuery != "" {
@@ -643,15 +659,15 @@ func verifyPublicationBlob(root, sourceCommit, repositoryPath string, worktreeDa
 	return nil
 }
 
-func publicationPathURL(kind, sourceCommit, repositoryPath string) string {
+func (profile bundleProfile) publicationPathURL(kind, sourceCommit, repositoryPath string) string {
 	if repositoryPath == "." {
-		return publicationRepositoryURL + "/" + kind + "/" + sourceCommit
+		return string(profile) + "/" + kind + "/" + sourceCommit
 	}
 	parts := strings.Split(filepath.ToSlash(repositoryPath), "/")
 	for i := range parts {
 		parts[i] = url.PathEscape(parts[i])
 	}
-	return publicationRepositoryURL + "/" + kind + "/" + sourceCommit + "/" + strings.Join(parts, "/")
+	return string(profile) + "/" + kind + "/" + sourceCommit + "/" + strings.Join(parts, "/")
 }
 
 func normalizeMarkdownTarget(target string) string {
@@ -1062,7 +1078,7 @@ func checkMarkdownInventory(root string, documents map[string]document) error {
 	return nil
 }
 
-func checkLegacyResearch(root string, documents map[string]document) error {
+func (profile bundleProfile) checkLegacyResearch(root string, documents map[string]document) error {
 	baseline, err := parseLegacyResearchMarkdown(legacyResearchBaseline)
 	if err != nil {
 		return fmt.Errorf("legacy research baseline: %w", err)
@@ -1070,7 +1086,11 @@ func checkLegacyResearch(root string, documents map[string]document) error {
 	if len(baseline) != legacyResearchInitial {
 		return fmt.Errorf("legacy research baseline has %d paths; want immutable initial count %d", len(baseline), legacyResearchInitial)
 	}
-	allowed, err := parseLegacyResearchMarkdown(legacyResearchMarkdown)
+	active, err := profile.legacyAllowlist(root)
+	if err != nil {
+		return err
+	}
+	allowed, err := parseLegacyResearchMarkdown(active)
 	if err != nil {
 		return fmt.Errorf("legacy research allowlist: %w", err)
 	}
@@ -1099,11 +1119,11 @@ func checkLegacyResearch(root string, documents map[string]document) error {
 	if err != nil {
 		return err
 	}
-	currentPlanvocab, err := readPlanvocabLocalEvidence(root)
+	currentPlanvocab, err := profile.planvocabEvidence(root)
 	if err != nil {
 		return err
 	}
-	return checkLegacyResearchMigrations(root, documents, baseline, allowed, initialPlanvocab, currentPlanvocab, tracked)
+	return profile.checkLegacyResearchMigrations(root, documents, baseline, allowed, initialPlanvocab, currentPlanvocab, tracked)
 }
 
 func readPlanvocabLocalEvidence(root string) (map[string]struct{}, error) {
@@ -1126,7 +1146,7 @@ func readPlanvocabLocalEvidence(root string) (map[string]struct{}, error) {
 	return result, nil
 }
 
-func checkLegacyResearchMigrations(
+func (profile bundleProfile) checkLegacyResearchMigrations(
 	root string,
 	documents map[string]document,
 	baseline, allowed, initialPlanvocab, currentPlanvocab map[string]struct{},
@@ -1172,7 +1192,7 @@ func checkLegacyResearchMigrations(
 			}
 		case "completed":
 			completed[name] = struct{}{}
-			if err := checkCompletedLegacyResearchMigration(root, documents, entry, wasPlanvocab, currentPlanvocab, trackedSet); err != nil {
+			if err := profile.checkCompletedLegacyResearchMigration(root, documents, entry, wasPlanvocab, currentPlanvocab, trackedSet); err != nil {
 				return fmt.Errorf("%s: %w", legacyMigrationPath, err)
 			}
 			if err := checkRemovedLegacyResearchReferences(root, entry, tracked); err != nil {
@@ -1213,7 +1233,7 @@ func checkPendingLegacyResearchMigration(entry legacyResearchMigration, wasPlanv
 	return nil
 }
 
-func checkCompletedLegacyResearchMigration(
+func (profile bundleProfile) checkCompletedLegacyResearchMigration(
 	root string,
 	documents map[string]document,
 	entry legacyResearchMigration,
@@ -1223,7 +1243,7 @@ func checkCompletedLegacyResearchMigration(
 	if !gitObjectIDPattern.MatchString(entry.SourceRef) || !gitObjectIDPattern.MatchString(entry.SourceBlob) {
 		return fmt.Errorf("completed migration %q must declare full hexadecimal source_ref and source_blob object IDs", entry.LegacyPath)
 	}
-	if err := checkLegacySourceObject(root, entry); err != nil {
+	if err := profile.checkLegacySourceObject(root, entry); err != nil {
 		return err
 	}
 	if len(entry.Dispositions) == 0 {
@@ -1302,12 +1322,15 @@ func checkLegacyResearchDisposition(documents map[string]document, tracked map[s
 	return nil
 }
 
-func checkLegacySourceObject(root string, entry legacyResearchMigration) error {
-	commit, err := gitOutput(root, "rev-parse", "--verify", entry.SourceRef+"^{commit}")
+func (profile bundleProfile) checkLegacySourceObject(root string, entry legacyResearchMigration) error {
+	if profile == researchProfile && importedLegacySource(entry) {
+		return nil
+	}
+	commit, err := publicationGitOutput(root, "rev-parse", "--verify", entry.SourceRef+"^{commit}")
 	if err != nil || commit != entry.SourceRef {
 		return fmt.Errorf("completed migration %q source_ref %q is not the exact retained commit", entry.LegacyPath, entry.SourceRef)
 	}
-	blob, err := gitOutput(root, "rev-parse", "--verify", entry.SourceRef+":"+entry.LegacyPath)
+	blob, err := publicationGitOutput(root, "rev-parse", "--verify", entry.SourceRef+":"+entry.LegacyPath)
 	if err != nil || blob != entry.SourceBlob {
 		return fmt.Errorf("completed migration %q source_blob %q does not match %s:%s", entry.LegacyPath, entry.SourceBlob, entry.SourceRef, entry.LegacyPath)
 	}
