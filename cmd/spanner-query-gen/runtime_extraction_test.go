@@ -11,6 +11,28 @@ import (
 	"github.com/apstndb/spanemuboost"
 )
 
+func TestUnusedOmniTag(t *testing.T) {
+	deps := defaultPlanReportRuntimeDeps()
+	deps.HostGOARCH = "amd64"
+	deps.NewAttachedRuntime = nil
+	deps.NewColdStartRuntime = nil
+	deps.InspectOmniEndpoint = func() (bool, error) { return false, nil }
+	opts := planReportOptions{OmniTag: "2026.r5.2"}
+	if err := validateUnusedOmniTag(opts, deps); err != nil {
+		t.Fatal(err)
+	}
+	if err := validateUnusedOmniTag(planReportOptions{OmniTag: "unknown-tag"}, deps); err == nil {
+		t.Fatal("unknown pin accepted")
+	}
+	deps.InspectOmniEndpoint = func() (bool, error) { return true, nil }
+	if err := validateUnusedOmniTag(opts, deps); err == nil {
+		t.Fatal("accepted tag with attached runtime")
+	}
+	if err := validateUnusedOmniTag(planReportOptions{}, planReportRuntimeDeps{}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestOmniTagSelection(t *testing.T) {
 	for _, arch := range []string{"arm64", "amd64"} {
 		t.Run(arch, func(t *testing.T) {

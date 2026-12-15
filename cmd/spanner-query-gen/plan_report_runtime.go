@@ -57,6 +57,39 @@ func inspectOmniEndpointAttached() (bool, error) {
 }
 
 func selectPlanReportRuntime(opts planReportOptions, _ string, deps planReportRuntimeDeps) (planReportRuntimeSelection, error) {
+	selected, err := resolvePlanReportRuntime(opts, deps)
+	if err != nil {
+		return planReportRuntimeSelection{}, err
+	}
+	if selected.Image == "" {
+		if deps.NewAttachedRuntime == nil {
+			return planReportRuntimeSelection{}, fmt.Errorf("attached Omni runtime constructor is required")
+		}
+		selected.Runtime, err = deps.NewAttachedRuntime()
+	} else {
+		if deps.NewColdStartRuntime == nil {
+			return planReportRuntimeSelection{}, fmt.Errorf("cold-start Omni runtime constructor is required")
+		}
+		selected.Runtime, err = deps.NewColdStartRuntime(selected.Image)
+	}
+	if err != nil {
+		return planReportRuntimeSelection{}, err
+	}
+	selected.Close = true
+	return selected, nil
+}
+
+// Validate an explicit selection even when all targets were skipped. Do not
+// attribute a resolved image to a report that never started a runtime.
+func validateUnusedOmniTag(opts planReportOptions, deps planReportRuntimeDeps) error {
+	if opts.OmniTag == "" {
+		return nil
+	}
+	_, err := resolvePlanReportRuntime(opts, deps)
+	return err
+}
+
+func resolvePlanReportRuntime(opts planReportOptions, deps planReportRuntimeDeps) (planReportRuntimeSelection, error) {
 	backend := emptyDefault(opts.Backend, "omni")
 	if deps.InspectOmniEndpoint != nil {
 		attached, err := deps.InspectOmniEndpoint()
@@ -67,16 +100,7 @@ func selectPlanReportRuntime(opts planReportOptions, _ string, deps planReportRu
 			if opts.OmniTag != "" {
 				return planReportRuntimeSelection{}, fmt.Errorf("--omni-tag selects a cold-start image and cannot be used with an attached Omni endpoint")
 			}
-			if deps.NewAttachedRuntime == nil {
-				return planReportRuntimeSelection{}, fmt.Errorf("attached Omni runtime constructor is required")
-			}
-			runtimeHandle, err := deps.NewAttachedRuntime()
-			if err != nil {
-				return planReportRuntimeSelection{}, err
-			}
 			return planReportRuntimeSelection{
-				Runtime:  runtimeHandle,
-				Close:    true,
 				Identity: attachedPlanReportIdentity(backend, opts.Identity),
 			}, nil
 		}
@@ -100,17 +124,8 @@ func selectPlanReportRuntime(opts planReportOptions, _ string, deps planReportRu
 	if err := rejectConflictingColdStartAssertion(opts.Identity, tag, digest); err != nil {
 		return planReportRuntimeSelection{}, err
 	}
-	if deps.NewColdStartRuntime == nil {
-		return planReportRuntimeSelection{}, fmt.Errorf("cold-start Omni runtime constructor is required")
-	}
-	runtimeHandle, err := deps.NewColdStartRuntime(image)
-	if err != nil {
-		return planReportRuntimeSelection{}, err
-	}
 	return planReportRuntimeSelection{
-		Runtime: runtimeHandle,
-		Close:   true,
-		Image:   image,
+		Image: image,
 		Identity: planReportBackendIdentity{
 			Kind:        backend,
 			Version:     tag,

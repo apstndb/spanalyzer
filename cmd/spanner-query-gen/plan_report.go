@@ -532,6 +532,9 @@ type planReportOptimizerEffective = plancontract.OptimizerEffective
 
 func buildPlanReport(ctx context.Context, config querygen.QueryCodegenConfig, plan *querygen.QueryCodegenPlan, baseDir string, opts planReportOptions) (report planReport, err error) {
 	if !planReportNeedsRuntime(config, plan) && !opts.MeasureMutationCounts {
+		if err := validateUnusedOmniTag(opts, defaultPlanReportRuntimeDeps()); err != nil {
+			return planReport{}, err
+		}
 		opts.Identity = attachedPlanReportIdentity(emptyDefault(opts.Backend, "omni"), opts.Identity)
 		return buildPlanReportWithRuntime(ctx, config, plan, baseDir, opts, nil)
 	}

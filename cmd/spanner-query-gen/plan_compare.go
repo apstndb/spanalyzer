@@ -233,6 +233,9 @@ func runPlanCompareSides(ctx context.Context, sides [2]*planCompareInputSide, op
 		}
 		runtime, reportOpts.Identity = selected.Runtime, selected.Identity
 	} else {
+		if err := validateUnusedOmniTag(reportOpts, deps); err != nil {
+			return report, err
+		}
 		reportOpts.Identity = attachedPlanReportIdentity("omni", reportOpts.Identity)
 	}
 	if open == nil {
