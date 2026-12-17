@@ -7,7 +7,8 @@
     "blob": "270939a859cc32ad4cfa76bed002dec9181ef6f7",
     "local_evidence": [
       "cmd/spanner-query-gen/testdata/observed_operator_families.json",
-      "plancontract/normalize.go",
+      "plancontract/plan/families.go",
+      "plancontract/plan/normalize.go",
       "plancontract/planvocab/research_sources.json",
       "testdata/protos/complex/complex_descriptors.pb",
       "testdata/protos/complex/order_ext.proto",
@@ -163,12 +164,16 @@
         "sha256": "ce700bd46823f00eab0b8b47ce8edbe4780985a94d37e19b80b91c61c4948590"
       },
       {
-        "path": "plancontract/normalize.go",
-        "sha256": "ebdbdd3d2be5030f9d905b4636eb4b3acec862818b8775be2998d7263c2b2c9d"
+        "path": "plancontract/plan/families.go",
+        "sha256": "ce50d6bed724ec81382545459868baa5bfef484709c7d0beecd4fcf15ad8decf"
+      },
+      {
+        "path": "plancontract/plan/normalize.go",
+        "sha256": "78c4390c14bf5ac0fd6500e63544ae63cf798386d19885d11e08811a74215970"
       },
       {
         "path": "plancontract/planvocab/catalog_source.json",
-        "sha256": "ed0fb804ecb259df08cd031df174bb1e3beae2eb31b2d64643b97fa51c1fdb1a"
+        "sha256": "76f179e698e359a152015094e68bf4801fde914849419e606fec7453e1b49ca9"
       },
       {
         "path": "plancontract/planvocab/research_sources.json",

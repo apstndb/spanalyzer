@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"cloud.google.com/go/spanner/apiv1/spannerpb"
-	"github.com/apstndb/spanalyzer/plancontract"
+	planmodel "github.com/apstndb/spanalyzer/plancontract/plan"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 )
@@ -91,7 +91,7 @@ func (r MatchResult) String() string {
 }
 
 // FindMatchingOperators finds every PlanNode that satisfies pattern. Family
-// selection delegates entirely to plancontract.NormalizeOperators so
+// selection delegates entirely to planmodel.NormalizeOperators so
 // planvocab does not maintain a second operator-family authority.
 func FindMatchingOperators(plan *spannerpb.QueryPlan, pattern OperatorPattern) (MatchResult, error) {
 	if err := validatePattern(pattern); err != nil {
@@ -112,7 +112,7 @@ func FindMatchingOperators(plan *spannerpb.QueryPlan, pattern OperatorPattern) (
 		}
 	}
 	familiesByIndex := make(map[int32]string, len(plan.GetPlanNodes()))
-	for _, operator := range plancontract.NormalizeOperators(plan) {
+	for _, operator := range planmodel.NormalizeOperators(plan) {
 		familiesByIndex[operator.Index] = operator.Family
 	}
 	for _, node := range sortedNodes(plan.GetPlanNodes()) {
@@ -139,7 +139,7 @@ func validatePattern(pattern OperatorPattern) error {
 	if pattern.DisplayName == "" && pattern.Family == "" {
 		return errors.New("operator pattern requires DisplayName or Family")
 	}
-	if pattern.Family != "" && !slices.Contains(plancontract.ConcreteOperatorFamilies(), pattern.Family) {
+	if pattern.Family != "" && !slices.Contains(planmodel.ConcreteOperatorFamilies(), pattern.Family) {
 		return fmt.Errorf("operator pattern family %q is not a concrete plancontract family", pattern.Family)
 	}
 	for _, requirement := range pattern.Metadata {
