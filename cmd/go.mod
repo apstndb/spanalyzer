@@ -4,7 +4,7 @@ go 1.26.2
 
 require (
 	cloud.google.com/go v0.123.0
-	github.com/apstndb/spanalyzer v0.2.2-0.20261214100404-b585b78b5e7b
+	github.com/apstndb/spanalyzer v0.2.2-0.20261217152733-026b61fd8d01
 	github.com/apstndb/spanemuboost v0.4.12
 	github.com/cloudspannerecosystem/memefish v0.9.0
 	github.com/goccy/go-googlesql v0.4.0
@@ -110,7 +110,7 @@ require (
 
 require (
 	cloud.google.com/go/spanner v1.96.2
-	github.com/apstndb/spanalyzer/plancontract v0.1.1-0.20261217140116-4b8746995a26
+	github.com/apstndb/spanalyzer/plancontract v0.1.1-0.20261217152733-026b61fd8d01
 	github.com/apstndb/spannerplan v0.3.5
 	github.com/goccy/go-yaml v1.19.2
 	github.com/samber/lo v1.53.0 // indirect
@@ -122,6 +122,3 @@ require (
 	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12
 )
-
-// Local migration until the root module excludes cmd and exports profile.
-replace github.com/apstndb/spanalyzer => ..

@@ -37,8 +37,9 @@ error. For `plan compare`, check `targets[].status` on every pair.
 
 Distinguish key coverage (`leading_equality_prefix`) from `seekable_key_size`, check
 `physical_source_index_scan` for lookups, and record backend and optimizer settings.
-Pass `--index-compare` to select a query or a DML-enabled update or delete by
-`write/<Name>` (which runs in a rollback transaction), and pass `--index-table` with
-the 1-based `--index-occurrence` for repeated references. Pass `--seek-compare` for
-supported single-table SELECTs with explicit `FORCE_INDEX`, and check `plan compare
---help` for two schemas. Inspect PROFILE counters separately before claiming savings.
+Run `plan report --index-compare` for a query or a DML-enabled UPDATE or DELETE
+selected by `write/<Name>` in a rollback transaction, passing `--index-table`
+with the 1-based `--index-occurrence` on `plan report` to select a repeated
+table reference. Run `plan report --seek-compare` for a supported single-table
+SELECT with an explicit `FORCE_INDEX`, and check `plan compare --help` for two
+schemas. Inspect PROFILE counters separately before claiming savings.

@@ -186,6 +186,11 @@ flags and resolve relative paths from the same locations.
 | `spanner-query-gen profile-compare` | `spanalyzer profile compare` |
 | `spanner-query-gen config-schema`, `plan-report-schema`, `plan-contract-schema` | `spanalyzer schema config`, `spanalyzer schema plan-report`, `spanalyzer schema plan-contract` |
 
+An unknown flag exits with status 2 for `analyze`, `functions`,
+`schema inspect`, `plan inspect`, and `profile inspect`. Commands migrated from
+`spanner-query-gen` keep exit status 1 for an unknown flag, so scripts should
+check for a nonzero status.
+
 Run `spanalyzer schema inspect --ddl <file>` to list application tables and
 regular indexes declared by a DDL script. Add `--table <name>` and repeat
 `--column <name>` to check which referenced columns each index lacks. This check
@@ -221,22 +226,19 @@ a second implementation. The combined executable pays for all linked features,
 while library consumers who only inspect captures can import the small packages
 independently.
 
-Prepare distribution in two revisions. First establish the module boundary so
-the root module archive excludes `cmd`, and fold the previous child module into
-`cmd`. Then pin `cmd` to that retrievable root revision. Pinning a root revision
-that still ships `cmd/spanner-analyzer` and `cmd/spanner-function-catalog` makes
-those two imports ambiguous. Keep the root revision reachable before
-distributing the new CLI, since a local workspace or temporary `replace` can
-hide that ambiguity. This checkout uses a local root replacement for the
-transition. Remove it and pin the published root before distributing this
-module.
+For distribution, publish the module boundary first so the root module archive
+excludes `cmd`, then pin `cmd/go.mod` to that reachable root revision and a
+published `plancontract` revision without `replace` or `exclude`. Pinning a root
+that still contains these commands causes ambiguous imports for
+`cmd/spanner-analyzer` and `cmd/spanner-function-catalog`, and `go.work` or a
+temporary `replace` can hide that ambiguity.
 
-Test installation outside the workspace using an explicit revision and a fresh
-module cache, and run `go version -m` on the installed binary. For example,
-`go install github.com/apstndb/spanalyzer/cmd/spanner-query-gen@latest` can
-select a historical child module after the command leaves the parent. Give users
-the new installation path and an exact tested version, since a successful
-install on the old path alone tells them little about which code they received.
+Verify installation outside the checkout with `GOWORK=off` and a fresh module
+cache, then run `go version -m` on the installed binary to check its
+`github.com/apstndb/spanalyzer/cmd` module path and exact dependency revisions.
+To avoid selecting an older build of the nested module
+`github.com/apstndb/spanalyzer/cmd/spanner-query-gen`, install the unified CLI
+at an explicit revision.
 
 ## Sequence and exit criteria
 

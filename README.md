@@ -22,6 +22,10 @@ Build the experimental unified command from this checkout with
 [command migration table](knowledge/concepts/library-boundaries.md#replace-the-commands).
 During this preview, the three original entry points share the same handlers.
 
+Install the public preview from outside a checkout with
+`go install github.com/apstndb/spanalyzer/cmd/spanalyzer@main`. For a
+reproducible build, use `@<commit>` in place of `@main`.
+
 Infer result types from a schema and a compiled descriptor set.
 
 ```sh
