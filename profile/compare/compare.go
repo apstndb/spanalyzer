@@ -52,9 +52,11 @@ type Match struct {
 // execution_sql needs a matching query_text from Spanner.
 //
 // Invalid or incomplete input returns an error identifying the side.
-// A well-formed pair can have a Mismatch with a nil error. Check Match
-// before interpreting the metrics. No SQL, bind values or rows are copied
-// into the report.
+// A well-formed pair can have a Mismatch with a nil error. A case_id or
+// bindings mismatch means that the inputs do not describe the same workload.
+// It cannot establish that the query results changed. Check Match before
+// interpreting the metrics. No SQL, bind values or rows are copied into
+// the report.
 func Captures(baseline, candidate []byte) (Report, error) {
 	a, err := profilecheck.Decode(baseline)
 	if err != nil {

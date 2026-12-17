@@ -1,8 +1,9 @@
 package plan_test
 
 import (
-	"cloud.google.com/go/spanner/apiv1/spannerpb"
 	"fmt"
+
+	"cloud.google.com/go/spanner/apiv1/spannerpb"
 	"github.com/apstndb/spanalyzer/plancontract/plan"
 	"google.golang.org/protobuf/types/known/structpb"
 )
