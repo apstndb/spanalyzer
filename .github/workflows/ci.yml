@@ -92,12 +92,12 @@ jobs:
         working-directory: plancontract
         run: mise x -- go test -race -shuffle=on ./...
 
-      - name: Vet cmd/spanner-query-gen module
-        working-directory: cmd/spanner-query-gen
+      - name: Vet cmd module
+        working-directory: cmd
         run: mise x -- go vet ./...
 
-      - name: Test cmd/spanner-query-gen module
-        working-directory: cmd/spanner-query-gen
+      - name: Test cmd module
+        working-directory: cmd
         run: mise x -- go test -race -shuffle=on ./...
 
       - name: Vet tools module
@@ -138,7 +138,7 @@ jobs:
         run: mise x -- go test -count=1 -tags='integration omni' -run '^$' ./...
 
       - name: Run Spanner emulator integration tests and compile Omni sources
-        working-directory: cmd/spanner-query-gen
+        working-directory: cmd
         env:
           SPANEMUBOOST_ENABLE_OMNI_TESTS: ""
         run: mise x -- go test -race -count=1 -tags='integration omni' -run '^TestIntegration' ./...

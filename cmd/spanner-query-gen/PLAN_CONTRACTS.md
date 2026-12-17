@@ -955,7 +955,7 @@ For example, on Omni 2026.r4-lts.3 with optimizer version 9, an enforced
 foreign key with a non-null child key let the optimizer remove the parent
 join from a child self-join. The remaining child scan still reports
 `logical_table_reference_count: 2` and `self_join_input`.
-[Join-elimination fixtures](plan_report_join_elimination_test.go)
+[Join-elimination fixtures](../internal/querycli/plan_report_join_elimination_test.go)
 
 ### Table references in CTEs, pipe queries, and DML
 

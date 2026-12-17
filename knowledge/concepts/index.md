@@ -10,6 +10,8 @@
 - [Knowledge Catalog publication boundary](knowledge-catalog-publication.md) -
   the repository-to-catalog authority, identity, provenance, and deletion
   gates for a future governed publication.
+- [Go API boundaries and command migration](library-boundaries.md) -
+  reusable operations and criteria for retiring each original command.
 - [Mutation-count analysis](mutation-count-analysis.md) - implemented API/CLI
   surfaces, conditional refinements, measurement and the verification map.
 - [Query generation](query-generation.md) - the `spanner-query-gen` product

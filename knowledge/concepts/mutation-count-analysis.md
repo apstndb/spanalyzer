@@ -9,10 +9,10 @@ sources:
     resource: ../../doc.go
     title: Package documentation and runnable mutation-count examples
   - id: analyzer
-    resource: ../../mutation_count.go
+    resource: ../../mutationcount/mutation_count.go
     title: Non-executing analyzer and separately qualified refinements
   - id: cli
-    resource: ../../cmd/spanner-analyzer/mutation_count.go
+    resource: ../../cmd/internal/analyze/mutation_count.go
     title: Standalone write-accounting CLI
   - id: generator
     resource: ../../cmd/spanner-query-gen/README.md

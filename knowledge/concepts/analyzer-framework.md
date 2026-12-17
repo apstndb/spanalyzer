@@ -29,13 +29,14 @@ plan-contract libraries.[^go-workspace]
 
 ## Module boundaries
 
-- The [root module](../../README.md) owns DDL catalogs, the GoogleSQL frontend,
-  result-type conversion, and lightweight analysis commands.
+- The [root module](../../README.md) owns schema snapshots, DDL parsing,
+  statement analysis, mutation estimates, offline PROFILE summaries and
+  comparisons, and Go row generation.
 - [`plancontract`](../../plancontract/) normalizes raw Spanner query plans and
   evaluates structural contracts without depending on the GoogleSQL frontend
   or container tooling.
-- [`cmd/spanner-query-gen`](../../cmd/spanner-query-gen/README.md) owns query
-  generation, plan-report orchestration, and optional Spanner Omni integration.
+- [`cmd`](../../cmd/) owns the unified CLI, the original entry points,
+  report assembly, and optional Spanner Omni integration.
 - [`survey`](../../survey/) retains schema discovery, DDL reconstruction, and
   managed, Omni, and Emulator evidence producers. It remains independently
   testable with `GOWORK=off`.
@@ -51,6 +52,7 @@ duplicating their manuals.
 
 ## Related concepts
 
+- [Go API boundaries and command migration](library-boundaries.md)
 - [Query generation](query-generation.md)
 - [Query-plan inspection](query-plan-inspection.md)
 - [Documentation authority](documentation-authority.md)

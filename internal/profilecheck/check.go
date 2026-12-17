@@ -2,10 +2,6 @@
 // It contains no runtime selection, file I/O or reporting policy.
 package profilecheck
 
-// TODO: Route the command module through profilecheck once it can import
-// this revision. Until then, keep the validation rules in sync with
-// cmd/spanner-query-gen/profile_compare.go.
-
 import (
 	"bytes"
 	"encoding/json"

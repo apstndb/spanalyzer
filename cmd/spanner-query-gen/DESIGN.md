@@ -1287,9 +1287,9 @@ root package remains focused on reusable analyzer, catalog, and type conversion
 APIs:
 
 ```text
-cmd/spanner-query-gen/        CLI and report assembly (nested Go module so
-                              spanemuboost/testcontainers/Docker stay out of
-                              the root module); CLI and integration tests
+cmd/                          CLI module, runtime dependencies, compatibility commands
+cmd/internal/querycli/        report assembly, CLI and integration tests
+internal/gorow/               shared Go declarations
 internal/querygen             YAML config, schema/query/write planning,
                               generated SQL shorthands, and Go rendering
                               (root module; imported across the module

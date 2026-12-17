@@ -16,11 +16,16 @@ directly.
 
 ## Usage
 
-Run commands from the repository root. To infer result field types from Spanner
-DDL and compiled Protocol Buffer descriptors:
+Build the experimental unified command from this checkout with
+`go build -o spanalyzer ./cmd/spanalyzer`, or run it directly with
+`go run ./cmd/spanalyzer`. Start with `--help` or the
+[command migration table](knowledge/concepts/library-boundaries.md#replace-the-commands).
+During this preview, the three original entry points share the same handlers.
+
+Infer result types from a schema and a compiled descriptor set.
 
 ```sh
-go run ./cmd/spanner-analyzer \
+go run ./cmd/spanalyzer analyze \
   --ddl testdata/order-proto-schema.sql \
   --proto-descriptors-file testdata/protos/order_descriptors.pb \
   --sql 'SELECT OrderInfo.order_number FROM Orders'
@@ -42,7 +47,7 @@ BigQuery federation.
 You can also estimate write mutation counts statically (preview):
 
 ```sh
-go run ./cmd/spanner-analyzer --mode mutation_count \
+go run ./cmd/spanalyzer analyze --mode mutation_count \
   --ddl testdata/mutation-count/schema.sql \
   --mutations-file testdata/mutation-count/update.json --output json
 ```
@@ -57,9 +62,19 @@ library, CLI, transaction, queue, and measurement workflows.
 
 ### Agent skill (experimental)
 
-Copy the contents of `skills/spanalyzer/` to the repository directory for
-one checkout or to the user directory for use across projects. Run the
-[skill examples](skills/spanalyzer/SKILL.md) from a spanalyzer checkout.
+Choose one or more workflows. Each directory under [skills](skills/) is
+self-contained. Copy the whole directory, including `SKILL.md`, to a search
+path below, replacing `spanalyzer` in the example paths and invocations with the
+chosen skill name. Run the CLI from the same checkout.
+
+| Skill | When to use it |
+| --- | --- |
+| [spanalyzer](skills/spanalyzer/SKILL.md) | Infer types and classify mixed SQL offline |
+| [spanalyzer-schema](skills/spanalyzer-schema/SKILL.md) | Inspect index keys, implicit columns and `STORING` coverage offline |
+| [spanalyzer-codegen](skills/spanalyzer-codegen/SKILL.md) | Validate a config, preview Go readers or check generated files |
+| [spanalyzer-plan](skills/spanalyzer-plan/SKILL.md) | Inspect a saved plan or collect one on Omni |
+| [spanalyzer-profile](skills/spanalyzer-profile/SKILL.md) | Inspect measured work or compare captures with the same bindings |
+| [spanalyzer-mutations](skills/spanalyzer-mutations/SKILL.md) | Estimate mutation units and narrow bounds with old rows |
 
 | Agent | Repository directory (relative to the repository root) | User directory | Invocation |
 | --- | --- | --- | --- |
@@ -80,10 +95,10 @@ Antigravity CLI. In Codex, start it with `$spanalyzer`.
 The inferred fields are `SingerId` (`INT64`), `BirthDate` (`DATE`), and
 `SingerInfo` (`BYTES`).
 
-This follow-up estimates a Mutation API update on the same table.
+For write estimates on the same table, use `$spanalyzer-mutations` in Codex or the following invocation.
 
 ```text
-/spanalyzer Estimate mutation units for setting only LastName to "Reed" on the existing singer with SingerId 1. Compare an unknown old surname with the old rows (Ada, Reed) and (Ada, Park).
+/spanalyzer-mutations Estimate mutation units for setting only LastName to "Reed" on the existing singer with SingerId 1. Compare an unknown old surname with the old rows (Ada, Reed) and (Ada, Park).
 ```
 
 With a secondary index on `(FirstName, LastName)`, the offline estimate is
@@ -95,6 +110,18 @@ narrows it to 2 for `(Ada, Reed)` (index entry unchanged) or 4 for
 
 ## Library components
 
+Already have a decoded Spanner result? Use
+[`plancontract/plan`](plancontract/plan/) for operators and access paths,
+[`profile.Summarize`](profile/) for execution counters or
+[`gocode.Row`](gocode/) for a Go row declaration. These operations need
+no database connection or SQL frontend.
+
+For local SQL, parse DDL once with [`ddl.Parse`](ddl/). Inspect the
+[schema](schema/), infer statement results with [`analyze.New`](analyze/), or
+estimate writes with [`mutationcount.New`](mutationcount/). Summarize measured
+work with [PROFILE summary](profile/), or compare complete captures with
+[`compare.Captures`](profile/compare/) to check typed bindings and results.
+
 To embed analysis in Go programs, see the
 [package documentation](https://pkg.go.dev/github.com/apstndb/spanalyzer) for
 convenience analyzers, composable catalogs, result converters, and the
@@ -104,7 +131,7 @@ mutation-count preview API. The Go `Example` tests provide runnable API examples
 
 | Goal | Start here |
 | --- | --- |
-| Choose a CLI workflow with a coding agent | [Experimental spanalyzer skill](skills/spanalyzer/SKILL.md) |
+| Choose a CLI workflow with a coding agent | [Experimental agent skills](#agent-skill-experimental) |
 | Call the Go library and browse runnable examples | [Package documentation](https://pkg.go.dev/github.com/apstndb/spanalyzer) |
 | Analyze SQL types or mutation counts from the CLI | [Analyzer command guide](cmd/spanner-analyzer/README.md) |
 | Generate Go query code or collect plan reports | [spanner-query-gen guide](cmd/spanner-query-gen/README.md) |
@@ -128,9 +155,9 @@ container dependencies stay isolated from core packages:
 
 | Module | Responsibility and dependency boundary |
 | --- | --- |
-| Root `github.com/apstndb/spanalyzer` | Catalogs, SQL and mutation analysis, type conversion, lightweight CLIs, and codegen planning; owns no container dependencies |
+| Root `github.com/apstndb/spanalyzer` | Catalogs, SQL and mutation analysis, type conversion, offline metrics, and Go source generation without containers |
 | [`plancontract`](plancontract/) | Spanner plan normalization and structural contract evaluation without the GoogleSQL frontend or container dependencies |
-| [`cmd/spanner-query-gen`](cmd/spanner-query-gen/) | Query-generation CLI and Omni-backed plan collection; owns container dependencies |
+| [`cmd`](cmd/) | Unified CLI, compatibility commands, and optional runtime integrations |
 | [`survey`](survey/) | Schema discovery, DDL reconstruction, and cross-engine evidence producers; independently testable with `GOWORK=off` |
 | [`tools`](tools/) | Developer probes and repository checks; may depend on container tooling |
 

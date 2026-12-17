@@ -12,7 +12,7 @@ asset_families:
   - id: runtime-target-contract
     paths:
       - runtime_targets.json
-      - cmd/spanner-query-gen/internal/runtimepins/pins.generated.json
+      - cmd/internal/runtimepins/pins.generated.json
   - id: okf-publication-contract
     paths:
       - tools/okf-check/publication-inventory.json

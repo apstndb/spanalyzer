@@ -21,7 +21,7 @@ updates:
           - patch
 
   - package-ecosystem: gomod
-    directory: /cmd/spanner-query-gen
+    directory: /cmd
     schedule:
       interval: weekly
     groups:

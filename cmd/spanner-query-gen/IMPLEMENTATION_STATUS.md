@@ -58,10 +58,9 @@ deliberate deferrals.
   depends on `spannerpb.QueryPlan`, CEL, and YAML, but not on
   `go-googlesql`, `memefish`, or container tooling. It can classify plans
   obtained from any source; this command consumes it for plan-report.
-- `cmd/spanner-query-gen` is itself a nested Go module so that spanemuboost,
-  testcontainers, and the Docker client stay out of the root analyzer
-  module's requirements (see the repository README for the five-module
-  layout).
+- The separate `cmd` module houses both entry points and shared handlers,
+  keeping spanemuboost, testcontainers and the Docker client out of the root
+  module.
 
 ## Recent Design Drift Resolved
 

@@ -2,7 +2,7 @@ go 1.26.3
 
 use (
 	.
-	./cmd/spanner-query-gen
+	./cmd
 	./plancontract
 	./survey
 	./tools
