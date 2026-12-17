@@ -14,7 +14,7 @@ import (
 	"sync"
 
 	"cloud.google.com/go/spanner/apiv1/spannerpb"
-	"github.com/apstndb/spanalyzer/plancontract"
+	planmodel "github.com/apstndb/spanalyzer/plancontract/plan"
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
@@ -69,17 +69,17 @@ type ChildLinkShape struct {
 // Finding describes one PlanNode whose operator vocabulary is not fully
 // covered by the embedded catalog.
 type Finding struct {
-	NodeIndex             int32                     `json:"node_index"`
-	DisplayName           string                    `json:"operator"`
-	Kind                  string                    `json:"kind"`
-	Fingerprint           string                    `json:"fingerprint"`
-	Reasons               []string                  `json:"reasons"`
-	Metadata              []MetadataShape           `json:"metadata"`
-	ChildLinks            []ChildLinkShape          `json:"child_links"`
-	UnknownMetadataKeys   []string                  `json:"unknown_metadata_keys,omitempty"`
-	UnknownMetadataValues []MetadataShape           `json:"unknown_metadata_values,omitempty"`
-	UnknownChildLinks     []ChildLinkShape          `json:"unknown_child_links,omitempty"`
-	Diagnostics           []plancontract.Diagnostic `json:"diagnostics,omitempty"`
+	NodeIndex             int32                  `json:"node_index"`
+	DisplayName           string                 `json:"operator"`
+	Kind                  string                 `json:"kind"`
+	Fingerprint           string                 `json:"fingerprint"`
+	Reasons               []string               `json:"reasons"`
+	Metadata              []MetadataShape        `json:"metadata"`
+	ChildLinks            []ChildLinkShape       `json:"child_links"`
+	UnknownMetadataKeys   []string               `json:"unknown_metadata_keys,omitempty"`
+	UnknownMetadataValues []MetadataShape        `json:"unknown_metadata_values,omitempty"`
+	UnknownChildLinks     []ChildLinkShape       `json:"unknown_child_links,omitempty"`
+	Diagnostics           []planmodel.Diagnostic `json:"diagnostics,omitempty"`
 }
 
 // ObserverOptions configures logging and the bounded fingerprint set.
@@ -241,8 +241,8 @@ func Inspect(plan *spannerpb.QueryPlan) []Finding {
 	}
 
 	findings := []Finding{}
-	operatorsByIndex := make(map[int32]plancontract.Operator, len(plan.GetPlanNodes()))
-	for _, operator := range plancontract.NormalizeOperators(plan) {
+	operatorsByIndex := make(map[int32]planmodel.Operator, len(plan.GetPlanNodes()))
+	for _, operator := range planmodel.NormalizeOperators(plan) {
 		operatorsByIndex[operator.Index] = operator
 	}
 	for _, node := range sortedNodes(plan.GetPlanNodes()) {
@@ -261,7 +261,7 @@ func Inspect(plan *spannerpb.QueryPlan) []Finding {
 func inspectNode(
 	node *spannerpb.PlanNode,
 	nodesByIndex map[int32]*spannerpb.PlanNode,
-	operator plancontract.Operator,
+	operator planmodel.Operator,
 ) (Finding, bool) {
 	finding := Finding{
 		NodeIndex:   node.GetIndex(),
@@ -272,11 +272,11 @@ func inspectNode(
 		ChildLinks:  []ChildLinkShape{},
 	}
 
-	warnings := plancontract.ClassificationWarnings([]plancontract.Operator{operator})
+	warnings := planmodel.ClassificationWarnings([]planmodel.Operator{operator})
 	for _, warning := range warnings {
 		finding.Reasons = append(finding.Reasons, warning.ID)
 	}
-	finding.Diagnostics = append([]plancontract.Diagnostic{}, warnings...)
+	finding.Diagnostics = append([]planmodel.Diagnostic{}, warnings...)
 
 	rule, knownOperator := knownCatalog.byName[normalizeToken(node.GetDisplayName())]
 	if !knownOperator && len(warnings) == 0 {

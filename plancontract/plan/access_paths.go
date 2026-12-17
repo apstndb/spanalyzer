@@ -1,6 +1,7 @@
-package plancontract
+package plan
 
 import (
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -12,6 +13,10 @@ import (
 // AccessPathNormalizationVersion identifies the mutable normalized access-path
 // contract. It does not imply that backend expression spellings are stable.
 const AccessPathNormalizationVersion = "v1alpha.4"
+
+// Match the plain scan binding form only. Expressions and suffixed references
+// must go through the structural reference resolver.
+var identifierRegexp = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 // ScanTarget supplies schema facts without coupling this module to an analyzer
 // or DDL parser. Unknown targets retain empty schema facts rather than guessing.

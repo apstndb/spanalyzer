@@ -1,4 +1,4 @@
-package plancontract
+package plan
 
 import "cloud.google.com/go/spanner/apiv1/spannerpb"
 
