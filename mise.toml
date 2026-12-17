@@ -153,6 +153,14 @@ depends = [
   "verify-generated-evidence",
 ]
 
+[tasks.verify-emulator-1-5-62]
+description = "Check the alternative Emulator pin with schema drift and CLI integration tests"
+env = { SPANALYZER_TEST_EMULATOR_TAG = "1.5.62" }
+run = [
+  "GOWORK=off go -C survey test -count=1 -run '^TestDrift_EmulatorTableMetas$' ./infoschem",
+  "go -C cmd/spanner-query-gen test -count=1 -tags=integration -run '^TestIntegration' .",
+]
+
 [tasks.verify-omni-integration]
 description = "Run all three Omni integration suites against one pinned shared runtime"
 dir = "tools"

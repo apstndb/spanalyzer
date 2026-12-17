@@ -59,8 +59,14 @@ Emulator and Omni tests. Container check commands compare live catalog surfaces
 with retained evidence and emit compact JSON; they do not create new captures.
 The Omni integration suites share one runtime in `verify-containers`.
 
-The current defaults are Emulator `1.5.59` and Omni `2026.r4-lts.3`. The
-three container-consuming modules use spanemuboost `v0.4.12`, whose
+The current defaults are Emulator `1.5.59` and Omni `2026.r4-lts.3`.
+Run `mise run verify-emulator-1-5-62` to check the alternative Emulator
+image on the host architecture. This tests schema drift and the CLI integration
+suite. Expression indexes in this version retain their keys in `GetDatabaseDdl`
+even though `INDEX_COLUMNS` still omits those expressions. The default capture
+and its expected gaps remain separate.
+
+The three container-consuming modules use spanemuboost `v0.4.12`, whose
 Omni startup support remains experimental. The registry also pins Omni
 `2026.r5.2` and `2026.r6` by platform. Select a version with one of these tasks:
 

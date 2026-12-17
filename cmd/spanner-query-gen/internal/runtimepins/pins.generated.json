@@ -15,6 +15,21 @@
           "platform": "linux/arm64",
           "digest": "sha256:969af6a9349948fbfb4a826c18e160e258a4005f7c759f8e7f2dcec369cccba8"
         }
+      ],
+      "alternatives": [
+        {
+          "tag": "1.5.62",
+          "platforms": [
+            {
+              "platform": "linux/amd64",
+              "digest": "sha256:75b3e9927053afef83e082f8211cae17673cfc6a9447819b6d49c6a1dba40dbb"
+            },
+            {
+              "platform": "linux/arm64",
+              "digest": "sha256:8d5a3e450393a55bdeac8eebcaf47ca5f7216c832474988eaa6a3d636a098c12"
+            }
+          ]
+        }
       ]
     },
     {
