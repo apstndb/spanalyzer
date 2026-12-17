@@ -50,8 +50,13 @@ func TestExpressionIndex_RealSpanner(t *testing.T) {
 		client,
 		databaseName,
 		fmt.Sprintf("ExpressionIndexProbe_%d", time.Now().UnixNano()),
-		true,
+		expressionIndexSupport{metadata: true, canonicalDDL: true},
 	)
+}
+
+type expressionIndexSupport struct {
+	metadata     bool
+	canonicalDDL bool
 }
 
 func verifyExpressionIndexAccepted(
@@ -61,7 +66,7 @@ func verifyExpressionIndexAccepted(
 	client *spanner.Client,
 	databaseName string,
 	tableName string,
-	expectExpressionMetadata bool,
+	expected expressionIndexSupport,
 ) {
 	t.Helper()
 
@@ -147,18 +152,18 @@ func verifyExpressionIndexAccepted(
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := discovered["INDEX_COLUMNS"]["EXPRESSION"]; got != expectExpressionMetadata {
-		t.Fatalf("INDEX_COLUMNS.EXPRESSION available=%t, want %t", got, expectExpressionMetadata)
+	if got := discovered["INDEX_COLUMNS"]["EXPRESSION"]; got != expected.metadata {
+		t.Fatalf("INDEX_COLUMNS.EXPRESSION available=%t, want %t", got, expected.metadata)
 	}
-	rows := loadExpressionIndexColumns(ctx, t, client, tableName, expectExpressionMetadata)
-	if expectExpressionMetadata {
+	rows := loadExpressionIndexColumns(ctx, t, client, tableName, expected.metadata)
+	if expected.metadata {
 		assertExpressionIndexRows(t, rows, cityIndex, mixedIndex, noWrapIndex)
 		assertExpressionIndexColumnsAreNotTableColumns(ctx, t, client, tableName)
 	} else if len(rows) != 1 || rows[0].IndexName != mixedIndex || rows[0].ColumnName != "VenueName" {
 		t.Errorf("Emulator expression-index key metadata = %+v, want only the ordinary mixed key", rows)
 	}
-	assertExpressionIndexCanonicalDDL(ctx, t, admin, databaseName, tableName, cityIndex, noWrapIndex, expectExpressionMetadata)
-	assertExpressionIndexReconstructionFailsClosed(ctx, t, client, cityIndex, expectExpressionMetadata)
+	assertExpressionIndexCanonicalDDL(ctx, t, admin, databaseName, tableName, cityIndex, mixedIndex, noWrapIndex, expected)
+	assertExpressionIndexReconstructionFailsClosed(ctx, t, client, cityIndex, expected.metadata)
 	if err := cleanup(ctx); err != nil {
 		t.Fatalf("cleanup expression-index fixture: %v", err)
 	}
@@ -356,8 +361,9 @@ func assertExpressionIndexCanonicalDDL(
 	databaseName string,
 	tableName string,
 	cityIndex string,
+	mixedIndex string,
 	noWrapIndex string,
-	hasExpressionMetadata bool,
+	expected expressionIndexSupport,
 ) {
 	t.Helper()
 	response, err := admin.GetDatabaseDdl(ctx, &databasepb.GetDatabaseDdlRequest{Database: databaseName})
@@ -368,16 +374,25 @@ func assertExpressionIndexCanonicalDDL(
 		cityIndex:   "((JSON_VALUE(VenueData.address.city)))",
 		noWrapIndex: "(JSON_VALUE(VenueData.address.city))",
 	}
+	// On both Emulator pins, the mixed index is missing its expression
+	// in INDEX_COLUMNS. Check exactly which keys survive serialization.
+	if !expected.metadata {
+		want[mixedIndex] = "(VenueName, (JSON_VALUE(VenueData.address.state)))"
+	}
 	for indexName, expression := range want {
 		found := false
 		for _, statement := range response.Statements {
 			if strings.Contains(statement, "CREATE INDEX "+indexName+" ON "+tableName) {
 				found = true
-				if !hasExpressionMetadata {
-					// The pinned Emulator also loses these keys in GetDatabaseDdl.
+				if !expected.canonicalDDL {
+					// Emulator 1.5.59 loses these keys in GetDatabaseDdl.
 					// Record that upstream gap; reconstruction is independently
 					// required to reject the incomplete metadata above.
-					wantIncomplete := "CREATE INDEX " + indexName + " ON " + tableName + "()"
+					keys := "()"
+					if indexName == mixedIndex {
+						keys = "(VenueName)"
+					}
+					wantIncomplete := "CREATE INDEX " + indexName + " ON " + tableName + keys
 					if strings.TrimSpace(statement) != wantIncomplete {
 						t.Errorf("Emulator expression-index serialization = %q, want known incomplete %q", statement, wantIncomplete)
 					}

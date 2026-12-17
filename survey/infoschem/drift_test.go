@@ -47,7 +47,17 @@ func TestDrift_EmulatorTableMetas(t *testing.T) {
 
 	_ = verifyTableMetas(ctx, t, env.Client, "emulator")
 	verifyUUIDFixture(ctx, t, env.Client, uuidFixtureTable)
-	verifyExpressionIndexAccepted(ctx, t, env.DatabaseClient, env.Client, env.DatabasePath(), "ExpressionIndexProbe", false)
+	// GetDatabaseDdl learned to preserve the expression before INDEX_COLUMNS
+	// exposed it. Keep the two observations independent on each pinned image.
+	var expected expressionIndexSupport
+	switch {
+	case strings.Contains(emulatorImage, ":1.5.59@"):
+	case strings.Contains(emulatorImage, ":1.5.62@"):
+		expected.canonicalDDL = true
+	default:
+		t.Fatalf("define expression-index expectations for %s", emulatorImage)
+	}
+	verifyExpressionIndexAccepted(ctx, t, env.DatabaseClient, env.Client, env.DatabasePath(), "ExpressionIndexProbe", expected)
 }
 
 func TestDrift_OmniTableMetas(t *testing.T) {
@@ -75,7 +85,7 @@ func TestDrift_OmniTableMetas(t *testing.T) {
 	verifyOmittedChangeStreamRetention(t, schema, "DefaultRetentionProbe")
 	verifyUUIDFixture(ctx, t, env.Client, uuidFixtureTable)
 	verifySpannerSys(ctx, t, env.Client, "omni")
-	verifyExpressionIndexAccepted(ctx, t, env.DatabaseClient, env.Client, env.DatabasePath(), "ExpressionIndexProbe", true)
+	verifyExpressionIndexAccepted(ctx, t, env.DatabaseClient, env.Client, env.DatabasePath(), "ExpressionIndexProbe", expressionIndexSupport{metadata: true, canonicalDDL: true})
 }
 
 func pinnedRuntimeImage(t *testing.T, kind string) string {
@@ -84,7 +94,11 @@ func pinnedRuntimeImage(t *testing.T, kind string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	image, err := runtimepins.ImageForHost(root, kind)
+	tag := ""
+	if kind == "emulator" {
+		tag = os.Getenv("SPANALYZER_TEST_EMULATOR_TAG")
+	}
+	image, err := runtimepins.ImageForHostVersion(root, kind, tag)
 	if err != nil {
 		t.Fatal(err)
 	}

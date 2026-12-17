@@ -11,6 +11,9 @@ sources:
   - id: documentation-change
     resource: https://github.com/apstndb/spanner-docs-mirror/commit/7673834e6449a2ec3f760b9121cb431aa580df2b
     title: Spanner documentation change adding expression-index guidance
+  - id: original-pins
+    resource: https://github.com/apstndb/spanalyzer/blob/007811db713aa0fd992c344497c174970de96bca/runtime_targets.json
+    title: Original Emulator and Omni versions for the August observations
   - id: runtime-targets
     resource: ../../runtime_targets.json
     title: Pinned Emulator and Spanner Omni runtime identities
@@ -30,7 +33,7 @@ sources:
 
 # Spanner Scalar-Expression Indexes
 
-Observed: 2026-08-28
+Observed on 2026-08-28, with an Emulator follow-up on 2026-12-17.
 
 Status: **documented syntax with environment-scoped runtime observations**.
 The Spanner generated-column guide now documents secondary indexes whose key
@@ -54,21 +57,26 @@ rejected as a non-deterministic index expression in the retained probes.
 
 ## Runtime boundaries
 
-The managed database observed on 2026-08-28 and the exact Spanner Omni image
-pinned in [`runtime_targets.json`](../../runtime_targets.json) accepted the
-documented form and a mixed ordinary/expression key. They also accepted a form
-without the extra expression wrapper, but that spelling is an observation, not
-a documented contract.
+The managed database observed on 2026-08-28 and Spanner Omni 2026.r2.1-beta
+accepted the documented form and a mixed ordinary/expression key. They also
+accepted a form without the extra expression wrapper. Both rejected `DESC`
+after a GoogleSQL expression key with a syntax error. The Cloud Spanner
+Emulator 1.5.56 rejected the documented form. See the
+[original runtime pins](https://github.com/apstndb/spanalyzer/blob/007811db713aa0fd992c344497c174970de96bca/runtime_targets.json).
 
-The pinned Cloud Spanner Emulator rejected the documented form with a syntax
-error. Managed Spanner and pinned Omni rejected `DESC` after a GoogleSQL
-expression key with a syntax error, although the generic index-key grammar
-shows an ordering suffix. The probes retain these as current boundaries rather
-than normalizing them into supported syntax.
+The [survey probe](../../survey/infoschem/expression_index_integration_test.go)
+now checks DDL serialization and key metadata separately. On 2026-12-17,
+Emulator 1.5.59 and 1.5.62 both accepted the expression keys. On 1.5.59,
+`GetDatabaseDdl` lost those keys. On 1.5.62 it preserved the expressions,
+including the mixed key. Both returned only the ordinary column of the
+mixed key in `INFORMATION_SCHEMA.INDEX_COLUMNS`. Use `GetDatabaseDdl`
+for the tested expressions on 1.5.62. Do not infer a complete key from
+`INDEX_COLUMNS` alone.
 
 ## INFORMATION_SCHEMA and reconstruction
 
-For an expression key, `INFORMATION_SCHEMA.INDEX_COLUMNS` exposes both:
+In the managed and Omni observations, `INFORMATION_SCHEMA.INDEX_COLUMNS`
+exposes both of these values for an expression key.
 
 - the scalar text in `EXPRESSION`; and
 - an internal `_ExpressionIndex_<index>_<position>` value in `COLUMN_NAME`.
@@ -76,14 +84,14 @@ For an expression key, `INFORMATION_SCHEMA.INDEX_COLUMNS` exposes both:
 The internal key name is not exposed as a row in `INFORMATION_SCHEMA.COLUMNS`.
 It is an implementation identifier, not a user-authored table column.
 
-The survey retains this metadata. memefish v0.9.0 can parse expression keys,
+The survey retains these values where available. memefish v0.9.0 can parse expression keys,
 and both survey conversion directions reject them explicitly. Reconstructing
 them requires using the expression text as SQL with its original key order
 and direction. Emitting the internal column name would produce misleading DDL.
 
 ## Query-plan observation
 
-On the pinned Omni runtime, both automatic selection and `FORCE_INDEX` used a
+On the original Omni runtime, both automatic selection and `FORCE_INDEX` used a
 normal `Scan` node with `scan_type: IndexScan` and the expression index name as
 `scan_target`. The key equality appeared under `Seek Condition`, while the
 distributed access range appeared as `Split Range` under `Distributed Union`.

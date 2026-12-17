@@ -80,3 +80,19 @@ func TestImageForPlatformRejectsUnknownTarget(t *testing.T) {
 		t.Fatal("ImageForPlatform() error = nil")
 	}
 }
+
+func TestEmulatorAlternative(t *testing.T) {
+	root, err := FindRepositoryRoot(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for platform, digest := range map[string]string{"linux/amd64": "75b3e9", "linux/arm64": "8d5a3e"} {
+		image, err := ImageForVersion(root, "emulator", "1.5.62", platform)
+		if err != nil || !strings.Contains(image, "emulator:1.5.62@sha256:"+digest) {
+			t.Errorf("alternative for %s: %s, %v", platform, image, err)
+		}
+	}
+	if _, err := ImageForVersion(root, "emulator", "latest", "linux/amd64"); err == nil {
+		t.Error("unexpected fallback to default")
+	}
+}
