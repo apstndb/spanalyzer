@@ -1,4 +1,4 @@
-package spanalyzer
+package mutationcount
 
 import (
 	"compress/gzip"
@@ -21,8 +21,8 @@ type managedMutationFixture struct {
 	Mode                 string            `json:"fixture_mode"`
 	HypothesisMismatches []string          `json:"hypothesis_mismatches"`
 	Phases               []struct {
-		DDL     []string                        `json:"ddl"`
-		Indexes []MutationCountIndexObservation `json:"indexes"`
+		DDL     []string           `json:"ddl"`
+		Indexes []IndexObservation `json:"indexes"`
 	} `json:"schema_phases"`
 	Observations []managedMutationCase `json:"observations"`
 	QueueReads   []struct {
@@ -76,25 +76,25 @@ type managedMutationSummary struct {
 	Cases            []managedMutationCaseSummary `json:"cases"`
 }
 type managedMutationCaseSummary struct {
-	ID        string                 `json:"id"`
-	Status    string                 `json:"status"`
-	Error     string                 `json:"error,omitempty"`
-	Observed  *int64                 `json:"observed"`
-	Baseline  *MutationCountInterval `json:"baseline,omitempty"`
-	OldRows   *MutationCountInterval `json:"old_rows,omitempty"`
-	Effective *MutationCountInterval `json:"effective,omitempty"`
+	ID        string    `json:"id"`
+	Status    string    `json:"status"`
+	Error     string    `json:"error,omitempty"`
+	Observed  *int64    `json:"observed"`
+	Baseline  *Interval `json:"baseline,omitempty"`
+	OldRows   *Interval `json:"old_rows,omitempty"`
+	Effective *Interval `json:"effective,omitempty"`
 }
 
 var managedFixtureKeyEquality = regexp.MustCompile(`(?i)\b(Shard|Id|ParentId)\s*=\s*([0-9]+)\b`)
 
 // Facts derive from the retained synthetic seed code, never CommitStats.
-func managedMutationOptions(a *MutationCountAnalyzer, o managedMutationCase) (MutationCountOptions, error) {
+func managedMutationOptions(a *Analyzer, o managedMutationCase) (Options, error) {
 	var ops []mutationCountOperation
 	if len(o.Statements) > 0 {
 		for i, sql := range o.Statements {
 			part, err := mutationDMLOperations(a.schema, sql)
 			if err != nil {
-				return MutationCountOptions{}, err
+				return Options{}, err
 			}
 			for n := range part {
 				part[n].Statement = i
@@ -104,17 +104,17 @@ func managedMutationOptions(a *MutationCountAnalyzer, o managedMutationCase) (Mu
 	} else {
 		b, err := json.Marshal(o.Mutations)
 		if err != nil {
-			return MutationCountOptions{}, err
+			return Options{}, err
 		}
 		ops, err = decodeMutationCountInput(a.schema, b)
 		if err != nil {
-			return MutationCountOptions{}, err
+			return Options{}, err
 		}
 	}
-	options := MutationCountOptions{}
+	options := Options{}
 	active := "a"
 	for _, op := range ops {
-		f := MutationCountRowFacts{}
+		f := RowFacts{}
 		if op.Channel == "dml" && op.Kind != "insert" && op.Kind != "upsert" && op.Kind != "replace" {
 			if op.Statement >= len(o.Rows) {
 				return options, fmt.Errorf("missing affected-row count")
@@ -200,9 +200,9 @@ func readManagedMutationFixture(path string) (managedMutationFixture, error) {
 }
 func replayManagedMutations(f managedMutationFixture) managedMutationSummary {
 	summary := managedMutationSummary{Status: f.Status}
-	var models []*MutationCountAnalyzer
+	var models []*Analyzer
 	for _, p := range f.Phases {
-		a, err := NewMutationCountAnalyzer(strings.Join(p.DDL, ";\n") + ";\n")
+		a, err := NewFromDDL(strings.Join(p.DDL, ";\n") + ";\n")
 		if err == nil {
 			a, err = a.WithObservedIndexes(a.SchemaSHA256(), p.Indexes)
 		}
@@ -241,13 +241,13 @@ func replayManagedMutations(f managedMutationFixture) managedMutationSummary {
 			summary.Unsupported = append(summary.Unsupported, o.ID+": "+err.Error())
 			continue
 		}
-		analyze := func(opts MutationCountOptions) (MutationCountReport, error) {
+		analyze := func(opts Options) (Report, error) {
 			if len(o.Statements) > 0 {
 				return a.AnalyzeDML(o.Statements, opts)
 			}
 			b, err := json.Marshal(o.Mutations)
 			if err != nil {
-				return MutationCountReport{}, err
+				return Report{}, err
 			}
 			return a.AnalyzeMutationsJSON(b, opts)
 		}
@@ -272,7 +272,7 @@ func replayManagedMutations(f managedMutationFixture) managedMutationSummary {
 				summary.OldExact++
 			}
 		}
-		options.Observation = &MutationCountObservation{Runtime: "managed-single-database", ObservedAt: f.Finished, SchemaSHA256: r.SchemaSHA256, InputSHA256: r.InputSHA256, Scope: r.Scope, Successful: true, StatsPresent: true, Count: o.Count}
+		options.Observation = &Observation{Runtime: "managed-single-database", ObservedAt: f.Finished, SchemaSHA256: r.SchemaSHA256, InputSHA256: r.InputSHA256, Scope: r.Scope, Successful: true, StatsPresent: true, Count: o.Count}
 		measured, err := analyze(options)
 		if err != nil {
 			summary.Unsupported = append(summary.Unsupported, o.ID+": "+err.Error())
@@ -291,7 +291,7 @@ func replayManagedMutations(f managedMutationFixture) managedMutationSummary {
 }
 
 func TestMutationCountManagedReplay(t *testing.T) {
-	f, err := readManagedMutationFixture("testdata/mutation-count/managed-20261110.json.gz")
+	f, err := readManagedMutationFixture("../testdata/mutation-count/managed-20261110.json.gz")
 	if err != nil {
 		t.Fatal(err)
 	}

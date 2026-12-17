@@ -1,4 +1,4 @@
-package spanalyzer
+package mutationcount
 
 import (
 	"encoding/json"

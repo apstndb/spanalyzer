@@ -1,4 +1,4 @@
-package spanalyzer
+package catalogmodel
 
 import (
 	"fmt"
@@ -155,7 +155,7 @@ func (c *Catalog) resolveProtoTypeCode(spec *TypeSpec) {
 	}
 }
 
-func (c *Catalog) protoShadowStructType(fqn string) (*TypeSpec, error) {
+func (c *Catalog) ProtoShadowStructType(fqn string) (*TypeSpec, error) {
 	if c.ProtoDescriptors == nil {
 		return nil, fmt.Errorf("proto descriptor set is required for %s", fqn)
 	}
@@ -223,6 +223,6 @@ func (c *Catalog) protoSingularFieldType(field protoreflect.FieldDescriptor) (*T
 	}
 }
 
-func normalizeProtoTypeName(name string) string {
+func NormalizeProtoTypeName(name string) string {
 	return strings.Trim(strings.TrimPrefix(name, "."), "`")
 }

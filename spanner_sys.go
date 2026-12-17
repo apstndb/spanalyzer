@@ -31,7 +31,7 @@ var (
 	spannerSysErr    error
 )
 
-func (c *Catalog) addSpannerSysTables() error {
+func addSpannerSysTables(c *Catalog) error {
 	tables, err := loadSpannerSysTables()
 	if err != nil {
 		return err

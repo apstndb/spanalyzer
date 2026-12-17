@@ -36,9 +36,34 @@ run = [
   "GOWORK=off mise -C survey x -- govulncheck ./...",
 ]
 
+[tasks.check-library-deps]
+description = "Check compiled imports of the offline libraries and schema discovery"
+run = '''
+set -eu
+# These checks concern compiled packages. A root module may still require
+# memefish even when the packages used by an application do not import it.
+reject_deps() {
+  packages=$(go list -deps "$@")
+  if printf '%s\n' "$packages" | grep -E "$denied"; then
+    echo "Unexpected dependency in $*" >&2
+    exit 1
+  fi
+}
+denied='^(github.com/(goccy/(go-googlesql|googlesqlwasm2go)|google/cel-go|apstndb/(spanemuboost|spannerplan)|testcontainers|moby|docker)(/|$)|cloud.google.com/go/spanner$)'
+reject_deps ./ddl ./mutationcount ./profile/compare
+denied="$denied|^github.com/cloudspannerecosystem/memefish(/|$)"
+reject_deps ./schema ./internal/workload ./gocode ./profile ./plancontract/plan ./plancontract/planvocab
+survey_deps=$(cd survey && GOWORK=off go list -deps ./infoschem)
+if printf '%s\n' "$survey_deps" | grep -E '^github.com/cloudspannerecosystem/memefish(/|$)'; then
+  echo "Import survey/canonicalddl for DDL classification" >&2
+  exit 1
+fi
+'''
+
 [tasks.check-standalone-builds]
 description = "Build each published module without workspace replacements"
 run = [
+  "mise run check-library-deps",
   "GOWORK=off mise x -- go build ./...",
   "GOWORK=off mise -C plancontract x -- go build ./...",
   "GOWORK=off mise -C cmd/spanner-query-gen x -- go build ./...",

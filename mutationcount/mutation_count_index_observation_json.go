@@ -1,4 +1,4 @@
-package spanalyzer
+package mutationcount
 
 import (
 	"bytes"
@@ -9,8 +9,8 @@ import (
 // UnmarshalJSON preserves the old probe's NullFiltered field as an input alias.
 // A custom decoder must enforce unknown-field checks itself: an outer decoder's
 // DisallowUnknownFields does not inspect the contents of UnmarshalJSON methods.
-func (o *MutationCountIndexObservation) UnmarshalJSON(data []byte) error {
-	type observation MutationCountIndexObservation
+func (o *IndexObservation) UnmarshalJSON(data []byte) error {
+	type observation IndexObservation
 	var input struct {
 		observation
 		CanonicalNullFiltered *bool `json:"null_filtered"`
@@ -29,6 +29,6 @@ func (o *MutationCountIndexObservation) UnmarshalJSON(data []byte) error {
 	} else if input.LegacyNullFiltered != nil {
 		input.NullFiltered = *input.LegacyNullFiltered
 	}
-	*o = MutationCountIndexObservation(input.observation)
+	*o = IndexObservation(input.observation)
 	return nil
 }

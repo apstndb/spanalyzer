@@ -1,4 +1,4 @@
-package spanalyzer
+package mutationcount
 
 import (
 	"encoding/json"
@@ -13,11 +13,11 @@ CREATE TABLE B(Id INT64 NOT NULL,V STRING(MAX)) PRIMARY KEY(Id);`
 
 func TestMutationCountMixedBoundariesAndObservation(t *testing.T) {
 	a := mutationTestAnalyzer(t, mixedMutationDDL)
-	input := MutationCountTransaction{
+	input := Transaction{
 		Statements: []string{"UPDATE A SET V='a' WHERE TRUE", "UPDATE A SET V='b' WHERE TRUE"},
 		Mutations:  json.RawMessage(`[{"insert":{"table":"B","columns":["Id","V"],"values":[["1","x"]]}}]`),
 	}
-	opts := MutationCountOptions{Facts: []MutationCountRowFacts{{Rows: mutationTestInt(30000)}, {Rows: mutationTestInt(30000)}, {}}}
+	opts := Options{Facts: []RowFacts{{Rows: mutationTestInt(30000)}, {Rows: mutationTestInt(30000)}, {}}}
 	r, err := a.AnalyzeTransaction(input, opts)
 	if err != nil {
 		t.Fatal(err)
@@ -27,7 +27,7 @@ func TestMutationCountMixedBoundariesAndObservation(t *testing.T) {
 		t.Fatal(r)
 	}
 	assertMutationInterval(t, r.Bounds.BufferedCommit.Count, 2, mutationTestInt(2))
-	opts.Observation = &MutationCountObservation{Runtime: "test-input-only", ObservedAt: "2026-11-12T00:00:00Z", SchemaSHA256: r.SchemaSHA256, InputSHA256: r.InputSHA256, Scope: r.Scope, Successful: true, StatsPresent: true, Count: mutationTestInt(120002)}
+	opts.Observation = &Observation{Runtime: "test-input-only", ObservedAt: "2026-11-12T00:00:00Z", SchemaSHA256: r.SchemaSHA256, InputSHA256: r.InputSHA256, Scope: r.Scope, Successful: true, StatsPresent: true, Count: mutationTestInt(120002)}
 	measured, err := a.AnalyzeTransaction(input, opts)
 	if err != nil || measured.EffectiveBasis != "same_execution_observation" {
 		t.Fatal(measured, err)
@@ -55,10 +55,10 @@ func TestMutationCountMixedBufferedLimit(t *testing.T) {
 	for n := range 40001 {
 		values = append(values, fmt.Sprintf(`["%d","x"]`, n))
 	}
-	r, err := a.AnalyzeTransaction(MutationCountTransaction{
+	r, err := a.AnalyzeTransaction(Transaction{
 		Statements: []string{"INSERT INTO A(Id,V) VALUES(1,'x')"},
 		Mutations:  json.RawMessage(`[{"insert":{"table":"B","columns":["Id","V"],"values":[` + strings.Join(values, ",") + `]}}]`),
-	}, MutationCountOptions{})
+	}, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,10 +77,10 @@ func TestMutationCountMixedRelatedWrites(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := mutationTestAnalyzer(t, tc.ddl)
-			r, err := a.AnalyzeTransaction(MutationCountTransaction{
+			r, err := a.AnalyzeTransaction(Transaction{
 				Statements: []string{"INSERT INTO A(Id,V) VALUES(1,'x')"},
 				Mutations:  json.RawMessage(`[{"update":{"table":"` + tc.target + `","columns":["Id","V"],"values":[["1","y"]]}}]`),
-			}, MutationCountOptions{})
+			}, Options{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -95,11 +95,11 @@ func TestMutationCountMixedRelatedWrites(t *testing.T) {
 
 func TestMutationCountMixedDisjointCompositeKeys(t *testing.T) {
 	a := mutationTestAnalyzer(t, `CREATE TABLE Events(Shard INT64 NOT NULL,Id INT64 NOT NULL,Note STRING(MAX)) PRIMARY KEY(Shard,Id);`)
-	input := MutationCountTransaction{
+	input := Transaction{
 		Statements: []string{"UPDATE Events SET Note='n' WHERE Shard=1 AND Id=2"},
 		Mutations:  json.RawMessage(`[{"insert":{"table":"Events","columns":["Shard","Id"],"values":[["1","3"]]}}]`),
 	}
-	r, err := a.AnalyzeTransaction(input, MutationCountOptions{Facts: []MutationCountRowFacts{
+	r, err := a.AnalyzeTransaction(input, Options{Facts: []RowFacts{
 		{Rows: mutationTestInt(1), Exists: mutationTestBool(true), Old: map[string]interface{}{"Note": "old"}}, {},
 	}})
 	if err != nil {
@@ -113,7 +113,7 @@ func TestMutationCountMixedDisjointCompositeKeys(t *testing.T) {
 	}
 	// Key extraction must not silently turn the predicate into a row-count
 	// assertion or a written PK.
-	unknownRows, err := a.AnalyzeTransaction(input, MutationCountOptions{})
+	unknownRows, err := a.AnalyzeTransaction(input, Options{})
 	if err != nil || unknownRows.Effective.Upper != nil {
 		t.Fatal(unknownRows, err)
 	}
@@ -148,30 +148,30 @@ func TestMutationCountMixedExactSumForOrdinaryNonUniqueIndex(t *testing.T) {
 		{name: "unindexed repeated DML key", repeatedDML: true, lower: 10, upper: 10},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			input := MutationCountTransaction{Statements: []string{update}, Mutations: json.RawMessage(wire)}
-			updateFacts := MutationCountRowFacts{Rows: mutationTestInt(1), Exists: mutationTestBool(true)}
+			input := Transaction{Statements: []string{update}, Mutations: json.RawMessage(wire)}
+			updateFacts := RowFacts{Rows: mutationTestInt(1), Exists: mutationTestBool(true)}
 			if !tc.noOldImage {
 				updateFacts.Old = map[string]interface{}{"Note": "old"}
 			}
-			facts := []MutationCountRowFacts{updateFacts}
+			facts := []RowFacts{updateFacts}
 			if tc.repeatedDML {
 				input.Statements = append(input.Statements, "UPDATE Events SET Note='q' WHERE Shard=1 AND Id=2")
-				facts = append(facts, MutationCountRowFacts{
+				facts = append(facts, RowFacts{
 					Rows: mutationTestInt(1), Exists: mutationTestBool(true), Old: map[string]interface{}{"Note": "n"},
 				})
 			}
-			facts = append(facts, MutationCountRowFacts{})
+			facts = append(facts, RowFacts{})
 			analyzer := mutationTestAnalyzer(t, ddl+tc.index)
 			if tc.snapshot {
 				var err error
-				analyzer, err = analyzer.WithObservedIndexes(analyzer.SchemaSHA256(), []MutationCountIndexObservation{
+				analyzer, err = analyzer.WithObservedIndexes(analyzer.SchemaSHA256(), []IndexObservation{
 					{Table: "Events", Name: "EventsByNote", Type: "INDEX", State: "READ_WRITE", Columns: []string{"Note"}},
 				})
 				if err != nil {
 					t.Fatal(err)
 				}
 			}
-			report, err := analyzer.AnalyzeTransaction(input, MutationCountOptions{Facts: facts})
+			report, err := analyzer.AnalyzeTransaction(input, Options{Facts: facts})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -215,7 +215,7 @@ func TestMutationCountMixedPrimaryKeyProof(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := mutationTestAnalyzer(t, mixedMutationDDL)
-			input := MutationCountTransaction{Statements: []string{tc.sql}, Mutations: json.RawMessage("[" + tc.mutation + "]")}
+			input := Transaction{Statements: []string{tc.sql}, Mutations: json.RawMessage("[" + tc.mutation + "]")}
 			ops, err := a.dmlOperations(input.Statements)
 			if err != nil {
 				t.Fatal(err)
@@ -224,17 +224,17 @@ func TestMutationCountMixedPrimaryKeyProof(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			facts := make([]MutationCountRowFacts, len(ops)+len(buffered))
+			facts := make([]RowFacts, len(ops)+len(buffered))
 			for i := range facts {
 				// An old image and cardinality must never manufacture a
 				// predicate key for the unresolved cases above.
-				facts[i] = MutationCountRowFacts{Rows: mutationTestInt(1)}
+				facts[i] = RowFacts{Rows: mutationTestInt(1)}
 				if i < len(ops) && ops[i].Kind == "update" {
 					facts[i].Exists = mutationTestBool(true)
 					facts[i].Old = map[string]interface{}{"Id": "1", "V": "old"}
 				}
 			}
-			r, err := a.AnalyzeTransaction(input, MutationCountOptions{Facts: facts})
+			r, err := a.AnalyzeTransaction(input, Options{Facts: facts})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -259,19 +259,19 @@ func TestMutationCountMixedDisjointKeyGuards(t *testing.T) {
 		mixedMutationDDL + `ALTER TABLE A ADD COLUMN Extra STRING(MAX);`,
 	} {
 		a := mutationTestAnalyzer(t, ddl)
-		r, err := a.AnalyzeTransaction(MutationCountTransaction{
+		r, err := a.AnalyzeTransaction(Transaction{
 			Statements: []string{"INSERT INTO A(Id,V) VALUES(1,'x')"},
 			Mutations:  json.RawMessage(`[{"update":{"table":"A","columns":["Id","V"],"values":[["2","y"]]}}]`),
-		}, MutationCountOptions{})
+		}, Options{})
 		if err != nil || r.Effective.Upper != nil || r.Bounds.BufferedCommit.Count.Upper != nil {
 			t.Fatal(ddl, r, err)
 		}
 	}
 	a := mutationTestAnalyzer(t, `CREATE TABLE A(Shard INT64 NOT NULL,Id INT64 NOT NULL,V STRING(MAX)) PRIMARY KEY(Shard,Id);`)
-	r, err := a.AnalyzeTransaction(MutationCountTransaction{
+	r, err := a.AnalyzeTransaction(Transaction{
 		Statements: []string{"UPDATE A SET V='a' WHERE Id=1"},
 		Mutations:  json.RawMessage(`[{"update":{"table":"A","columns":["Shard","Id","V"],"values":[["2","3","b"]]}}]`),
-	}, MutationCountOptions{Facts: []MutationCountRowFacts{{Rows: mutationTestInt(1), Old: map[string]interface{}{"Shard": "1"}}, {}}})
+	}, Options{Facts: []RowFacts{{Rows: mutationTestInt(1), Old: map[string]interface{}{"Shard": "1"}}, {}}})
 	if err != nil || r.Effective.Upper != nil {
 		t.Fatal("partial PK or old-row data was treated as a complete predicate", r, err)
 	}
@@ -292,10 +292,10 @@ func TestMutationCountMixedScalarKeys(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := mutationTestAnalyzer(t, "CREATE TABLE A(Id "+tc.keyType+" NOT NULL,V STRING(MAX)) PRIMARY KEY(Id);")
-			r, err := a.AnalyzeTransaction(MutationCountTransaction{
+			r, err := a.AnalyzeTransaction(Transaction{
 				Statements: []string{"UPDATE A SET V='new' WHERE Id=" + tc.literal},
 				Mutations:  json.RawMessage(`[{"insert":{"table":"A","columns":["Id"],"values":[[` + tc.wire + `]]}}]`),
-			}, MutationCountOptions{Facts: []MutationCountRowFacts{{Rows: mutationTestInt(1)}, {}}})
+			}, Options{Facts: []RowFacts{{Rows: mutationTestInt(1)}, {}}})
 			if err != nil || (r.Effective.Upper != nil) != tc.disjoint {
 				t.Fatal(r, err)
 			}
@@ -305,11 +305,11 @@ func TestMutationCountMixedScalarKeys(t *testing.T) {
 
 func TestMutationCountMixedEveryStatementAndTable(t *testing.T) {
 	a := mutationTestAnalyzer(t, mixedMutationDDL)
-	input := MutationCountTransaction{
+	input := Transaction{
 		Statements: []string{"UPDATE A SET V='x' WHERE Id=1", "DELETE FROM A WHERE Id=2"},
 		Mutations:  json.RawMessage(`[{"update":{"table":"A","columns":["Id","V"],"values":[["2","y"]]}}]`),
 	}
-	options := MutationCountOptions{Facts: []MutationCountRowFacts{{Rows: mutationTestInt(1)}, {Rows: mutationTestInt(1)}, {}}}
+	options := Options{Facts: []RowFacts{{Rows: mutationTestInt(1)}, {Rows: mutationTestInt(1)}, {}}}
 	r, err := a.AnalyzeTransaction(input, options)
 	if err != nil || r.Effective.Upper != nil {
 		t.Fatal("a later statement overlaps", r, err)
@@ -320,7 +320,7 @@ func TestMutationCountMixedEveryStatementAndTable(t *testing.T) {
 		t.Fatal("unrelated table should not require a key proof", r, err)
 	}
 	input.Mutations = json.RawMessage(`[{"update":{"table":"A","columns":["Id","V"],"values":[["2","y"]]}},{"update":{"table":"B","columns":["Id","V"],"values":[["2","y"]]}}]`)
-	options.Facts = append(options.Facts, MutationCountRowFacts{})
+	options.Facts = append(options.Facts, RowFacts{})
 	r, err = a.AnalyzeTransaction(input, options)
 	if err != nil || r.Effective.Upper != nil {
 		t.Fatal("every overlapping table needs a key proof", r, err)
@@ -329,18 +329,18 @@ func TestMutationCountMixedEveryStatementAndTable(t *testing.T) {
 
 func TestMutationCountMixedDisjointKeysPreserveUnknownComponents(t *testing.T) {
 	a := mutationTestAnalyzer(t, mixedMutationDDL)
-	r, err := a.AnalyzeTransaction(MutationCountTransaction{
+	r, err := a.AnalyzeTransaction(Transaction{
 		Statements: []string{"INSERT INTO A(Id,V) VALUES(1,'x')"},
 		Mutations:  json.RawMessage(`[{"delete":{"table":"A","keySet":{"keys":[["2"]]}}},{"update":{"table":"A","columns":["Id","V"],"values":[["3","y"]]}}]`),
-	}, MutationCountOptions{})
+	}, Options{})
 	if err != nil || r.Effective.Upper != nil || r.Bounds.BufferedCommit.Count.Upper != nil || !slices.Contains(r.Bounds.Reasons, "mixed_delete_write_interaction_not_calibrated") {
 		t.Fatal("disjoint stage keys must not erase a buffered-subset uncertainty", r, err)
 	}
 	a = mutationTestAnalyzer(t, `CREATE QUEUE Q(Id STRING(36) NOT NULL,Payload BYTES(MAX) NOT NULL) PRIMARY KEY(Id);`)
-	r, err = a.AnalyzeTransaction(MutationCountTransaction{
+	r, err = a.AnalyzeTransaction(Transaction{
 		Statements: []string{"INSERT INTO Q(Id,Payload) VALUES('a',b'x')"},
 		Mutations:  json.RawMessage(`[{"send":{"queue":"Q","key":["b"],"payload":"eA=="}}]`),
-	}, MutationCountOptions{})
+	}, Options{})
 	if err != nil || r.Effective.Upper != nil || !slices.Contains(r.Bounds.Reasons, "mixed_stage_related_writes_not_calibrated") {
 		t.Fatal("different message keys must not bypass queue accounting", r, err)
 	}
@@ -350,28 +350,28 @@ func TestMutationCountMixedInputIdentity(t *testing.T) {
 	a := mutationTestAnalyzer(t, mixedMutationDDL)
 	sql := []string{"INSERT INTO A(Id,V) VALUES(1,'x')"}
 	mutations := json.RawMessage(`[{"insert":{"table":"B","columns":["Id","V"],"values":[["1","x"]]}}]`)
-	base, err := a.AnalyzeTransaction(MutationCountTransaction{Statements: sql, Mutations: mutations}, MutationCountOptions{})
+	base, err := a.AnalyzeTransaction(Transaction{Statements: sql, Mutations: mutations}, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	equivalent, err := a.AnalyzeTransaction(MutationCountTransaction{Statements: sql, Mutations: json.RawMessage(`[{"insert": {"values": [["1", "x"]], "columns": ["Id", "V"], "table": "B"}}]`)}, MutationCountOptions{})
+	equivalent, err := a.AnalyzeTransaction(Transaction{Statements: sql, Mutations: json.RawMessage(`[{"insert": {"values": [["1", "x"]], "columns": ["Id", "V"], "table": "B"}}]`)}, Options{})
 	if err != nil || base.InputSHA256 != equivalent.InputSHA256 {
 		t.Fatal("object layout must not change input identity", equivalent, err)
 	}
-	for _, input := range []MutationCountTransaction{
+	for _, input := range []Transaction{
 		{Mutations: mutations}, {Statements: sql}, {Statements: sql, Mutations: json.RawMessage(`[]`)},
 		{Statements: []string{"SELECT 1"}, Mutations: mutations},
 		{Statements: sql, Mutations: json.RawMessage(`[{"insert":{"table":"Missing"}}]`)},
 	} {
-		if _, err := a.AnalyzeTransaction(input, MutationCountOptions{}); err == nil {
+		if _, err := a.AnalyzeTransaction(input, Options{}); err == nil {
 			t.Fatal("invalid mixed input accepted", input)
 		}
 	}
-	for _, changed := range []MutationCountTransaction{
+	for _, changed := range []Transaction{
 		{Statements: []string{sql[0] + " "}, Mutations: mutations},
 		{Statements: sql, Mutations: json.RawMessage(`[{"insert":{"table":"B","columns":["Id","V"],"values":[["2","x"]]}}]`)},
 	} {
-		r, err := a.AnalyzeTransaction(changed, MutationCountOptions{})
+		r, err := a.AnalyzeTransaction(changed, Options{})
 		if err != nil || r.InputSHA256 == base.InputSHA256 {
 			t.Fatal("changed input reused identity", r, err)
 		}

@@ -1,4 +1,4 @@
-package spanalyzer
+package mutationcount
 
 import (
 	"crypto/sha256"
@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/apstndb/spanalyzer/internal/catalogmodel"
 	"github.com/cloudspannerecosystem/memefish"
 	"github.com/cloudspannerecosystem/memefish/ast"
 	"github.com/cloudspannerecosystem/memefish/token"
@@ -16,7 +17,7 @@ import (
 // facts. This supplemental model reuses its tables/types and retains those facts.
 type mutationCountSchemaModel struct {
 	Tables  map[string]*mutationCountTableModel
-	Indexes map[string][]MutationCountIndex
+	Indexes map[string][]Index
 	// DeclaredIndexUnique records known uniqueness by fully qualified DDL index name.
 	DeclaredIndexUnique map[string]bool
 	ForeignKeys         []mutationCountForeignKey
@@ -25,7 +26,7 @@ type mutationCountSchemaModel struct {
 }
 type mutationCountTableModel struct {
 	Queue       bool
-	Table       *Table
+	Table       *catalogmodel.Table
 	Defaults    map[string]string
 	Generated   map[string]string // Stored expressions contribute base-row cells.
 	Expressions map[string]string // All generated expressions can affect indexes.
@@ -36,9 +37,9 @@ type mutationCountTableModel struct {
 	Cascade     bool
 }
 
-// MutationCountIndex preserves declared or observed index facts and their origin.
+// Index preserves declared or observed index facts and their origin.
 // Constraints are inferred unique-prefix aliases, not observed associations.
-type MutationCountIndex struct {
+type Index struct {
 	Name             string   `json:"name" yaml:"name"`
 	Table            string   `json:"table" yaml:"table"`
 	Keys             []string `json:"keys" yaml:"keys"`
@@ -57,9 +58,9 @@ type mutationCountForeignKey struct {
 	DeleteAction              string
 }
 
-// MutationCountIndexObservation uses canonical snake_case JSON fields while
+// IndexObservation uses canonical snake_case JSON fields while
 // retaining compatibility with the earlier probe DTO's NullFiltered spelling.
-type MutationCountIndexObservation struct {
+type IndexObservation struct {
 	Table        string   `json:"table" yaml:"table"`
 	Name         string   `json:"name" yaml:"name"`
 	Type         string   `json:"type" yaml:"type"`
@@ -76,16 +77,29 @@ func newMutationCountSchema(ddl string) (*mutationCountSchemaModel, error) {
 	if err != nil {
 		return nil, err
 	}
-	c, err := BuildSchemaCatalog("schema.sql", adapted)
+	c, err := catalogmodel.Build("schema.sql", adapted)
 	if err != nil {
 		return nil, err
+	}
+	return modelFromCatalog(c, ddl, adapted, queues)
+}
+
+// Keep the source digest tied to the original bytes even when the queue
+// adapter rewrote a statement for parsing.
+func modelFromCatalog(c *catalogmodel.Catalog, ddl, adapted string, queues map[token.Pos]bool) (*mutationCountSchemaModel, error) {
+	for name, idx := range c.Indexes {
+		for _, key := range idx.Keys {
+			if key.Expression != "" {
+				return nil, fmt.Errorf("index %s: expression key accounting is unsupported", name)
+			}
+		}
 	}
 	ddls, err := memefish.ParseDDLs("schema.sql", adapted)
 	if err != nil {
 		return nil, err
 	}
 	s := &mutationCountSchemaModel{
-		Tables: map[string]*mutationCountTableModel{}, Indexes: map[string][]MutationCountIndex{},
+		Tables: map[string]*mutationCountTableModel{}, Indexes: map[string][]Index{},
 		DeclaredIndexUnique: map[string]bool{},
 		SourceSHA256:        fmt.Sprintf("%x", sha256.Sum256([]byte(ddl))), IndexSource: "ddl_declared_only",
 	}
@@ -159,7 +173,7 @@ func newMutationCountSchema(ddl string) (*mutationCountSchemaModel, error) {
 		}
 	}
 	for _, idx := range c.Indexes {
-		i := MutationCountIndex{Name: idx.Name.String(), Table: idx.TableName.String(), Stored: append([]string(nil), idx.StoredColumns...), NullFiltered: idx.NullFiltered, Origin: "ddl"}
+		i := Index{Name: idx.Name.String(), Table: idx.TableName.String(), Stored: append([]string(nil), idx.StoredColumns...), NullFiltered: idx.NullFiltered, Origin: "ddl"}
 		for _, k := range idx.Keys {
 			i.Keys = append(i.Keys, k.Name)
 		}
@@ -226,10 +240,10 @@ func newMutationCountSchema(ddl string) (*mutationCountSchemaModel, error) {
 	return s, nil
 }
 
-func (s *mutationCountSchemaModel) withObservedIndexes(indexes []MutationCountIndexObservation) (*mutationCountSchemaModel, error) {
+func (s *mutationCountSchemaModel) withObservedIndexes(indexes []IndexObservation) (*mutationCountSchemaModel, error) {
 	clone := *s
 	clone.IndexSource = "observed_snapshot_requires_freshness_assumption"
-	clone.Indexes = map[string][]MutationCountIndex{}
+	clone.Indexes = map[string][]Index{}
 	seen := map[string]bool{}
 	for _, m := range indexes {
 		if m.Type == "PRIMARY_KEY" {
@@ -252,7 +266,7 @@ func (s *mutationCountSchemaModel) withObservedIndexes(indexes []MutationCountIn
 				return nil, fmt.Errorf("snapshot %s column %q absent from schema", m.Name, name)
 			}
 		}
-		i := MutationCountIndex{Name: m.Name, Table: m.Table, Keys: slices.Clone(m.Columns), Stored: slices.Clone(m.Stored), NullFiltered: m.NullFiltered, Managed: m.Managed, ObservedUnique: &m.Unique, Origin: "observed_snapshot"}
+		i := Index{Name: m.Name, Table: m.Table, Keys: slices.Clone(m.Columns), Stored: slices.Clone(m.Stored), NullFiltered: m.NullFiltered, Managed: m.Managed, ObservedUnique: &m.Unique, Origin: "observed_snapshot"}
 		clone.Indexes[strings.ToLower(m.Table)] = append(clone.Indexes[strings.ToLower(m.Table)], i)
 	}
 	for key, declared := range s.Indexes {
@@ -345,7 +359,7 @@ func (s *mutationCountSchemaModel) potentialManaged(table string) int64 {
 	// managed backing indexes may be shared, and key ordering can be rewritten.
 	return n
 }
-func mutationPrimaryKeys(t *Table) []string {
+func mutationPrimaryKeys(t *catalogmodel.Table) []string {
 	var out []string
 	for _, p := range t.PrimaryKey {
 		out = append(out, p.Name)

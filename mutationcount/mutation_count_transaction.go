@@ -1,4 +1,4 @@
-package spanalyzer
+package mutationcount
 
 import (
 	"encoding/json"
@@ -7,11 +7,11 @@ import (
 	"strings"
 )
 
-// MutationCountTransaction describes DML executed in statement order followed
+// Transaction describes DML executed in statement order followed
 // by buffered wire mutations in commit order. Both inputs must be nonempty.
 // It does not describe SDK call order: buffered mutations execute after DML,
 // even when the application buffered them first. No statement is executed.
-type MutationCountTransaction struct {
+type Transaction struct {
 	Statements []string        `json:"statements" yaml:"statements"`
 	Mutations  json.RawMessage `json:"mutations" yaml:"mutations"`
 }
@@ -29,57 +29,57 @@ type MutationCountTransaction struct {
 // Related writes without a key proof keep an unknown combined interval. A
 // matching whole-transaction observation can refine the total,
 // never its individual parts. UPDATE/DELETE cardinality remains caller-supplied.
-func (a *MutationCountAnalyzer) AnalyzeTransaction(input MutationCountTransaction, options MutationCountOptions) (MutationCountReport, error) {
+func (a *Analyzer) AnalyzeTransaction(input Transaction, options Options) (Report, error) {
 	ops, err := a.dmlOperations(input.Statements)
 	if err != nil {
-		return MutationCountReport{}, err
+		return Report{}, err
 	}
 	buffered, err := decodeMutationCountInput(a.schema, input.Mutations)
 	if err != nil {
-		return MutationCountReport{}, err
+		return Report{}, err
 	}
 	if len(buffered) == 0 {
-		return MutationCountReport{}, fmt.Errorf("mixed transaction requires buffered mutations")
+		return Report{}, fmt.Errorf("mixed transaction requires buffered mutations")
 	}
 	// Canonical JSON ignores object layout while retaining SQL text and both
 	// sequence orders. A subset observation cannot acquire this input identity.
 	var mutations interface{}
 	if err := json.Unmarshal(input.Mutations, &mutations); err != nil {
-		return MutationCountReport{}, err
+		return Report{}, err
 	}
 	b, err := json.Marshal(struct {
 		Statements []string    `json:"statements"`
 		Mutations  interface{} `json:"mutations"`
 	}{input.Statements, mutations})
 	if err != nil {
-		return MutationCountReport{}, err
+		return Report{}, err
 	}
 	return a.analyze(append(ops, buffered...), digestMutationInput("mixed_transaction", b), "mixed_dml_mutation_transaction", options)
 }
 
-// MutationCountBufferedCommit retains only the buffered subset's modeled
+// BufferedCommit retains only the buffered subset's modeled
 // boundary. A whole-transaction CommitStats observation does not refine it.
-type MutationCountBufferedCommit struct {
-	Count   MutationCountInterval `json:"count" yaml:"count"`
-	Verdict string                `json:"limit_verdict" yaml:"limit_verdict"`
+type BufferedCommit struct {
+	Count   Interval `json:"count" yaml:"count"`
+	Verdict string   `json:"limit_verdict" yaml:"limit_verdict"`
 }
 
-func analyzeMixedMutationCount(s *mutationCountSchemaModel, dml, buffered []mutationCountOperation, strategy string) (MutationCountAnalysis, error) {
+func analyzeMixedMutationCount(s *mutationCountSchemaModel, dml, buffered []mutationCountOperation, strategy string) (Analysis, error) {
 	statements, err := analyzeMutationCount(s, dml, strategy)
 	if err != nil {
-		return MutationCountAnalysis{}, err
+		return Analysis{}, err
 	}
 	commit, err := analyzeMutationCount(s, buffered, strategy)
 	if err != nil {
-		return MutationCountAnalysis{}, err
+		return Analysis{}, err
 	}
-	a := MutationCountAnalysis{
+	a := Analysis{
 		Strategy: strategy, Count: mutationAdd(statements.Count, commit.Count),
 		LimitScope:   "dml_statements_and_buffered_commit_separately",
 		LimitVerdict: "within_each_model_boundary_only",
 		Results:      append(statements.Results, commit.Results...), OperationCount: len(dml) + len(buffered),
 		Statements:     statements.Statements,
-		BufferedCommit: &MutationCountBufferedCommit{Count: commit.Count, Verdict: commit.LimitVerdict},
+		BufferedCommit: &BufferedCommit{Count: commit.Count, Verdict: commit.LimitVerdict},
 		Reasons:        append(statements.Reasons, commit.Reasons...),
 	}
 	// A complete key proof on isolated ordinary tables permits a combined
@@ -125,7 +125,7 @@ func analyzeMixedMutationCount(s *mutationCountSchemaModel, dml, buffered []muta
 	return a, nil
 }
 
-func mutationMixedIndexEffectsAdditive(s *mutationCountSchemaModel, buffered []mutationCountOperation, related map[string]bool, estimates []MutationCountEstimate, repeatedDML bool) bool {
+func mutationMixedIndexEffectsAdditive(s *mutationCountSchemaModel, buffered []mutationCountOperation, related map[string]bool, estimates []Estimate, repeatedDML bool) bool {
 	sharedIndexed := make(map[string]bool)
 	for _, op := range buffered {
 		table := strings.ToLower(op.Table)
@@ -151,7 +151,7 @@ func mutationMixedIndexEffectsAdditive(s *mutationCountSchemaModel, buffered []m
 		return true
 	}
 	for _, estimate := range estimates {
-		if sharedIndexed[strings.ToLower(estimate.Table)] && slices.ContainsFunc(estimate.IndexEffects, func(effect MutationCountIndexEffect) bool {
+		if sharedIndexed[strings.ToLower(estimate.Table)] && slices.ContainsFunc(estimate.IndexEffects, func(effect IndexEffect) bool {
 			return !effect.Count.exact()
 		}) {
 			return false

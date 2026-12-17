@@ -1,4 +1,4 @@
-package spanalyzer
+package catalogmodel
 
 import (
 	"fmt"
@@ -25,7 +25,7 @@ func parseSchemaTypeSpecFromColumn(path, typeSQL string) (*TypeSpec, error) {
 	// Type parsing is used while loading the embedded built-in catalogs. Avoid
 	// adding those catalogs recursively while the manifest is still being
 	// decoded.
-	catalog, err := buildSchemaCatalog(path, ddl, false)
+	catalog, err := Build(path, ddl)
 	if err != nil {
 		return nil, err
 	}

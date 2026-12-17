@@ -1,10 +1,11 @@
-package spanalyzer
+package mutationcount
 
 import (
 	"fmt"
 	"strings"
 
 	"cloud.google.com/go/spanner/apiv1/spannerpb"
+	"github.com/apstndb/spanalyzer/internal/catalogmodel"
 	"github.com/cloudspannerecosystem/memefish"
 	"github.com/cloudspannerecosystem/memefish/ast"
 	"github.com/cloudspannerecosystem/memefish/token"
@@ -48,12 +49,12 @@ func prepareMutationCountDDL(ddl string) (string, map[token.Pos]bool, error) {
 // AnalyzeQueueRead recognizes RECEIVE and RENEWLEASE queries without treating
 // their internal effects as a caller Mutation API commit. These TVFs return no
 // CommitStats; the accounting interval is explicitly unknown, not zero.
-func (a *MutationCountAnalyzer) AnalyzeQueueRead(sql string) (MutationCountReport, error) {
+func (a *Analyzer) AnalyzeQueueRead(sql string) (Report, error) {
 	n, err := memefish.ParseQuery("queue.sql", sql)
 	if err != nil {
-		return MutationCountReport{}, err
+		return Report{}, err
 	}
-	var operations []MutationCountEstimate
+	var operations []Estimate
 	var lookupErr error
 	ast.Inspect(n, func(n ast.Node) bool {
 		call, ok := n.(*ast.TVFCallExpr)
@@ -69,18 +70,18 @@ func (a *MutationCountAnalyzer) AnalyzeQueueRead(sql string) (MutationCountRepor
 					lookupErr = fmt.Errorf("unknown queue %q", queue)
 					return false
 				}
-				operations = append(operations, MutationCountEstimate{Strategy: "bounds", Table: t.Table.Name.String(), Operation: strings.TrimSuffix(strings.ToLower(prefix), "_"), Channel: "queue_tvf", Count: mutationUncertain(0, nil), Expression: "internal queue delivery/lease effects are not exposed through caller CommitStats", Classification: "unknown_upper", Reasons: []string{"queue_tvf_has_no_caller_commit_stats"}, IndexSource: a.schema.IndexSource, LimitScope: "not_caller_mutation_commit", LimitVerdict: "indeterminate"})
+				operations = append(operations, Estimate{Strategy: "bounds", Table: t.Table.Name.String(), Operation: strings.TrimSuffix(strings.ToLower(prefix), "_"), Channel: "queue_tvf", Count: mutationUncertain(0, nil), Expression: "internal queue delivery/lease effects are not exposed through caller CommitStats", Classification: "unknown_upper", Reasons: []string{"queue_tvf_has_no_caller_commit_stats"}, IndexSource: a.schema.IndexSource, LimitScope: "not_caller_mutation_commit", LimitVerdict: "indeterminate"})
 			}
 		}
 		return true
 	})
 	if lookupErr != nil {
-		return MutationCountReport{}, lookupErr
+		return Report{}, lookupErr
 	}
 	if len(operations) == 0 {
-		return MutationCountReport{}, fmt.Errorf("query has no recognized queue RECEIVE or RENEWLEASE call")
+		return Report{}, fmt.Errorf("query has no recognized queue RECEIVE or RENEWLEASE call")
 	}
-	return MutationCountReport{Version: "spanalyzer.mutation-count/v0alpha1", SchemaSHA256: a.SchemaSHA256(), InputSHA256: digestMutationInput("queue_query", []byte(sql)), Scope: "queue_internal_queries", Bounds: MutationCountAnalysis{Strategy: "bounds", Count: mutationUncertain(0, nil), LimitScope: "not_caller_mutation_commit", LimitVerdict: "indeterminate", Results: operations, OperationCount: len(operations)}, Effective: mutationUncertain(0, nil), EffectiveBasis: "queue_query_effects_not_exposed_by_commit_stats"}, nil
+	return Report{Version: "spanalyzer.mutation-count/v0alpha1", SchemaSHA256: a.SchemaSHA256(), InputSHA256: digestMutationInput("queue_query", []byte(sql)), Scope: "queue_internal_queries", Bounds: Analysis{Strategy: "bounds", Count: mutationUncertain(0, nil), LimitScope: "not_caller_mutation_commit", LimitVerdict: "indeterminate", Results: operations, OperationCount: len(operations)}, Effective: mutationUncertain(0, nil), EffectiveBasis: "queue_query_effects_not_exposed_by_commit_stats"}, nil
 }
 
 func markMutationQueue(t *mutationCountTableModel) error {
@@ -88,7 +89,7 @@ func markMutationQueue(t *mutationCountTableModel) error {
 	if len(keys) == 0 {
 		return fmt.Errorf("queue primary key is required")
 	}
-	var payload *Column
+	var payload *catalogmodel.Column
 	for _, c := range t.Table.Columns {
 		if strings.EqualFold(c.Name, "Payload") {
 			payload = c
@@ -110,7 +111,7 @@ func markMutationQueue(t *mutationCountTableModel) error {
 		return fmt.Errorf("unsupported queue payload type %s", payload.Type.Code)
 	}
 	t.Queue = true
-	t.Table.Columns = append(t.Table.Columns, &Column{Name: "DeliverTime", Type: &TypeSpec{Code: spannerpb.TypeCode_TIMESTAMP}, NotNull: true, DefaultSQL: "queue delivery time (implicit)"})
+	t.Table.Columns = append(t.Table.Columns, &catalogmodel.Column{Name: "DeliverTime", Type: &catalogmodel.TypeSpec{Code: spannerpb.TypeCode_TIMESTAMP}, NotNull: true, DefaultSQL: "queue delivery time (implicit)"})
 	// Internal queue bookkeeping is not advertised as ordinary secondary
 	// indexes. Do not silently give it an ordinary-table upper bound.
 	t.Unknown = append(t.Unknown, "queue_internal_accounting")

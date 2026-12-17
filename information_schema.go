@@ -82,7 +82,7 @@ var (
 	informationSchemaErr    error
 )
 
-func (c *Catalog) addInformationSchemaTables() error {
+func addInformationSchemaTables(c *Catalog) error {
 	tables, err := loadInformationSchemaTables()
 	if err != nil {
 		return err

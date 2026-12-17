@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"cloud.google.com/go/spanner/apiv1/spannerpb"
+	"github.com/apstndb/spanalyzer/internal/catalogmodel"
 	"github.com/cloudspannerecosystem/memefish"
 	"github.com/cloudspannerecosystem/memefish/ast"
 	"github.com/goccy/go-googlesql"
@@ -101,7 +102,7 @@ func sqlFunctionCalls(function *Function) ([]ObjectName, error) {
 	var calls []ObjectName
 	ast.Inspect(expr, func(node ast.Node) bool {
 		if call, ok := node.(*ast.CallExpr); ok && call.Func != nil {
-			calls = append(calls, objectNameFromPath(call.Func))
+			calls = append(calls, catalogmodel.ObjectNameFromPath(call.Func))
 		}
 		return true
 	})

@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/apstndb/spanalyzer/internal/catalogmodel"
 	"github.com/cloudspannerecosystem/memefish/token"
 	googlesql "github.com/goccy/go-googlesql"
 )
@@ -21,7 +22,7 @@ type GoogleSQLCatalog struct {
 }
 
 func BuildGoogleSQLCatalogFromDDL(path, ddlSQL string, protoDescriptorPaths []string, options ...AnalyzerOption) (*GoogleSQLCatalog, error) {
-	schema, err := BuildSchemaCatalog(path, ddlSQL)
+	schema, err := catalogmodel.BuildForAnalysis(path, ddlSQL)
 	if err != nil {
 		return nil, err
 	}
@@ -35,10 +36,10 @@ func BuildGoogleSQLCatalogFromSpannerCatalog(schema *Catalog, options ...Analyze
 	if schema == nil {
 		return nil, fmt.Errorf("nil schema catalog")
 	}
-	if err := schema.addInformationSchemaTables(); err != nil {
+	if err := addInformationSchemaTables(schema); err != nil {
 		return nil, err
 	}
-	if err := schema.addSpannerSysTables(); err != nil {
+	if err := addSpannerSysTables(schema); err != nil {
 		return nil, err
 	}
 	config := defaultAnalyzerConfig()

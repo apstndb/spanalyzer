@@ -1,4 +1,4 @@
-package spanalyzer
+package mutationcount
 
 import (
 	"fmt"
@@ -8,23 +8,23 @@ import (
 	"strings"
 )
 
-// MutationCountInterval is an inclusive, conditional interval of mutation units.
+// Interval is an inclusive, conditional interval of mutation units.
 // A nil Upper means unknown, and Overflow prevents an exact classification.
-type MutationCountInterval struct {
+type Interval struct {
 	Lower    int64  `json:"lower" yaml:"lower"`
 	Upper    *int64 `json:"upper" yaml:"upper"`
 	Overflow bool   `json:"overflow,omitempty" yaml:"overflow,omitempty"`
 }
 
-func mutationFixed(n int64) MutationCountInterval { return MutationCountInterval{Lower: n, Upper: &n} }
-func mutationUncertain(lo int64, hi *int64) MutationCountInterval {
-	return MutationCountInterval{Lower: lo, Upper: hi}
+func mutationFixed(n int64) Interval { return Interval{Lower: n, Upper: &n} }
+func mutationUncertain(lo int64, hi *int64) Interval {
+	return Interval{Lower: lo, Upper: hi}
 }
-func (q MutationCountInterval) exact() bool {
+func (q Interval) exact() bool {
 	return !q.Overflow && q.Upper != nil && q.Lower == *q.Upper
 }
-func mutationAdd(a, b MutationCountInterval) MutationCountInterval {
-	q := MutationCountInterval{Overflow: a.Overflow || b.Overflow}
+func mutationAdd(a, b Interval) Interval {
+	q := Interval{Overflow: a.Overflow || b.Overflow}
 	if a.Lower > math.MaxInt64-b.Lower {
 		q.Lower = math.MaxInt64
 		q.Overflow = true
@@ -39,11 +39,11 @@ func mutationAdd(a, b MutationCountInterval) MutationCountInterval {
 	}
 	return q
 }
-func mutationMultiply(a, b MutationCountInterval) MutationCountInterval {
+func mutationMultiply(a, b Interval) Interval {
 	if a.Upper != nil && *a.Upper == 0 || b.Upper != nil && *b.Upper == 0 {
 		return mutationFixed(0)
 	}
-	q := MutationCountInterval{Overflow: a.Overflow || b.Overflow}
+	q := Interval{Overflow: a.Overflow || b.Overflow}
 	if a.Lower != 0 && b.Lower > math.MaxInt64/a.Lower {
 		q.Lower = math.MaxInt64
 		q.Overflow = true
@@ -58,8 +58,8 @@ func mutationMultiply(a, b MutationCountInterval) MutationCountInterval {
 	}
 	return q
 }
-func mutationUnion(a, b MutationCountInterval) MutationCountInterval {
-	q := MutationCountInterval{Lower: min(a.Lower, b.Lower), Overflow: a.Overflow || b.Overflow}
+func mutationUnion(a, b Interval) Interval {
+	q := Interval{Lower: min(a.Lower, b.Lower), Overflow: a.Overflow || b.Overflow}
 	if a.Upper != nil && b.Upper != nil {
 		v := max(*a.Upper, *b.Upper)
 		q.Upper = &v
@@ -67,12 +67,12 @@ func mutationUnion(a, b MutationCountInterval) MutationCountInterval {
 	return q
 }
 
-// MutationCountRowFacts contains caller assertions, not automatically read data.
+// RowFacts contains caller assertions, not automatically read data.
 // Old uses wire scalar encodings. IndexRows/CascadeIndexRows use physical index
 // names; generated FK suffixes must come from an observed snapshot.
 // IndexRows cannot override known cardinality or index membership. Unconditional
 // indexes on a deleted table must agree on the number of matched rows.
-type MutationCountRowFacts struct {
+type RowFacts struct {
 	Exists           *bool                  `json:"exists,omitempty" yaml:"exists,omitempty"`
 	Old              map[string]interface{} `json:"old,omitempty" yaml:"old,omitempty"`
 	Rows             *int64                 `json:"rows,omitempty" yaml:"rows,omitempty"`
@@ -91,46 +91,46 @@ type mutationCountOperation struct {
 	Columns       []string
 	Values        map[string]interface{}
 	PredicateKey  map[string]interface{} // Mandatory DML equalities, never written columns or old-row facts.
-	Rows          MutationCountInterval
-	DeleteUnits   MutationCountInterval
-	Facts         MutationCountRowFacts
+	Rows          Interval
+	DeleteUnits   Interval
+	Facts         RowFacts
 	Channel       string
 	Assumptions   []string
 }
 
-// MutationCountEstimate explains one normalized operation. Its independent
+// Estimate explains one normalized operation. Its independent
 // contribution need not sum to the batch total when same-key writes coalesce.
-type MutationCountEstimate struct {
-	IndexEffects             []MutationCountIndexEffect `json:"index_effects,omitempty" yaml:"index_effects,omitempty"`
-	Strategy                 string                     `json:"strategy" yaml:"strategy"`
-	Table                    string                     `json:"table" yaml:"table"`
-	Operation                string                     `json:"operation" yaml:"operation"`
-	Channel                  string                     `json:"channel" yaml:"channel"`
-	Count                    MutationCountInterval      `json:"count" yaml:"count"`
-	Expression               string                     `json:"expression" yaml:"expression"`
-	Classification           string                     `json:"classification" yaml:"classification"`
-	Reasons                  []string                   `json:"uncertainties,omitempty" yaml:"uncertainties,omitempty"`
-	Assumptions              []string                   `json:"assumptions,omitempty" yaml:"assumptions,omitempty"`
-	IndexSource              string                     `json:"index_source" yaml:"index_source"`
-	LimitScope               string                     `json:"limit_scope" yaml:"limit_scope"`
-	LimitVerdict             string                     `json:"limit_verdict" yaml:"limit_verdict"`
-	MutationLimitedBatchRows *int64                     `json:"mutation_limited_batch_rows,omitempty" yaml:"mutation_limited_batch_rows,omitempty"`
-	GateEligible             bool                       `json:"gate_eligible" yaml:"gate_eligible"`
-	ByteLimitChecked         bool                       `json:"commit_size_limit_checked" yaml:"commit_size_limit_checked"`
+type Estimate struct {
+	IndexEffects             []IndexEffect `json:"index_effects,omitempty" yaml:"index_effects,omitempty"`
+	Strategy                 string        `json:"strategy" yaml:"strategy"`
+	Table                    string        `json:"table" yaml:"table"`
+	Operation                string        `json:"operation" yaml:"operation"`
+	Channel                  string        `json:"channel" yaml:"channel"`
+	Count                    Interval      `json:"count" yaml:"count"`
+	Expression               string        `json:"expression" yaml:"expression"`
+	Classification           string        `json:"classification" yaml:"classification"`
+	Reasons                  []string      `json:"uncertainties,omitempty" yaml:"uncertainties,omitempty"`
+	Assumptions              []string      `json:"assumptions,omitempty" yaml:"assumptions,omitempty"`
+	IndexSource              string        `json:"index_source" yaml:"index_source"`
+	LimitScope               string        `json:"limit_scope" yaml:"limit_scope"`
+	LimitVerdict             string        `json:"limit_verdict" yaml:"limit_verdict"`
+	MutationLimitedBatchRows *int64        `json:"mutation_limited_batch_rows,omitempty" yaml:"mutation_limited_batch_rows,omitempty"`
+	GateEligible             bool          `json:"gate_eligible" yaml:"gate_eligible"`
+	ByteLimitChecked         bool          `json:"commit_size_limit_checked" yaml:"commit_size_limit_checked"`
 }
 
-// MutationCountIndexEffect isolates index maintenance from base-row cells.
+// IndexEffect isolates index maintenance from base-row cells.
 // Zero is a known unaffected index; a nil upper bound is an unknown effect.
-type MutationCountIndexEffect struct {
-	Index string                `json:"index" yaml:"index"`
-	Table string                `json:"table" yaml:"table"`
-	Count MutationCountInterval `json:"count" yaml:"count"`
+type IndexEffect struct {
+	Index string   `json:"index" yaml:"index"`
+	Table string   `json:"table" yaml:"table"`
+	Count Interval `json:"count" yaml:"count"`
 }
 
-func estimateMutationCount(s *mutationCountSchemaModel, op mutationCountOperation, strategy string) (MutationCountEstimate, error) {
+func estimateMutationCount(s *mutationCountSchemaModel, op mutationCountOperation, strategy string) (Estimate, error) {
 	t := s.Tables[strings.ToLower(op.Table)]
 	if t == nil {
-		return MutationCountEstimate{}, fmt.Errorf("unknown writable table %q", op.Table)
+		return Estimate{}, fmt.Errorf("unknown writable table %q", op.Table)
 	}
 	// Managed queue controls reject ordinary wire writes (Table not found) and
 	// DML UPDATE/UPSERT. Keep these separate from successful queue operations
@@ -138,15 +138,15 @@ func estimateMutationCount(s *mutationCountSchemaModel, op mutationCountOperatio
 	// managed mutation-count note for the operation-specific negative controls.
 	if t.Queue {
 		if op.Channel == "mutation" && op.WireOperation != "send" && op.WireOperation != "ack" {
-			return MutationCountEstimate{}, fmt.Errorf("queue %s requires Send/Ack mutations, not ordinary table mutations", op.Table)
+			return Estimate{}, fmt.Errorf("queue %s requires Send/Ack mutations, not ordinary table mutations", op.Table)
 		}
 		if op.Channel == "dml" && op.Kind != "insert" && op.Kind != "delete" {
-			return MutationCountEstimate{}, fmt.Errorf("queue %s supports only INSERT/DELETE DML in this preview", op.Table)
+			return Estimate{}, fmt.Errorf("queue %s supports only INSERT/DELETE DML in this preview", op.Table)
 		}
 	}
 	if op.Facts.Rows != nil {
 		if *op.Facts.Rows < 0 {
-			return MutationCountEstimate{}, fmt.Errorf("negative row count")
+			return Estimate{}, fmt.Errorf("negative row count")
 		}
 		op.Rows = mutationFixed(*op.Facts.Rows)
 	}
@@ -156,7 +156,7 @@ func estimateMutationCount(s *mutationCountSchemaModel, op mutationCountOperatio
 			rows = 0
 		}
 		if op.Facts.Rows != nil && *op.Facts.Rows != rows {
-			return MutationCountEstimate{}, fmt.Errorf("existence contradicts INSERT OR IGNORE affected-row fact")
+			return Estimate{}, fmt.Errorf("existence contradicts INSERT OR IGNORE affected-row fact")
 		}
 		op.Rows = mutationFixed(rows)
 	}
@@ -171,9 +171,9 @@ func estimateMutationCount(s *mutationCountSchemaModel, op mutationCountOperatio
 		op.Rows = mutationFixed(0)
 	}
 	if op.Rows.Lower < 0 || op.Rows.Upper != nil && *op.Rows.Upper < op.Rows.Lower {
-		return MutationCountEstimate{}, fmt.Errorf("invalid row bounds")
+		return Estimate{}, fmt.Errorf("invalid row bounds")
 	}
-	r := MutationCountEstimate{Strategy: strategy, Table: t.Table.Name.String(), Operation: op.Kind, Channel: op.Channel, IndexSource: s.IndexSource, Assumptions: append([]string{"successful operation; schema and snapshot match the transaction; mutation quota only; experimental model, not a service guarantee"}, op.Assumptions...), LimitScope: "mutation_api_commit"}
+	r := Estimate{Strategy: strategy, Table: t.Table.Name.String(), Operation: op.Kind, Channel: op.Channel, IndexSource: s.IndexSource, Assumptions: append([]string{"successful operation; schema and snapshot match the transaction; mutation quota only; experimental model, not a service guarantee"}, op.Assumptions...), LimitScope: "mutation_api_commit"}
 	if op.WireOperation != "" {
 		r.Operation = op.WireOperation
 	}
@@ -223,7 +223,7 @@ func estimateMutationCount(s *mutationCountSchemaModel, op mutationCountOperatio
 					r.Reasons = append(r.Reasons, "deleted_index_membership:"+i.Name)
 				}
 				r.Count = mutationAdd(r.Count, n)
-				r.IndexEffects = append(r.IndexEffects, MutationCountIndexEffect{Index: i.Name, Table: i.Table, Count: n})
+				r.IndexEffects = append(r.IndexEffects, IndexEffect{Index: i.Name, Table: i.Table, Count: n})
 			}
 			if potential := s.potentialManaged(op.Table); potential > 0 {
 				r.Count = mutationAdd(r.Count, mutationMultiply(mutationUncertain(0, &potential), op.Rows))
@@ -272,8 +272,8 @@ func estimateMutationCount(s *mutationCountSchemaModel, op mutationCountOperatio
 				}
 				branches = []bool{*op.Facts.Exists}
 			}
-			var perRow MutationCountInterval
-			perIndex := map[string]MutationCountInterval{}
+			var perRow Interval
+			perIndex := map[string]Interval{}
 			for branch, present := range branches {
 				touched := mutationTouchedColumns(t, op, present)
 				q := mutationBaseWriteCost(t, op, strategy, present, touched, &r)
@@ -368,7 +368,7 @@ func estimateMutationCount(s *mutationCountSchemaModel, op mutationCountOperatio
 			}
 			r.Count = mutationMultiply(perRow, op.Rows)
 			for _, i := range s.Indexes[strings.ToLower(op.Table)] {
-				r.IndexEffects = append(r.IndexEffects, MutationCountIndexEffect{Index: i.Name, Table: i.Table, Count: mutationMultiply(perIndex[i.Name], op.Rows)})
+				r.IndexEffects = append(r.IndexEffects, IndexEffect{Index: i.Name, Table: i.Table, Count: mutationMultiply(perIndex[i.Name], op.Rows)})
 			}
 			r.Expression = "rows * (written_primary_and_value_cells + automatic_cells + index_effects)"
 			if op.Rows.Upper == nil || !op.Rows.exact() {
@@ -413,7 +413,7 @@ func estimateMutationCount(s *mutationCountSchemaModel, op mutationCountOperatio
 	return r, nil
 }
 
-func classifyMutationCount(r *MutationCountEstimate) {
+func classifyMutationCount(r *Estimate) {
 	r.Classification = "bounded"
 	if r.Count.Upper == nil {
 		r.Classification = "unknown_upper"
@@ -476,7 +476,7 @@ func mutationTouchedColumns(t *mutationCountTableModel, op mutationCountOperatio
 	return touched
 }
 
-func mutationBaseWriteCost(t *mutationCountTableModel, op mutationCountOperation, strategy string, present bool, touched map[string]bool, r *MutationCountEstimate) MutationCountInterval {
+func mutationBaseWriteCost(t *mutationCountTableModel, op mutationCountOperation, strategy string, present bool, touched map[string]bool, r *Estimate) Interval {
 	written := map[string]bool{}
 	for _, c := range op.Columns {
 		written[strings.ToLower(c)] = true
@@ -527,7 +527,7 @@ func mutationBaseWriteCost(t *mutationCountTableModel, op mutationCountOperation
 	return mutationUncertain(base, &hi)
 }
 
-func mutationIndexWriteCost(i MutationCountIndex, present bool, old, after map[string]interface{}, touched map[string]bool, strategy string) MutationCountInterval {
+func mutationIndexWriteCost(i Index, present bool, old, after map[string]interface{}, touched map[string]bool, strategy string) Interval {
 	insert := int64(1 + len(i.Stored))
 	newPresence := mutationIndexMembership(i, after)
 	if !present {
@@ -608,7 +608,7 @@ func mutationIndexWriteCost(i MutationCountIndex, present bool, old, after map[s
 	}
 	return mutationUncertain(lo, &hi)
 }
-func mutationIndexMembership(i MutationCountIndex, values map[string]interface{}) MutationCountInterval {
+func mutationIndexMembership(i Index, values map[string]interface{}) Interval {
 	if i.PredicateUnknown {
 		hi := int64(1)
 		return mutationUncertain(0, &hi)
