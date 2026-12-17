@@ -8,22 +8,23 @@ import (
 )
 
 func buildGoogleSQLDescriptorPool(descriptors *ProtoDescriptorSet) (*googlesql.DescriptorPool, error) {
-	if descriptors == nil || descriptors.fileSet == nil {
+	fileSet := descriptors.FileDescriptorSet()
+	if fileSet == nil {
 		return nil, nil
 	}
 	pool, err := googlesql.NewDescriptorPool()
 	if err != nil {
 		return nil, err
 	}
-	remaining := make(map[int]struct{}, len(descriptors.fileSet.File))
-	for i := range descriptors.fileSet.File {
+	remaining := make(map[int]struct{}, len(fileSet.File))
+	for i := range fileSet.File {
 		remaining[i] = struct{}{}
 	}
 	for len(remaining) > 0 {
 		progressed := false
 		var lastErr error
 		for i := range remaining {
-			file := descriptors.fileSet.File[i]
+			file := fileSet.File[i]
 			fdp, err := googlesql.NewFileDescriptorProto()
 			if err != nil {
 				return nil, err

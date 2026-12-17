@@ -13,7 +13,7 @@ import (
 	database "cloud.google.com/go/spanner/admin/database/apiv1"
 	databasepb "cloud.google.com/go/spanner/admin/database/apiv1/databasepb"
 	"github.com/apstndb/spanalyzer/survey/astconv"
-	"github.com/apstndb/spanalyzer/survey/infoschem"
+	"github.com/apstndb/spanalyzer/survey/canonicalddl"
 	"google.golang.org/grpc/status"
 )
 
@@ -55,7 +55,7 @@ func TestCanonicalDDL_RealSpanner(t *testing.T) {
 		t.Fatalf("GetDatabaseDdl failed (code=%s)", status.Code(err))
 	}
 
-	classified := infoschem.ClassifyCanonicalDDL(canonical.Statements, infoschem.DefaultCanonicalDDLAllowlist())
+	classified := canonicalddl.ClassifyCanonicalDDL(canonical.Statements, canonicalddl.DefaultCanonicalDDLAllowlist())
 	for _, fail := range classified.Unexpected {
 		t.Errorf("canonical DDL unexpected_parse family=%s sha256=%s error_class=%s", fail.Family, fail.SHA256, fail.ErrorClass)
 	}
@@ -84,7 +84,7 @@ func TestCanonicalDDL_RealSpanner(t *testing.T) {
 	}
 	generatedCounts := make(map[string]int)
 	for _, ddl := range generated {
-		generatedCounts[infoschem.DDLFamilyName(ddl)]++
+		generatedCounts[canonicalddl.DDLFamilyName(ddl)]++
 	}
 
 	families := make(map[string]bool)

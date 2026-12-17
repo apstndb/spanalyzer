@@ -1,4 +1,4 @@
-package spanalyzer
+package mutationcount
 
 import "testing"
 
@@ -30,7 +30,7 @@ func TestMutationCountFKPrimaryKeyCoverageBounds(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := mutationTestAnalyzer(t, tc.ddl)
-			r, err := a.AnalyzeDML([]string{tc.sql}, MutationCountOptions{})
+			r, err := a.AnalyzeDML([]string{tc.sql}, Options{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -42,16 +42,16 @@ func TestMutationCountFKPrimaryKeyCoverageBounds(t *testing.T) {
 func TestMutationCountNullableFKPKObservedIndexRefinesBounds(t *testing.T) {
 	a := mutationTestAnalyzer(t, `CREATE TABLE P(Id INT64 NOT NULL) PRIMARY KEY(Id); CREATE TABLE C(Id INT64,V STRING(MAX),CONSTRAINT FK FOREIGN KEY(Id) REFERENCES P(Id)) PRIMARY KEY(Id);`)
 	payload := []byte(`[{"insert":{"table":"C","columns":["Id","V"],"values":[["1","x"]]}}]`)
-	r, err := a.AnalyzeMutationsJSON(payload, MutationCountOptions{})
+	r, err := a.AnalyzeMutationsJSON(payload, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	assertMutationInterval(t, r.Bounds.Count, 2, mutationTestInt(3))
-	a, err = a.WithObservedIndexes(a.SchemaSHA256(), []MutationCountIndexObservation{{Table: "C", Name: "observed_backing_index", Type: "INDEX", State: "READ_WRITE", Columns: []string{"Id"}, Managed: true, NullFiltered: true}})
+	a, err = a.WithObservedIndexes(a.SchemaSHA256(), []IndexObservation{{Table: "C", Name: "observed_backing_index", Type: "INDEX", State: "READ_WRITE", Columns: []string{"Id"}, Managed: true, NullFiltered: true}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err = a.AnalyzeMutationsJSON(payload, MutationCountOptions{})
+	r, err = a.AnalyzeMutationsJSON(payload, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

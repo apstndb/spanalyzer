@@ -1,4 +1,4 @@
-package spanalyzer
+package mutationcount
 
 import (
 	"encoding/json"
@@ -11,15 +11,15 @@ import (
 const mutationTestDDL = `CREATE TABLE Events(Shard INT64 NOT NULL,Id INT64 NOT NULL,Active STRING(MAX),Note STRING(MAX),Extra STRING(MAX)) PRIMARY KEY(Shard,Id);
 CREATE INDEX ByActive ON Events(Active) STORING(Note);`
 
-func mutationTestAnalyzer(t *testing.T, ddl string) *MutationCountAnalyzer {
+func mutationTestAnalyzer(t *testing.T, ddl string) *Analyzer {
 	t.Helper()
-	a, err := NewMutationCountAnalyzer(ddl)
+	a, err := NewFromDDL(ddl)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return a
 }
-func assertMutationInterval(t *testing.T, q MutationCountInterval, lo int64, hi *int64) {
+func assertMutationInterval(t *testing.T, q Interval, lo int64, hi *int64) {
 	t.Helper()
 	if q.Lower != lo || (q.Upper == nil) != (hi == nil) || q.Upper != nil && *q.Upper != *hi {
 		t.Fatalf("got [%d,%v], want [%d,%v]", q.Lower, q.Upper, lo, hi)
@@ -36,7 +36,7 @@ func TestMutationCountPartialUpdates(t *testing.T) {
 	}{{"Active", "a", 3, 6, 3}, {"Active", "b", 3, 6, 6}, {"Note", "n", 5, 5, 5}, {"Extra", "x", 3, 3, 3}} {
 		t.Run(tc.column+tc.value, func(t *testing.T) {
 			payload := []byte(`[{"update":{"table":"Events","columns":["Shard","Id","` + tc.column + `"],"values":[["1","2","` + tc.value + `"]]}}]`)
-			r, err := a.AnalyzeMutationsJSON(payload, MutationCountOptions{Facts: []MutationCountRowFacts{{Exists: mutationTestBool(true), Old: map[string]interface{}{"Active": "a", "Note": "n", "Extra": "x"}}}})
+			r, err := a.AnalyzeMutationsJSON(payload, Options{Facts: []RowFacts{{Exists: mutationTestBool(true), Old: map[string]interface{}{"Active": "a", "Note": "n", "Extra": "x"}}}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -59,7 +59,7 @@ func TestMutationCountAllWriteOperations(t *testing.T) {
 		lo, hi int64
 	}{{"insert", 6, 6}, {"update", 4, 7}, {"insertOrUpdate", 4, 7}, {"replace", 4, 7}} {
 		payload := []byte(`[{"` + tc.kind + `":{"table":"Events","columns":["Shard","Id","Active","Note"],"values":[["1","2","new","new"]]}}]`)
-		r, err := a.AnalyzeMutationsJSON(payload, MutationCountOptions{})
+		r, err := a.AnalyzeMutationsJSON(payload, Options{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -68,7 +68,7 @@ func TestMutationCountAllWriteOperations(t *testing.T) {
 		// only its base cells when both index values already match.
 		assertMutationInterval(t, r.Bounds.Count, tc.lo, mutationTestInt(tc.hi))
 	}
-	r, err := a.AnalyzeMutationsJSON([]byte(`[{"delete":{"table":"Events","keySet":{"ranges":[{"startClosed":["1","1"],"endClosed":["1","3"]}]}}}]`), MutationCountOptions{Facts: []MutationCountRowFacts{{Rows: mutationTestInt(3)}}})
+	r, err := a.AnalyzeMutationsJSON([]byte(`[{"delete":{"table":"Events","keySet":{"ranges":[{"startClosed":["1","1"],"endClosed":["1","3"]}]}}}]`), Options{Facts: []RowFacts{{Rows: mutationTestInt(3)}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,12 +77,12 @@ func TestMutationCountAllWriteOperations(t *testing.T) {
 
 func TestMutationCountUnknownShapeValuesAreNotNull(t *testing.T) {
 	a := mutationTestAnalyzer(t, strings.Replace(mutationTestDDL, "CREATE INDEX", "CREATE NULL_FILTERED INDEX", 1))
-	r, err := a.AnalyzeWriteShape(MutationWriteShape{Operation: "insert", Table: "Events", Columns: []string{"Shard", "Id", "Active", "Note"}}, MutationCountOptions{})
+	r, err := a.AnalyzeWriteShape(WriteShape{Operation: "insert", Table: "Events", Columns: []string{"Shard", "Id", "Active", "Note"}}, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	assertMutationInterval(t, r.Bounds.Count, 4, mutationTestInt(6))
-	r, err = a.AnalyzeWriteShape(MutationWriteShape{Operation: "insert", Table: "Events", Columns: []string{"Shard", "Id"}}, MutationCountOptions{})
+	r, err = a.AnalyzeWriteShape(WriteShape{Operation: "insert", Table: "Events", Columns: []string{"Shard", "Id"}}, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,24 +92,24 @@ func TestMutationCountUnknownShapeValuesAreNotNull(t *testing.T) {
 func TestMutationCountObservationScopeAndDisagreement(t *testing.T) {
 	a := mutationTestAnalyzer(t, mutationTestDDL)
 	data := []byte(`[{"update":{"table":"Events","columns":["Shard","Id","Active"],"values":[["1","2","a"]]}}]`)
-	base, err := a.AnalyzeMutationsJSON(data, MutationCountOptions{})
+	base, err := a.AnalyzeMutationsJSON(data, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	o := &MutationCountObservation{Runtime: "managed", ObservedAt: time.Now().UTC().Format(time.RFC3339Nano), SchemaSHA256: base.SchemaSHA256, InputSHA256: base.InputSHA256, Scope: base.Scope, Successful: true, StatsPresent: true, Count: mutationTestInt(3)}
-	r, err := a.AnalyzeMutationsJSON(data, MutationCountOptions{Observation: o})
+	o := &Observation{Runtime: "managed", ObservedAt: time.Now().UTC().Format(time.RFC3339Nano), SchemaSHA256: base.SchemaSHA256, InputSHA256: base.InputSHA256, Scope: base.Scope, Successful: true, StatsPresent: true, Count: mutationTestInt(3)}
+	r, err := a.AnalyzeMutationsJSON(data, Options{Observation: o})
 	if err != nil {
 		t.Fatal(err)
 	}
 	assertMutationInterval(t, r.Effective, 3, mutationTestInt(3))
 	assertMutationInterval(t, r.Bounds.Count, 3, mutationTestInt(6))
 	o.InputSHA256 = "other-execution-shape"
-	if _, err := a.AnalyzeMutationsJSON(data, MutationCountOptions{Observation: o}); err == nil {
+	if _, err := a.AnalyzeMutationsJSON(data, Options{Observation: o}); err == nil {
 		t.Fatal("foreign observation accepted")
 	}
 	o.InputSHA256 = base.InputSHA256
 	o.Count = mutationTestInt(100)
-	r, err = a.AnalyzeMutationsJSON(data, MutationCountOptions{Observation: o})
+	r, err = a.AnalyzeMutationsJSON(data, Options{Observation: o})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +118,7 @@ func TestMutationCountObservationScopeAndDisagreement(t *testing.T) {
 	}
 	o.StatsPresent = false
 	o.Count = nil
-	r, err = a.AnalyzeMutationsJSON(data, MutationCountOptions{Observation: o})
+	r, err = a.AnalyzeMutationsJSON(data, Options{Observation: o})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func TestMutationCountObservationScopeAndDisagreement(t *testing.T) {
 
 func TestMutationCountDMLStatementBoundaries(t *testing.T) {
 	a := mutationTestAnalyzer(t, `CREATE TABLE T(Id INT64 NOT NULL,V STRING(MAX)) PRIMARY KEY(Id);`)
-	r, err := a.AnalyzeDML([]string{"UPDATE T SET V='a' WHERE TRUE", "UPDATE T SET V='b' WHERE TRUE"}, MutationCountOptions{Facts: []MutationCountRowFacts{{Rows: mutationTestInt(30000)}, {Rows: mutationTestInt(30000)}}})
+	r, err := a.AnalyzeDML([]string{"UPDATE T SET V='a' WHERE TRUE", "UPDATE T SET V='b' WHERE TRUE"}, Options{Facts: []RowFacts{{Rows: mutationTestInt(30000)}, {Rows: mutationTestInt(30000)}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,15 +135,15 @@ func TestMutationCountDMLStatementBoundaries(t *testing.T) {
 	if r.Bounds.LimitVerdict != "within_each_model_statement_limit_only" || len(r.Bounds.Statements) != 2 {
 		t.Fatal(r.Bounds)
 	}
-	r, err = a.AnalyzeDML([]string{"UPDATE T SET V='a' WHERE TRUE"}, MutationCountOptions{})
+	r, err = a.AnalyzeDML([]string{"UPDATE T SET V='a' WHERE TRUE"}, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	assertMutationInterval(t, r.Bounds.Count, 0, nil)
-	if _, err := a.AnalyzeDML([]string{"INSERT OR UPDATE INTO T(Id,V) VALUES(1,'a')"}, MutationCountOptions{}); err != nil {
+	if _, err := a.AnalyzeDML([]string{"INSERT OR UPDATE INTO T(Id,V) VALUES(1,'a')"}, Options{}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.AnalyzeDML([]string{"INSERT OR REPLACE INTO T(Id,V) VALUES(1,'a')"}, MutationCountOptions{}); err == nil {
+	if _, err := a.AnalyzeDML([]string{"INSERT OR REPLACE INTO T(Id,V) VALUES(1,'a')"}, Options{}); err == nil {
 		t.Fatal("Spanner DML has no INSERT OR REPLACE")
 	}
 }
@@ -152,7 +152,7 @@ func TestMutationCountQueues(t *testing.T) {
 	ddl := "-- CREATE QUEUE Fake\nCREATE QUEUE Tasks(Id STRING(36) NOT NULL,Payload BYTES(MAX) NOT NULL) PRIMARY KEY(Id); CREATE TABLE Notes(Id INT64 NOT NULL,V STRING(MAX) DEFAULT('CREATE QUEUE')) PRIMARY KEY(Id);"
 	a := mutationTestAnalyzer(t, ddl)
 	for _, data := range []string{`[{"send":{"queue":"Tasks","key":["a"],"payload":"eA=="}}]`, `[{"ack":{"queue":"Tasks","key":["a"]}}]`} {
-		r, err := a.AnalyzeMutationsJSON([]byte(data), MutationCountOptions{})
+		r, err := a.AnalyzeMutationsJSON([]byte(data), Options{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -167,17 +167,17 @@ func TestMutationCountQueues(t *testing.T) {
 		`[{"replace":{"table":"Tasks","columns":["Id","Payload"],"values":[["a","eA=="]]}}]`,
 		`[{"delete":{"table":"Tasks","keySet":{"keys":[["a"]]}}}]`,
 	} {
-		if _, err := a.AnalyzeMutationsJSON([]byte(data), MutationCountOptions{}); err == nil {
+		if _, err := a.AnalyzeMutationsJSON([]byte(data), Options{}); err == nil {
 			t.Fatal("ordinary wire queue write accepted:", data)
 		}
 	}
 	for _, sql := range []string{"UPDATE Tasks SET Payload=b'x' WHERE Id='a'", "INSERT OR UPDATE INTO Tasks(Id,Payload) VALUES('a',b'x')"} {
-		if _, err := a.AnalyzeDML([]string{sql}, MutationCountOptions{}); err == nil {
+		if _, err := a.AnalyzeDML([]string{sql}, Options{}); err == nil {
 			t.Fatal("unsupported queue DML accepted:", sql)
 		}
 	}
 	for _, sql := range []string{"INSERT INTO Tasks(Id,Payload) VALUES('a',b'x')", "DELETE FROM Tasks WHERE Id='a'"} {
-		r, err := a.AnalyzeDML([]string{sql}, MutationCountOptions{})
+		r, err := a.AnalyzeDML([]string{sql}, Options{})
 		if err != nil || r.Bounds.Count.Upper != nil {
 			t.Fatal("supported queue DML needs unknown accounting:", r, err)
 		}
@@ -194,10 +194,10 @@ func TestMutationCountQueues(t *testing.T) {
 	if _, err := a.AnalyzeQueueRead("SELECT * FROM RECEIVE_Unknown()"); err == nil {
 		t.Fatal("unknown queue accepted")
 	}
-	if _, err := a.AnalyzeMutationsJSON([]byte(`[{"send":{"queue":"Notes","key":["1"],"payload":"eA=="}}]`), MutationCountOptions{}); err == nil {
+	if _, err := a.AnalyzeMutationsJSON([]byte(`[{"send":{"queue":"Notes","key":["1"],"payload":"eA=="}}]`), Options{}); err == nil {
 		t.Fatal("ordinary table accepted as queue")
 	}
-	if _, err := NewMutationCountAnalyzer("CREATE QUEUE Bad(Id INT64 NOT NULL,Wrong BYTES(MAX)) PRIMARY KEY(Id)"); err == nil {
+	if _, err := NewFromDDL("CREATE QUEUE Bad(Id INT64 NOT NULL,Wrong BYTES(MAX)) PRIMARY KEY(Id)"); err == nil {
 		t.Fatal("missing Payload accepted")
 	}
 }
@@ -205,7 +205,7 @@ func TestMutationCountQueues(t *testing.T) {
 func TestMutationCountQueueOpaqueProtoPayload(t *testing.T) {
 	a := mutationTestAnalyzer(t, "CREATE PROTO BUNDLE (`examples.shipping.Order`); CREATE QUEUE Tasks(Id STRING(36) NOT NULL,Payload `examples.shipping.Order` NOT NULL) PRIMARY KEY(Id)")
 	for _, value := range []string{"", "CgF4"} {
-		r, err := a.AnalyzeMutationsJSON([]byte(`[{"send":{"queue":"Tasks","key":["a"],"payload":"`+value+`"}}]`), MutationCountOptions{})
+		r, err := a.AnalyzeMutationsJSON([]byte(`[{"send":{"queue":"Tasks","key":["a"],"payload":"`+value+`"}}]`), Options{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -213,7 +213,7 @@ func TestMutationCountQueueOpaqueProtoPayload(t *testing.T) {
 			t.Fatal("opaque proto is not a queue-accounting formula")
 		}
 	}
-	if _, err := a.AnalyzeMutationsJSON([]byte(`[{"send":{"queue":"Tasks","key":["a"],"payload":"invalid-base64"}}]`), MutationCountOptions{}); err == nil {
+	if _, err := a.AnalyzeMutationsJSON([]byte(`[{"send":{"queue":"Tasks","key":["a"],"payload":"invalid-base64"}}]`), Options{}); err == nil {
 		t.Fatal("invalid proto wire envelope accepted")
 	}
 }
@@ -221,13 +221,13 @@ func TestMutationCountQueueOpaqueProtoPayload(t *testing.T) {
 func TestMutationCountDMLIgnoreAndSourceCardinality(t *testing.T) {
 	a := mutationTestAnalyzer(t, "CREATE TABLE T(Id INT64 NOT NULL,V STRING(MAX)) PRIMARY KEY(Id)")
 	sql := []string{"INSERT OR IGNORE INTO T(Id,V) VALUES(1,'x')"}
-	r, err := a.AnalyzeDML(sql, MutationCountOptions{})
+	r, err := a.AnalyzeDML(sql, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	assertMutationInterval(t, r.Bounds.Count, 0, mutationTestInt(2))
 	for _, exists := range []bool{false, true} {
-		r, err := a.AnalyzeDML(sql, MutationCountOptions{Facts: []MutationCountRowFacts{{Exists: &exists}}})
+		r, err := a.AnalyzeDML(sql, Options{Facts: []RowFacts{{Exists: &exists}}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -238,17 +238,17 @@ func TestMutationCountDMLIgnoreAndSourceCardinality(t *testing.T) {
 		assertMutationInterval(t, r.Effective, want, &want)
 	}
 	selectSQL := []string{"INSERT INTO T(Id,V) SELECT Id,'x' FROM UNNEST([1,2,3]) AS Id"}
-	r, err = a.AnalyzeDML(selectSQL, MutationCountOptions{})
+	r, err = a.AnalyzeDML(selectSQL, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	assertMutationInterval(t, r.Effective, 0, nil)
-	r, err = a.AnalyzeDML(selectSQL, MutationCountOptions{Facts: []MutationCountRowFacts{{Rows: mutationTestInt(3)}}})
+	r, err = a.AnalyzeDML(selectSQL, Options{Facts: []RowFacts{{Rows: mutationTestInt(3)}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	assertMutationInterval(t, r.Effective, 6, mutationTestInt(6))
-	if _, err := a.AnalyzeDML(selectSQL, MutationCountOptions{Facts: []MutationCountRowFacts{{Exists: mutationTestBool(true)}}}); err == nil {
+	if _, err := a.AnalyzeDML(selectSQL, Options{Facts: []RowFacts{{Exists: mutationTestBool(true)}}}); err == nil {
 		t.Fatal("one old image cannot describe an INSERT SELECT group")
 	}
 }
@@ -261,18 +261,18 @@ func TestMutationCountStaticValidation(t *testing.T) {
 		`[{"update":{"table":"T","columns":["Id","Stamp"],"values":[["1","spanner.commit_timestamp()"]]}}]`,
 		`[{"update":{"table":"T","columns":["Id"],"values":[[1]]}}]`,
 	} {
-		if _, err := a.AnalyzeMutationsJSON([]byte(data), MutationCountOptions{}); err == nil {
+		if _, err := a.AnalyzeMutationsJSON([]byte(data), Options{}); err == nil {
 			t.Fatal("invalid payload accepted:", data)
 		}
 	}
 }
 
-func ExampleMutationCountAnalyzer_AnalyzeMutationsJSON() {
-	a, err := NewMutationCountAnalyzer("CREATE TABLE Events(Id INT64 NOT NULL,V STRING(MAX)) PRIMARY KEY(Id)")
+func ExampleAnalyzer_AnalyzeMutationsJSON() {
+	a, err := NewFromDDL("CREATE TABLE Events(Id INT64 NOT NULL,V STRING(MAX)) PRIMARY KEY(Id)")
 	if err != nil {
 		panic(err)
 	}
-	r, err := a.AnalyzeMutationsJSON([]byte(`[{"insert":{"table":"Events","columns":["Id","V"],"values":[["1","x"]]}}]`), MutationCountOptions{})
+	r, err := a.AnalyzeMutationsJSON([]byte(`[{"insert":{"table":"Events","columns":["Id","V"],"values":[["1","x"]]}}]`), Options{})
 	if err != nil {
 		panic(err)
 	}
@@ -285,8 +285,8 @@ func ExampleMutationCountAnalyzer_AnalyzeMutationsJSON() {
 	// {"lower":2,"upper":2}
 }
 
-func ExampleMutationCountAnalyzer_AnalyzeMutationsJSON_indexEffects() {
-	a, err := NewMutationCountAnalyzer(`CREATE TABLE T(Id INT64 NOT NULL,K STRING(MAX),S STRING(MAX),Other STRING(MAX)) PRIMARY KEY(Id);
+func ExampleAnalyzer_AnalyzeMutationsJSON_indexEffects() {
+	a, err := NewFromDDL(`CREATE TABLE T(Id INT64 NOT NULL,K STRING(MAX),S STRING(MAX),Other STRING(MAX)) PRIMARY KEY(Id);
 CREATE INDEX ByK ON T(K) STORING(S);`)
 	if err != nil {
 		panic(err)
@@ -294,7 +294,7 @@ CREATE INDEX ByK ON T(K) STORING(S);`)
 	exists := true
 	for _, column := range []string{"Other", "S", "K"} {
 		data := []byte(`[{"update":{"table":"T","columns":["Id","` + column + `"],"values":[["1","new"]]}}]`)
-		r, err := a.AnalyzeMutationsJSON(data, MutationCountOptions{Facts: []MutationCountRowFacts{{Exists: &exists, Old: map[string]interface{}{"K": "old", "S": "old"}}}})
+		r, err := a.AnalyzeMutationsJSON(data, Options{Facts: []RowFacts{{Exists: &exists, Old: map[string]interface{}{"K": "old", "S": "old"}}}})
 		if err != nil {
 			panic(err)
 		}
@@ -312,14 +312,14 @@ func TestMutationCountEmptyPrimaryKey(t *testing.T) {
 	const empty = `[{"delete":{"table":"T","keySet":{"keys":[[]]}}}]`
 
 	singleton := mutationTestAnalyzer(t, table+" PRIMARY KEY ()")
-	if _, err := singleton.AnalyzeMutationsJSON([]byte(empty), MutationCountOptions{}); err != nil {
+	if _, err := singleton.AnalyzeMutationsJSON([]byte(empty), Options{}); err != nil {
 		t.Fatalf("empty key on singleton: %v", err)
 	}
-	if _, err := singleton.AnalyzeMutationsJSON([]byte(one), MutationCountOptions{}); err == nil || !strings.Contains(err.Error(), "more values than primary key") {
+	if _, err := singleton.AnalyzeMutationsJSON([]byte(one), Options{}); err == nil || !strings.Contains(err.Error(), "more values than primary key") {
 		t.Fatalf("one-part key on singleton: %v, want excess key part error", err)
 	}
 	generated := mutationTestAnalyzer(t, table)
-	if _, err := generated.AnalyzeMutationsJSON([]byte(one), MutationCountOptions{}); err != nil {
+	if _, err := generated.AnalyzeMutationsJSON([]byte(one), Options{}); err != nil {
 		t.Fatalf("generated rowid key: %v", err)
 	}
 }

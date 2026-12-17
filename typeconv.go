@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"cloud.google.com/go/spanner/apiv1/spannerpb"
+	"github.com/apstndb/spanalyzer/internal/catalogmodel"
 	googlesql "github.com/goccy/go-googlesql"
 )
 
@@ -69,7 +70,7 @@ func typeSpecToGoogleSQLTypeWithProto(tf *googlesql.TypeFactory, spec *TypeSpec,
 		if catalog == nil {
 			return nil, fmt.Errorf("proto type %s requires a proto descriptor set", spec.ProtoTypeFQN)
 		}
-		shadow, err := catalog.protoShadowStructType(spec.ProtoTypeFQN)
+		shadow, err := catalog.ProtoShadowStructType(spec.ProtoTypeFQN)
 		if err != nil {
 			return nil, err
 		}
@@ -173,7 +174,7 @@ func SpannerTypeFromGoogleSQLType(t googlesql.Googlesql_TypeNode) (*spannerpb.Ty
 		if err != nil {
 			return nil, err
 		}
-		return &spannerpb.Type{Code: spannerpb.TypeCode_PROTO, ProtoTypeFqn: normalizeProtoTypeName(fqn)}, nil
+		return &spannerpb.Type{Code: spannerpb.TypeCode_PROTO, ProtoTypeFqn: catalogmodel.NormalizeProtoTypeName(fqn)}, nil
 	case googlesql.TypeKindTypeEnum:
 		enumType, err := t.AsEnum()
 		if err != nil {
@@ -183,7 +184,7 @@ func SpannerTypeFromGoogleSQLType(t googlesql.Googlesql_TypeNode) (*spannerpb.Ty
 		if err != nil {
 			return nil, err
 		}
-		return &spannerpb.Type{Code: spannerpb.TypeCode_ENUM, ProtoTypeFqn: normalizeProtoTypeName(fqn)}, nil
+		return &spannerpb.Type{Code: spannerpb.TypeCode_ENUM, ProtoTypeFqn: catalogmodel.NormalizeProtoTypeName(fqn)}, nil
 	default:
 		debug, _ := t.DebugString(false)
 		return nil, fmt.Errorf("unsupported GoogleSQL type kind %s (%s)", kind, debug)

@@ -1,4 +1,4 @@
-package spanalyzer
+package catalogmodel
 
 import (
 	"fmt"

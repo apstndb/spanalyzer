@@ -1,4 +1,4 @@
-package spanalyzer
+package mutationcount
 
 import (
 	"encoding/base64"
@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"cloud.google.com/go/spanner/apiv1/spannerpb"
+	"github.com/apstndb/spanalyzer/internal/catalogmodel"
 	"github.com/cloudspannerecosystem/memefish"
 	"github.com/cloudspannerecosystem/memefish/ast"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -242,7 +243,7 @@ func validateMutationKey(t *mutationCountTableModel, key *structpb.ListValue) er
 	return nil
 }
 
-func validateMutationRowFacts(s *mutationCountSchemaModel, op mutationCountOperation, f *MutationCountRowFacts) error {
+func validateMutationRowFacts(s *mutationCountSchemaModel, op mutationCountOperation, f *RowFacts) error {
 	t := s.Tables[strings.ToLower(op.Table)]
 	if op.InsertSelect && (f.Exists != nil || len(f.Old) > 0) {
 		return fmt.Errorf("INSERT SELECT is one cardinality group; supply Rows/IndexRows instead of a singular old row")
@@ -294,7 +295,7 @@ func validateMutationRowFacts(s *mutationCountSchemaModel, op mutationCountOpera
 		}
 	}
 	deleting := op.Kind == "delete" || op.Kind == "delete_range"
-	known := map[string]MutationCountIndex{}
+	known := map[string]Index{}
 	for _, i := range s.Indexes[strings.ToLower(op.Table)] {
 		known[i.Name] = i
 		if n, ok := f.IndexRows[i.Name]; ok {
@@ -356,7 +357,7 @@ func validateMutationRowFacts(s *mutationCountSchemaModel, op mutationCountOpera
 	return nil
 }
 
-func mutationProtoValue(t *TypeSpec, v *structpb.Value, notNull, commitTimestamp bool) (interface{}, error) {
+func mutationProtoValue(t *catalogmodel.TypeSpec, v *structpb.Value, notNull, commitTimestamp bool) (interface{}, error) {
 	if v == nil || v.Kind == nil {
 		return nil, fmt.Errorf("missing value")
 	}

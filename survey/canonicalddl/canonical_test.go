@@ -1,4 +1,4 @@
-package infoschem
+package canonicalddl
 
 import (
 	"crypto/sha256"

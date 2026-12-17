@@ -1,5 +1,9 @@
 # TODO
 
+## Isolate metadata discovery
+
+- [x] Separate canonical DDL classification from metadata reads. Test both packages without the workspace.
+
 ## Separate survey reports from executable inputs (2026-12-15)
 
 - [x] Verify the three archived schema reports and pin the handoff links. Preserve the producer manifests, selected captures and original import provenance.

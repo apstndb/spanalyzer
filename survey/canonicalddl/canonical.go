@@ -1,4 +1,12 @@
-package infoschem
+// Package canonicalddl classifies GetDatabaseDdl output for survey comparisons.
+//
+// CanonicalAllowlistEntry, CanonicalClassification, CanonicalParseFailure,
+// ClassifyCanonicalDDL, DDLFamilyName, and DefaultCanonicalDDLAllowlist
+// moved from github.com/apstndb/spanalyzer/survey/infoschem to
+// github.com/apstndb/spanalyzer/survey/canonicalddl. Update only the import
+// path and package qualifier for those symbols. Ordinary metadata reading
+// stays in survey/infoschem without a compiled memefish dependency.
+package canonicalddl
 
 import (
 	"crypto/sha256"

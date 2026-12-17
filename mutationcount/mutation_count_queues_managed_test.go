@@ -1,4 +1,4 @@
-package spanalyzer
+package mutationcount
 
 import (
 	"encoding/json"
@@ -22,7 +22,7 @@ type managedQueueReplaySummary struct {
 	Cases         []managedMutationCaseSummary `json:"cases"`
 }
 
-func queueReplayInterval(q MutationCountInterval) *MutationCountInterval {
+func queueReplayInterval(q Interval) *Interval {
 	// Store only the interval, not an interior pointer that would retain the
 	// large per-operation reports from the 40,000-Ack boundary controls.
 	copy := q
@@ -31,9 +31,9 @@ func queueReplayInterval(q MutationCountInterval) *MutationCountInterval {
 
 func replayManagedQueueCounts(f managedMutationFixture) managedQueueReplaySummary {
 	s := managedQueueReplaySummary{Status: f.Status, Records: len(f.Observations)}
-	var models []*MutationCountAnalyzer
+	var models []*Analyzer
 	for _, p := range f.Phases {
-		a, err := NewMutationCountAnalyzer(strings.Join(p.DDL, ";\n") + ";\n")
+		a, err := NewFromDDL(strings.Join(p.DDL, ";\n") + ";\n")
 		if err == nil {
 			a, err = a.WithObservedIndexes(a.SchemaSHA256(), p.Indexes)
 		}
@@ -69,24 +69,24 @@ func replayManagedQueueCounts(f managedMutationFixture) managedQueueReplaySummar
 			continue
 		}
 		a := models[o.Phase]
-		analyze := func(opts MutationCountOptions) (MutationCountReport, error) {
+		analyze := func(opts Options) (Report, error) {
 			if len(o.Statements) > 0 && len(o.Mutations) > 0 {
 				b, err := json.Marshal(o.Mutations)
 				if err != nil {
-					return MutationCountReport{}, err
+					return Report{}, err
 				}
-				return a.AnalyzeTransaction(MutationCountTransaction{Statements: o.Statements, Mutations: b}, opts)
+				return a.AnalyzeTransaction(Transaction{Statements: o.Statements, Mutations: b}, opts)
 			}
 			if len(o.Statements) > 0 {
 				return a.AnalyzeDML(o.Statements, opts)
 			}
 			b, err := json.Marshal(o.Mutations)
 			if err != nil {
-				return MutationCountReport{}, err
+				return Report{}, err
 			}
 			return a.AnalyzeMutationsJSON(b, opts)
 		}
-		r, err := analyze(MutationCountOptions{})
+		r, err := analyze(Options{})
 		if err != nil {
 			if strings.Contains(err.Error(), "DML conflict clauses require a separate write model") {
 				s.ScopeGaps = append(s.ScopeGaps, o.ID+": ON CONFLICT normalization is outside the current API")
@@ -103,8 +103,8 @@ func replayManagedQueueCounts(f managedMutationFixture) managedQueueReplaySummar
 		} else {
 			s.Disagreements = append(s.Disagreements, o.ID+": measurement outside baseline")
 		}
-		observed := &MutationCountObservation{Runtime: "managed-queues-single-database", ObservedAt: f.Finished, SchemaSHA256: r.SchemaSHA256, InputSHA256: r.InputSHA256, Scope: r.Scope, Successful: true, StatsPresent: true, Count: o.Count}
-		m, err := analyze(MutationCountOptions{Observation: observed})
+		observed := &Observation{Runtime: "managed-queues-single-database", ObservedAt: f.Finished, SchemaSHA256: r.SchemaSHA256, InputSHA256: r.InputSHA256, Scope: r.Scope, Successful: true, StatsPresent: true, Count: o.Count}
+		m, err := analyze(Options{Observation: observed})
 		if err != nil {
 			s.Errors = append(s.Errors, o.ID+": "+err.Error())
 		} else {
@@ -132,7 +132,7 @@ func replayManagedQueueCounts(f managedMutationFixture) managedQueueReplaySummar
 }
 
 func TestMutationCountManagedQueueMatrix(t *testing.T) {
-	f, err := readManagedMutationFixture("testdata/mutation-count/managed-queues-20261110.json.gz")
+	f, err := readManagedMutationFixture("../testdata/mutation-count/managed-queues-20261110.json.gz")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +183,7 @@ func TestMutationCountManagedQueueMatrix(t *testing.T) {
 }
 
 func TestMutationCountManagedQueueIgnoreFollowup(t *testing.T) {
-	f, err := readManagedMutationFixture("testdata/mutation-count/managed-queues-ignore-20261110.json.gz")
+	f, err := readManagedMutationFixture("../testdata/mutation-count/managed-queues-ignore-20261110.json.gz")
 	if err != nil {
 		t.Fatal(err)
 	}

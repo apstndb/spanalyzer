@@ -19,6 +19,7 @@ mise run lint               # all five Go modules
 mise run check-mod-tidy     # fail if go mod tidy would change module files
 mise run govulncheck        # all five Go modules
 mise run pre-push           # tidy + standalone builds + lint + govulncheck
+mise run check-library-deps # offline Go API import boundaries
 mise run verify-local       # modules, generated evidence, OKF, Markdown policy
 mise run verify-containers  # exact Emulator/Omni manifests; no evidence writes
 mise run verify-managed     # point-in-time checks against TEST_REAL_SPANNER_DATABASE

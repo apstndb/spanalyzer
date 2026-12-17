@@ -6,6 +6,34 @@
 // the database dialect. The parser and frontend are implementation details, though
 // experimental low-level APIs expose some of their types.
 //
+// # Focused Go packages
+//
+// Parse once with [github.com/apstndb/spanalyzer/ddl.Parse] and use the
+// resulting [github.com/apstndb/spanalyzer/schema.Snapshot] with
+// [github.com/apstndb/spanalyzer/analyze.New] or
+// [github.com/apstndb/spanalyzer/mutationcount.New]. For saved Spanner results,
+// see [github.com/apstndb/spanalyzer/profile.Summarize],
+// [github.com/apstndb/spanalyzer/profile/compare.Captures] and
+// [github.com/apstndb/spanalyzer/gocode.Row]. Inspect access paths independently
+// with [github.com/apstndb/spanalyzer/plancontract/plan].
+//
+// # Migration
+//
+// Some exported types in the root and plancontract packages are now type
+// aliases, so reflected package paths can change. In the root package, Index
+// gained Unique and PredicateSQL, and KeyPart gained Expression. Nonempty
+// positional struct literals for Index and KeyPart no longer compile, so use
+// named fields.
+//
+//	KeyPart{Name: "Id", Desc: true}
+//
+// [NewAnalyzerFromDDL], `spanner-analyzer`, `spanner-function-catalog`, and
+// plain `kind: sql` query generation accept DDL with expression keys on
+// secondary indexes. This does not establish runtime index support or plan
+// selection. [BuildSchemaCatalog], `kind: index` generation, and
+// `mutationcount` reject schemas containing an expression key. This includes
+// mutation estimates for other tables.
+//
 // # Query analysis
 //
 // [NewAnalyzerFromDDL] constructs the convenience [Analyzer].

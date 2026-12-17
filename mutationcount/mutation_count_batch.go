@@ -1,4 +1,4 @@
-package spanalyzer
+package mutationcount
 
 import (
 	"encoding/json"
@@ -7,31 +7,31 @@ import (
 	"strings"
 )
 
-// MutationCountAnalysis retains model totals and per-operation explanations.
+// Analysis retains model totals and per-operation explanations.
 // DML Statements retain their separate limit boundaries; Count is cumulative.
-type MutationCountAnalysis struct {
-	Strategy       string                       `json:"strategy" yaml:"strategy"`
-	Count          MutationCountInterval        `json:"total_under_model" yaml:"total_under_model"`
-	LimitScope     string                       `json:"limit_scope" yaml:"limit_scope"`
-	LimitVerdict   string                       `json:"limit_verdict" yaml:"limit_verdict"`
-	Results        []MutationCountEstimate      `json:"operations" yaml:"operations"`
-	OperationCount int                          `json:"normalized_operation_count" yaml:"normalized_operation_count"`
-	Reasons        []string                     `json:"batch_uncertainties,omitempty" yaml:"batch_uncertainties,omitempty"`
-	GateEligible   bool                         `json:"gate_eligible" yaml:"gate_eligible"`
-	Statements     []MutationCountStatement     `json:"dml_statements,omitempty" yaml:"dml_statements,omitempty"`
-	BufferedCommit *MutationCountBufferedCommit `json:"buffered_commit,omitempty" yaml:"buffered_commit,omitempty"`
+type Analysis struct {
+	Strategy       string          `json:"strategy" yaml:"strategy"`
+	Count          Interval        `json:"total_under_model" yaml:"total_under_model"`
+	LimitScope     string          `json:"limit_scope" yaml:"limit_scope"`
+	LimitVerdict   string          `json:"limit_verdict" yaml:"limit_verdict"`
+	Results        []Estimate      `json:"operations" yaml:"operations"`
+	OperationCount int             `json:"normalized_operation_count" yaml:"normalized_operation_count"`
+	Reasons        []string        `json:"batch_uncertainties,omitempty" yaml:"batch_uncertainties,omitempty"`
+	GateEligible   bool            `json:"gate_eligible" yaml:"gate_eligible"`
+	Statements     []Statement     `json:"dml_statements,omitempty" yaml:"dml_statements,omitempty"`
+	BufferedCommit *BufferedCommit `json:"buffered_commit,omitempty" yaml:"buffered_commit,omitempty"`
 }
 
-// MutationCountStatement aggregates normalized rows from one DML statement.
-type MutationCountStatement struct {
-	Ordinal int                   `json:"ordinal" yaml:"ordinal"`
-	Count   MutationCountInterval `json:"count" yaml:"count"`
-	Verdict string                `json:"limit_verdict" yaml:"limit_verdict"`
+// Statement aggregates normalized rows from one DML statement.
+type Statement struct {
+	Ordinal int      `json:"ordinal" yaml:"ordinal"`
+	Count   Interval `json:"count" yaml:"count"`
+	Verdict string   `json:"limit_verdict" yaml:"limit_verdict"`
 }
 
-func analyzeMutationCount(s *mutationCountSchemaModel, ops []mutationCountOperation, strategy string) (MutationCountAnalysis, error) {
+func analyzeMutationCount(s *mutationCountSchemaModel, ops []mutationCountOperation, strategy string) (Analysis, error) {
 	if strategy != "shape" && strategy != "bounds" && strategy != "row-image" {
-		return MutationCountAnalysis{}, fmt.Errorf("unknown strategy %q", strategy)
+		return Analysis{}, fmt.Errorf("unknown strategy %q", strategy)
 	}
 	hasDML, hasBuffered := false, false
 	for _, op := range ops {
@@ -52,7 +52,7 @@ func analyzeMutationCount(s *mutationCountSchemaModel, ops []mutationCountOperat
 		}
 		return analyzeMixedMutationCount(s, dml, buffered, strategy)
 	}
-	a := MutationCountAnalysis{Strategy: strategy, Count: mutationFixed(0), LimitScope: "mutation_api_commit", OperationCount: len(ops)}
+	a := Analysis{Strategy: strategy, Count: mutationFixed(0), LimitScope: "mutation_api_commit", OperationCount: len(ops)}
 	groups := map[string][]int{}
 	for n, op := range ops {
 		r, e := estimateMutationCount(s, op, strategy)
@@ -98,7 +98,7 @@ func analyzeMutationCount(s *mutationCountSchemaModel, ops []mutationCountOperat
 		t := s.Tables[strings.ToLower(merged.Table)]
 		for _, n := range ns {
 			covered[n] = true
-			r := MutationCountEstimate{}
+			r := Estimate{}
 			base = mutationAdd(base, mutationBaseWriteCost(t, ops[n], strategy, true, mutationTouchedColumns(t, ops[n], true), &r))
 			for _, c := range ops[n].Columns {
 				if !mutationContainsFold(merged.Columns, c) {
@@ -113,7 +113,7 @@ func analyzeMutationCount(s *mutationCountSchemaModel, ops []mutationCountOperat
 		if e != nil {
 			return a, e
 		}
-		singleBase := mutationBaseWriteCost(t, merged, strategy, true, mutationTouchedColumns(t, merged, true), &MutationCountEstimate{})
+		singleBase := mutationBaseWriteCost(t, merged, strategy, true, mutationTouchedColumns(t, merged, true), &Estimate{})
 		if singleBase.exact() && r.Count.Upper != nil {
 			r.Count.Lower = max(0, r.Count.Lower-singleBase.Lower)
 			hi := max(0, *r.Count.Upper-singleBase.Lower)
@@ -158,7 +158,7 @@ func analyzeMutationCount(s *mutationCountSchemaModel, ops []mutationCountOperat
 		a.Reasons = append(a.Reasons, "delete_cascade_overlap_not_normalized")
 	}
 	if a.LimitScope == "dml_statements_separately" {
-		statements := map[int]MutationCountInterval{}
+		statements := map[int]Interval{}
 		for n, op := range ops {
 			q, ok := statements[op.Statement]
 			if !ok {
@@ -173,9 +173,9 @@ func analyzeMutationCount(s *mutationCountSchemaModel, ops []mutationCountOperat
 		slices.Sort(ordinals)
 		a.LimitVerdict = "within_each_model_statement_limit_only"
 		for _, id := range ordinals {
-			r := MutationCountEstimate{Strategy: strategy, Count: statements[id]}
+			r := Estimate{Strategy: strategy, Count: statements[id]}
 			classifyMutationCount(&r)
-			a.Statements = append(a.Statements, MutationCountStatement{Ordinal: id, Count: r.Count, Verdict: r.LimitVerdict})
+			a.Statements = append(a.Statements, Statement{Ordinal: id, Count: r.Count, Verdict: r.LimitVerdict})
 			if r.Count.Lower > 80000 {
 				a.LimitVerdict = "model_exceeds_dml_statement_limit"
 			} else if (r.Count.Upper == nil || *r.Count.Upper > 80000) && a.LimitVerdict != "model_exceeds_dml_statement_limit" {
@@ -186,7 +186,7 @@ func analyzeMutationCount(s *mutationCountSchemaModel, ops []mutationCountOperat
 			a.LimitVerdict = "comparison_only"
 		}
 	} else {
-		r := MutationCountEstimate{Strategy: strategy, Count: a.Count}
+		r := Estimate{Strategy: strategy, Count: a.Count}
 		classifyMutationCount(&r)
 		a.LimitVerdict = r.LimitVerdict
 	}
