@@ -7,6 +7,24 @@ import (
 	"cloud.google.com/go/spanner/apiv1/spannerpb"
 )
 
+func TestNewAnalyzerFromDDLWithExpressionIndex(t *testing.T) {
+	const ddl = `CREATE TABLE Singers (SingerId INT64 NOT NULL, LastName STRING(50)) PRIMARY KEY(SingerId);
+CREATE INDEX ByName ON Singers((LOWER(LastName)));`
+	a, err := NewAnalyzerFromDDL("schema.sql", ddl)
+	if err != nil {
+		t.Fatal(err)
+	}
+	row, err := a.RowTypeForStatement("SELECT SingerId, LastName FROM Singers")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(row.Fields) != 2 {
+		t.Fatalf("got %d fields, want 2", len(row.Fields))
+	}
+	assertField(t, row.Fields[0], "SingerId", spannerpb.TypeCode_INT64)
+	assertField(t, row.Fields[1], "LastName", spannerpb.TypeCode_STRING)
+}
+
 func TestAnalyzerRowTypeForStatement(t *testing.T) {
 	const ddl = `
 CREATE TABLE Singers (

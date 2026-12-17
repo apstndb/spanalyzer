@@ -21,7 +21,7 @@ import (
 
 // New reuses a parsed catalog and derives additional write facts from the
 // original DDL. A digest mismatch or an unsupported expression key fails
-// before any estimates are produced.
+// before any estimates are produced, even for writes to other tables.
 func New(snapshot schema.Snapshot) (*Analyzer, error) {
 	c, err := catalogmodel.ForAnalysis(snapshot)
 	if err != nil {

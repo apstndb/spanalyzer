@@ -69,7 +69,9 @@ func (a *Analyzer) Statement(sql string, params ...Parameter) (Result, error) {
 		return Result{}, errors.New("uninitialized analyzer")
 	}
 	c := *a.base
-	// Copy the language configuration, not the last call's parameter list.
+	// StrictNameResolution lives in the language configuration. Reapply any
+	// future non-language options to the fresh per-statement options below
+	// so that previous parameters never become part of the next statement.
 	lang, err := a.base.AnalyzerOptions.Language()
 	if err != nil {
 		return Result{}, err

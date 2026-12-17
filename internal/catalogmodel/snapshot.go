@@ -16,8 +16,8 @@ type snapshot struct {
 }
 
 // Parse owns a mutable model for the lifetime of a read-only snapshot. Only
-// the schema and analysis paths record expressions. The generator expects a
-// named column for every key and still diagnoses unsupported expressions.
+// the schema and analysis paths record expressions. Generating a reader
+// from an index definition still requires a named column for every key.
 func Parse(path, sql string, descriptors []string) (schema.Snapshot, error) {
 	c, err := BuildForAnalysis(path, sql)
 	if err != nil {

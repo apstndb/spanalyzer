@@ -27,6 +27,13 @@
 //
 //	KeyPart{Name: "Id", Desc: true}
 //
+// [NewAnalyzerFromDDL], `spanner-analyzer`, `spanner-function-catalog`, and
+// plain `kind: sql` query generation accept DDL with expression keys on
+// secondary indexes. This does not establish runtime index support or plan
+// selection. [BuildSchemaCatalog], `kind: index` generation, and
+// `mutationcount` reject schemas containing an expression key. This includes
+// mutation estimates for other tables.
+//
 // # Query analysis
 //
 // [NewAnalyzerFromDDL] constructs the convenience [Analyzer].
