@@ -30,7 +30,7 @@ func TestModuleLocalLoadersStayIdentical(t *testing.T) {
 	paths := []string{
 		filepath.Join(root, "tools", "internal", "runtimepins", "runtimepins.go"),
 		filepath.Join(root, "survey", "internal", "runtimepins", "runtimepins.go"),
-		filepath.Join(root, "cmd", "spanner-query-gen", "internal", "runtimepins", "runtimepins.go"),
+		filepath.Join(root, "cmd", "internal", "runtimepins", "runtimepins.go"),
 	}
 	var baseline []byte
 	for _, path := range paths {
@@ -57,12 +57,12 @@ func TestBundledCLIPinsMatchCanonicalRegistry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bundled, err := os.ReadFile(filepath.Join(root, "cmd/spanner-query-gen/internal/runtimepins/pins.generated.json"))
+	bundled, err := os.ReadFile(filepath.Join(root, "cmd/internal/runtimepins/pins.generated.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(canonical, bundled) {
-		t.Fatal("bundled CLI runtime pins are stale; run go generate ./internal/runtimepins from cmd/spanner-query-gen")
+		t.Fatal("bundled CLI runtime pins are stale; run go generate ./internal/runtimepins from cmd")
 	}
 }
 

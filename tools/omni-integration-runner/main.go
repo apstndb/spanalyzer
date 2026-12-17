@@ -164,7 +164,7 @@ func integrationSteps(repoRoot string) []step {
 		},
 		{
 			name:    "query-generator",
-			workdir: filepath.Join(repoRoot, "cmd", "spanner-query-gen"),
+			workdir: filepath.Join(repoRoot, "cmd", "internal", "querycli"),
 			args:    []string{"test", "-count=1", "-timeout=30m", "-tags=integration,omni", "-run", "^TestIntegration.*OnOmni$", "./..."},
 		},
 		{

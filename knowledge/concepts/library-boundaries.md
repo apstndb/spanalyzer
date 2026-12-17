@@ -1,0 +1,274 @@
+---
+type: Architecture
+title: Go API boundaries and command migration
+description: Decide which Spanner operations applications should import and how to retire the original commands once replacements work.
+tags: [spanalyzer, go, architecture, api, cli]
+status: draft
+sources:
+  - id: current-layout
+    resource: analyzer-framework.md
+    title: Current module layout
+  - id: analyzer
+    resource: ../../doc.go
+    title: Current Go API
+  - id: generator
+    resource: ../../cmd/spanner-query-gen/README.md
+    title: Query generation and verification
+  - id: contracts
+    resource: ../../cmd/spanner-query-gen/PLAN_CONTRACTS.md
+    title: Structural plan contracts
+  - id: discovery
+    resource: ../../survey/AGENTS.md
+    title: Schema discovery and reconstruction
+---
+
+# Go API boundaries and command migration
+
+Make query analysis, verification and code generation independently usable.
+Retire each original command once its replacement works for its callers.
+This local preview includes the Go operations below, a unified command, and six
+independent skills. The original commands and root Go API remain available
+during migration, while workload expansion, runtime ownership, and command
+configuration remain private. See the [current architecture](analyzer-framework.md) and
+[command guide](../../cmd/spanner-query-gen/README.md) for shipped behavior.
+
+## Start with a caller that already has a result
+
+A Go service often owns its Spanner client, schema, and queries. Given a saved
+`*spannerpb.ResultSet`, it should inspect access paths, read counters, or
+generate a row type independently. Each operation should take the smallest input
+the caller has, so a service with only a `PLAN` can still inspect it.
+
+```go
+// Use a complete, decoded SELECT result.
+stats := result.GetStats()
+paths := plan.NormalizeAccessPaths(stats.GetQueryPlan(), nil)
+summary := profile.Summarize(stats)
+src, err := gocode.Row(result.GetMetadata().GetRowType(),
+    gocode.Options{Package: "example", Name: "LogRow"})
+```
+
+These three calls answer different questions. Join a scan's structural and
+measured data only by node index within the same capture, and keep a missing
+seek count absent even when another counter reports zero. Generating a DTO does
+not establish that Spanner will execute the statement or that a generated
+reader can decode every row.
+
+## Public packages
+
+Export a capability when a caller can supply its inputs, use its output, and
+test it without recreating CLI policy. Import paths below are relative to
+`github.com/apstndb/spanalyzer`.
+
+| Import | Caller contract | Dependency boundary |
+| --- | --- | --- |
+| `plancontract/plan` | Normalize operators, links, and access paths from `*spannerpb.QueryPlan` and optional scan targets, preserving unresolved references. | No CEL, SQL parser, renderer, or runtime. |
+| `profile` | Summarize `*spannerpb.ResultSetStats`, keeping query totals, per-node counters, units, and missing values distinct. | No SQL, CEL, or connection. No claim of comparable workloads. |
+| `gocode` | Render a Go row declaration from `*spannerpb.StructType` and explicit options, returning source bytes. | No analyzer or file writes. Generated applications may use the Spanner client. |
+| `plancontract`, `plancontract/planvocab` | Evaluate structural contracts with optional write-count evidence. Inspect vocabulary independently. | Only evaluation needs CEL. Keep the existing module independent of root. |
+| `schema`, `ddl` | Query schema facts or construct them from Spanner GoogleSQL DDL, separating declared and observed views. | Keep memefish in the DDL adapter. |
+| `analyze` | Analyze a typed statement against a catalog, returning ordered result metadata, top-level shape, and diagnostics. | Uses the GoogleSQL frontend via the root catalog. BigQuery federation remains on the original API. |
+| `mutationcount` | Estimate an operation or transaction, supplying old rows, observed indexes, or a matching commit observation separately. | No runtime or GoogleSQL frontend. Uses memefish for DDL and DML. |
+| `profile/compare` | Validate complete captures and compare typed bindings and results, reporting insufficient evidence explicitly. | May use SQL inspection for DML and binding checks. No execution. |
+
+The `schema` package, single-capture summaries, plan normalization, vocabulary
+inspection, and Go row generation compile without a SQL parser. Constructing a
+snapshot from DDL, comparing captures, and modeling writes may parse SQL,
+without needing the GoogleSQL frontend or a running database. Among these APIs,
+only the statement analyzer needs that frontend.
+
+For mutation estimates, call `AnalyzeMutations` with typed mutations or
+`AnalyzeDML` with ordered statements. Call `AnalyzeTransaction` for DML followed
+by buffered writes, and `NewFromDDL` for a schema with queues. Expression keys
+appear in schema inspection, while their write cost remains unsupported.
+
+Keep the root as a package guide. Give pure operations concrete inputs and
+results. A service can use `profile` without constructing an analyzer, or
+`plancontract/plan` without compiling a contract. The vocabulary inspector and evaluator both use `plan` so inspecting the
+vocabulary no longer pulls in CEL.
+Convert schema observations to `plan.ScanTarget` at the caller so the plan
+module never imports the application catalog.
+
+### Move existing responsibilities
+
+| Current entry point | Proposed replacement | Keep private |
+| --- | --- | --- |
+| `Catalog.ApplyDDL(ast.DDL)` | `ddl.Parse` reads text and descriptors into a `schema` snapshot. Keep live schema discovery separate. | Mutable builders, parser nodes, frontend registrations. |
+| `NewAnalyzerFromDDL*`, `AddQueryParameter`, `ResultForStatement` | `analyze.New` takes the snapshot and fixed options. Pass SQL and parameter types with each statement. | Mutable frontend state, product-mode enums, debug formatting. |
+| `MutationCountAnalyzer` | `mutationcount.New` uses a schema snapshot. Use `AnalyzeMutations` for `spannerpb.Mutation` inputs and `AnalyzeDML` for SQL. Preserve transaction order. | JSON loading, calibration files and execution policy. |
+| `internal/querygen` and `plan-report` | Reuse row projection, plan inspection and contract evaluation independently. Resolve query variants once for every consumer. | Expansion, config versions, report assembly, suppressions, helper names, writes. |
+| `profile-compare` | Use `profile` for one result and `profile/compare` for a pair of complete captures. | Seed loading, execution order, repeat counts and presentation. |
+
+A resolved statement connects these operations. Preserve its text and ordered
+parameter declarations, including the distinction between names and positions.
+Keep the binding values and execution settings on the invocation. Keep target
+IDs, source spans and variants in the workload. `internal/workload` selects
+canonical variants, filters absent bindings and constructs target IDs. Keep
+this model private until independent callers need identical semantics. A public type should never have to load a generator config.
+
+Each check reports its own evidence. For example, a result may have a known
+type, fail reader generation because of an unnamed field, and still pass a
+structural plan contract. A caller can inspect all three outcomes without
+inferring runtime success from any one of them. Preserve the raw input so a
+future operator or metric can be inspected before the library recognizes it.
+
+### What crosses the boundary
+
+- **Schema.** Expose read-only key order and direction, expression keys,
+  implicit primary-key suffixes, stored columns, null filtering, managed
+  indexes, and coverage. Incomplete observations cannot prove absence. Keep
+  observed indexes tied to the schema digest and source, and avoid SQL
+  round-trips for snapshot expressions that DDL reconstruction cannot emit.
+- **Result shape.** Preserve field order, nested names, and types,
+  distinguishing an ordinary row, a value table, no result, and an unknown
+  shape. Never infer shape from generated field names, and do not let reader
+  checks for unnamed or unsupported fields disable structural inspection. Keep
+  strict reader checks for generation separate from `vet --plan-only`.
+- **Evidence.** Record whether `PLAN` bindings were synthetic. Require execution
+  evidence for `PROFILE`. A typed parameter declaration digest cannot
+  attest actual values. For `PROFILE`, compare typed values, result types by
+  ordinal, and the multiset including duplicates, reporting order and names
+  separately. Check executed SQL against captured query text when it differs
+  from the identifying SQL. Record the fixture, backend, and both requested and
+  effective optimizer version and statistics package separately, leaving the
+  fixture relationship unknown when a fixture digest is missing.
+- **Writes.** Separate DML affected rows, `THEN RETURN` rows, rollback
+  measurements, and committed mutation counts. Equal affected counts alone say
+  nothing about the resulting data. Preserve original bounds and report
+  discrepancies even when one measured commit narrows an estimate.
+- **Ownership.** Borrow protobuf inputs for the call and return independent
+  data. Reject malformed required metadata and distinguish unavailable evidence
+  from a failed assertion. Keep paths, formatting, exit status, and suppression
+  policy in the CLI.
+- **Comparison.** Return mismatches as findings. An incomplete capture or
+  different bind values prevent an equivalent-workload claim. A missing
+  counter leaves only that metric unknown. Propagate decoding and validation
+  errors with the input side and field, without printing SQL or bind values.
+
+### Discovery, developer tools and execution
+
+Keep [survey](../../survey/) independently testable with `GOWORK=off`.
+Keep `survey/infoschem` metadata reads and `survey/spannersys` observations
+usable with a caller-owned client. The
+[canonical DDL classifier](../../survey/canonicalddl/canonical.go) is separate
+from the metadata reader. Only SQL reconstruction and classification need
+memefish here. Keep `survey/astconv` as an explicit adapter. Convert
+application metadata to `schema` facts directly. A manifest of supported
+system tables cannot describe an application's indexes.
+
+Keep the analyzer, PLAN and PROFILE libraries independent of `survey` and
+`tools`. An adapter may depend on both sides. The
+[tree diff](../../tools/optimizer-tree-diff/) and
+[Omni runner](../../tools/omni-integration-runner/) are consumers. Extract
+reused algorithms into the owning library and leave rendering, target pins,
+repository validation and corpus scheduling with the tools or CLI.
+
+Defer a public execution package until callers need behavior beyond the Spanner
+client. Internally separate a borrowed connection from an owned database
+lease. Pass a context to I/O and never close or drop caller-owned resources.
+Separate read-only queries, rollback-only DML and committed fixture writes.
+Require explicit selection of an owned fixture for commits and preserve the
+attached-runtime retention and cleanup controls.
+
+## Replace the commands
+
+Use `cmd/spanalyzer` as the single application entry point. Keep existing
+flags and resolve relative paths from the same locations.
+
+| Original invocation | Unified invocation |
+| --- | --- |
+| `spanner-analyzer` with any supported mode | `spanalyzer analyze` with the same flags |
+| `spanner-function-catalog` | `spanalyzer functions` |
+| `spanner-query-gen generate`, `check` | `spanalyzer codegen generate`, `spanalyzer codegen check` |
+| `spanner-query-gen explain-plan` | `spanalyzer codegen explain` for the generation plan |
+| `spanner-query-gen vet` | `spanalyzer vet` |
+| `spanner-query-gen plan-report`, `plan-compare` | `spanalyzer plan report`, `spanalyzer plan compare` |
+| `spanner-query-gen profile-compare` | `spanalyzer profile compare` |
+| `spanner-query-gen config-schema`, `plan-report-schema`, `plan-contract-schema` | `spanalyzer schema config`, `spanalyzer schema plan-report`, `spanalyzer schema plan-contract` |
+
+An unknown flag exits with status 2 for `analyze`, `functions`,
+`schema inspect`, `plan inspect`, and `profile inspect`. Commands migrated from
+`spanner-query-gen` keep exit status 1 for an unknown flag, so scripts should
+check for a nonzero status.
+
+Run `spanalyzer schema inspect --ddl <file>` to list application tables and
+regular indexes declared by a DDL script. Add `--table <name>` and repeat
+`--column <name>` to check which referenced columns each index lacks. This check
+cannot establish runtime eligibility or actual access paths.
+
+For single saved JSON inputs use `spanalyzer plan inspect --input <file>`
+or `spanalyzer profile inspect --input <file>`. Pass `-` to read stdin.
+Both commands read a saved `QueryPlan`, `ResultSet`, `ResultSetStats`, or
+complete `v1alpha1` `PROFILE` capture as JSON without running SQL.
+`plan inspect` requires plan nodes, while `profile inspect` requires execution
+measurements even when given a raw `QueryPlan`. A single capture cannot
+establish workload equivalence.
+
+Keep the existing configuration filename, schema IDs, report versions,
+diagnostic IDs and target IDs independent of executable names. Leave survey,
+vocabulary and maintenance commands on their existing paths.
+
+### One implementation during the transition
+
+The `cmd` module replaces the `cmd/spanner-query-gen` module, keeping the
+workspace at five modules. Keep `profile`, `gocode`, `schema`, `ddl`,
+`analyze` and `mutationcount` as packages in the root module. Keep
+`plancontract/plan` in the existing `plancontract` module. A package boundary
+controls compiled imports. A new module is justified by an independent
+installation or dependency constraint. The compiler can omit parser code
+while the module graph still lists parser requirements. Test both properties
+separately before adding more modules.
+
+Handlers under `cmd/internal` take explicit arguments and streams, and only a
+`main` package exits. During migration, the three old entry points translate
+arguments to the same handlers as `cmd/spanalyzer`, avoiding shell delegation or
+a second implementation. The combined executable pays for all linked features,
+while library consumers who only inspect captures can import the small packages
+independently.
+
+For distribution, publish the module boundary first so the root module archive
+excludes `cmd`, then pin `cmd/go.mod` to that reachable root revision and a
+published `plancontract` revision without `replace` or `exclude`. Pinning a root
+that still contains these commands causes ambiguous imports for
+`cmd/spanner-analyzer` and `cmd/spanner-function-catalog`, and `go.work` or a
+temporary `replace` can hide that ambiguity.
+
+Verify installation outside the checkout with `GOWORK=off` and a fresh module
+cache, then run `go version -m` on the installed binary to check its
+`github.com/apstndb/spanalyzer/cmd` module path and exact dependency revisions.
+To avoid selecting an older build of the nested module
+`github.com/apstndb/spanalyzer/cmd/spanner-query-gen`, install the unified CLI
+at an explicit revision.
+
+## Sequence and exit criteria
+
+1. Record a case for each current action, including failure paths and side
+   effects. Introduce the dispatcher and the temporary wrappers together.
+   Move command tests and runtime pin generation with their owners.
+2. Extract the three offline operations. Compare operator identity, edges,
+   access paths, unresolved references, digests and counters on saved results.
+   Compile emitted Go in a downstream module. Use `go list -deps` to reject
+   parser, frontend, CEL and runtime imports in those three packages.
+3. Share variant selection across generation, PLAN and PROFILE. Keep schema,
+   analysis, comparison, write accounting and runtime ownership separate. Check all modules with
+   the workspace enabled and each standalone consumer with `GOWORK=off`.
+
+### Retire each wrapper independently
+
+Check each replacement as soon as the dispatcher lands. Library restructuring
+can continue after a command has retired.
+
+- Verify installation against published dependencies, including the module
+  path and version. Pin a working prior revision for rollback.
+- Compare stdout, stderr, exit codes, generated files and cleanup. Check
+  unexpected arguments, `--keep-going`, no partial writes and protection of
+  existing files. Review intentional help text changes separately.
+- For commands that execute queries, use pinned Omni inputs to exercise
+  successful runs and failures. An argument error proves only dispatch and
+  validation.
+- Update CI, scripts, examples and the skill. Remove the old entry point when
+  these checks pass. No fixed overlap period is required.
+
+New Go packages need godoc and runnable examples as they land. Document breaking
+imports separately from command migration. This proposal makes no stable API
+promise and requires no permanent compatibility aliases.

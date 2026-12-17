@@ -22,13 +22,14 @@ Use "GoogleSQL frontend" for the analyzer/catalog library formerly named
 ZetaSQL, and "Spanner GoogleSQL" for Cloud Spanner's SQL dialect. Mention
 ZetaSQL only for historical upstream API, repository, or symbol names.
 
-The CLI entry point is `cmd/spanner-analyzer/main.go`. Core catalog and analyzer
-code lives in the root package. `spanner-query-gen`-specific config, planning,
-and DTO rendering code lives in `internal/querygen`; keep generator-only
-dependencies out of the root package.
+The CLI entry point is `cmd/spanalyzer/main.go`. Keep handlers in `cmd/internal`
+and the original command paths as thin wrappers during migration. Shared row
+rendering lives in `internal/gorow`. Keep the `schema`, `gocode`, `profile` and
+`plancontract/plan` imports small. Run `mise run check-library-deps` after
+changing them and keep the six agent skills aligned with their own commands.
 
 The repository is a five-module Go workspace (see `go.work`): the root
-analyzer module, `plancontract`, `cmd/spanner-query-gen`, `survey`, and `tools`.
+analyzer module, `plancontract`, `cmd`, `survey`, and `tools`.
 `go test ./...` covers only the current module; run tests per module
 directory. Dependency-weight rules to preserve:
 
@@ -36,7 +37,7 @@ directory. Dependency-weight rules to preserve:
   plan contracts. Never add dependencies on go-googlesql, memefish,
   spanemuboost, or container tooling there.
 - The root module must not depend on spanemuboost, testcontainers, the
-  Docker client, or spannerplan; those belong in `cmd/spanner-query-gen`
+  Docker client, or spannerplan; those belong in `cmd`
   and `tools`. The `survey` module may use spanemuboost for environment probes
   and schema reconstruction tests but must remain independently testable with
   `GOWORK=off`.
@@ -53,11 +54,11 @@ mise run govulncheck
 mise run pre-push
 go test ./...
 (cd plancontract && go test ./...)
-(cd cmd/spanner-query-gen && go test ./...)
+(cd cmd && go test ./...)
 (cd survey && GOWORK=off go test ./...)
 (cd tools && go test ./...)
 go build ./...
-go run ./cmd/spanner-analyzer --ddl testdata/order-proto-schema.sql \
+go run ./cmd/spanalyzer analyze --ddl testdata/order-proto-schema.sql \
   --proto-descriptors-file testdata/protos/order_descriptors.pb \
   --sql 'SELECT OrderInfo.order_number FROM Orders'
 ```
@@ -72,17 +73,18 @@ modules you touched) before reporting a change as complete.
 
 ## Implementation Notes
 
-- `Catalog` is the source of truth for parsed schema objects. Add DDL support
-  there before wiring objects into the GoogleSQL catalog.
+- `internal/catalogmodel` owns the mutable catalog. Keep `schema` independent
+  of the SQL parser. Use `ddl.Parse` for immutable snapshots, `analyze` for
+  statement results and `mutationcount` for offline write accounting.
 - `GoogleSQLCatalog` registers tables, views, property graphs, functions,
   models, and type information into `go-googlesql` objects.
 - `GoogleSQLHelper` owns parse/analyze/unparse/resolved-AST helper calls against
   a GoogleSQL catalog.
 - Result conversion from GoogleSQL analyzer output to Spanner protobuf metadata
   lives in `resultconv.go`; keep it separate from catalog construction.
-- Query generation and Go DTO rendering for `cmd/spanner-query-gen` live in
-  `internal/querygen`; root package additions should stay focused on reusable
-  analyzer/catalog/type-conversion APIs.
+- `internal/workload` owns SQL variant selection, binding subsets and target
+  IDs for generation, PLAN and PROFILE. Keep configuration and Go naming in
+  `internal/querygen` and out of the public row renderer.
 - Regular indexes, vector indexes, and search indexes are intentionally
   ignored for row-type analysis because they do not affect logical query
   result row types. Regular index metadata is still retained for query code
@@ -101,10 +103,11 @@ modules you touched) before reporting a change as complete.
 
 Keep tests close to the code under test:
 
-- DDL catalog behavior: `catalog_test.go`
+- DDL catalog behavior: `catalog_test.go`, `ddl/` and `internal/catalogmodel/`
+- Typed statements and write accounting: `analyze/` and `mutationcount/`
 - GoogleSQL analyzer behavior: `analyzer_googlesql_test.go`
 - Query generator behavior: `internal/querygen/*_test.go`
-- Query generator CLI and integration behavior: `cmd/spanner-query-gen/*_test.go`
+- Query generator CLI and integration behavior: `cmd/internal/querycli/*_test.go`
 
 When a new Spanner GoogleSQL function appears in documentation or on a
 runtime, add a minimal reproducible SQL case in a new dated batch and link

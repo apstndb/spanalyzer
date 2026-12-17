@@ -1,0 +1,36 @@
+---
+name: spanalyzer-schema
+description: Inspect Spanner GoogleSQL DDL offline for declared regular index keys, implicit primary key columns, STORING coverage, sort direction, or expression keys. Use for static schema and column-coverage checks before running a PLAN.
+---
+
+# Inspect declared schema facts
+
+Run the CLI from a spanalyzer checkout containing `cmd/spanalyzer`. Pass
+absolute paths for another project's inputs, and record the checkout revision
+for saved findings. This workflow runs offline.
+
+```sh
+go run ./cmd/spanalyzer schema inspect \
+  --ddl testdata/mutation-count/schema.sql --table Events \
+  --column Id --column Note --column Extra
+```
+
+Read `tables[].primary_key` and `tables[].regular_indexes[]`. The example
+declares `ByActive` on `Active`. Its `implicit` keys are `Shard` and `Id`, and
+its `stored` list includes `Note`. Only `Extra` appears in `coverage.missing`.
+
+Omit `--table` and all `--column` flags to list declared application tables.
+Pass the exact table name when checking columns, `--ddl -` for stdin, or
+`--proto-descriptors-file` for a referenced proto bundle. Record `schema_sha256`
+to identify the DDL bytes.
+
+Report expression keys separately from named keys, since a key on
+`LOWER(Email)` does not supply the original `Email` value by itself. Check
+`desc`, `null_filtered`, and `predicate_sql` before making ordering or
+eligibility claims, and redact sensitive literals in expressions and predicates
+before sharing output.
+
+Coverage checks only the requested column names. An empty missing list cannot
+establish actual index selection or eliminate a base-table lookup, and
+service-created indexes may be absent. Use `spanalyzer-plan` to inspect an
+observed access path.

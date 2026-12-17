@@ -297,7 +297,7 @@ are out of scope.
   supports [opt-in cleanup](cmd/spanner-query-gen/README.md#usage). The
   generated-query, operator-family, scan-relationship, and plan-report
   feedback tests still request random databases on a shared endpoint. The
-  [Omni SQL-choice test](cmd/spanner-query-gen/sql_choice_omni_test.go)
+  [Omni SQL-choice test](cmd/internal/querycli/sql_choice_omni_test.go)
   does so through its shared helper. Verify the chosen test policy after
   success and failure, including continued access to a pre-existing database.
 - [ ] **Consider surfacing testcontainers Docker-host discovery failures as

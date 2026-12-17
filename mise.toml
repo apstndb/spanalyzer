@@ -8,7 +8,7 @@ description = "Lint all five Go modules"
 run = [
   "mise x -- golangci-lint run --timeout=5m",
   "mise -C plancontract x -- golangci-lint run --timeout=5m",
-  "mise -C cmd/spanner-query-gen x -- golangci-lint run --timeout=5m",
+  "mise -C cmd x -- golangci-lint run --timeout=5m",
   "mise -C tools x -- golangci-lint run --timeout=5m",
   "GOWORK=off mise -C survey x -- golangci-lint run --timeout=5m",
 ]
@@ -18,12 +18,12 @@ description = "Fail if go mod tidy would change any module files"
 run = '''
 mise x -- go mod tidy
 (cd plancontract && mise x -- go mod tidy)
-(cd cmd/spanner-query-gen && mise x -- go mod tidy)
+(cd cmd && mise x -- go mod tidy)
 (cd survey && GOWORK=off mise x -- go mod tidy)
 (cd tools && mise x -- go mod tidy)
 # go.work.sum is intentionally untracked and ignored because
 # workspace download steps append entries to it on CI.
-git diff --exit-code -- go.mod go.sum plancontract/go.mod plancontract/go.sum cmd/spanner-query-gen/go.mod cmd/spanner-query-gen/go.sum survey/go.mod survey/go.sum tools/go.mod tools/go.sum
+git diff --exit-code -- go.mod go.sum plancontract/go.mod plancontract/go.sum cmd/go.mod cmd/go.sum survey/go.mod survey/go.sum tools/go.mod tools/go.sum
 '''
 
 [tasks.govulncheck]
@@ -31,7 +31,7 @@ description = "Run govulncheck on all five Go modules"
 run = [
   "mise x -- govulncheck ./...",
   "mise -C plancontract x -- govulncheck ./...",
-  "mise -C cmd/spanner-query-gen x -- govulncheck ./...",
+  "mise -C cmd x -- govulncheck ./...",
   "mise -C tools x -- govulncheck ./...",
   "GOWORK=off mise -C survey x -- govulncheck ./...",
 ]
@@ -66,7 +66,7 @@ run = [
   "mise run check-library-deps",
   "GOWORK=off mise x -- go build ./...",
   "GOWORK=off mise -C plancontract x -- go build ./...",
-  "GOWORK=off mise -C cmd/spanner-query-gen x -- go build ./...",
+  "GOWORK=off mise -C cmd x -- go build ./...",
   "GOWORK=off mise -C survey x -- go build ./...",
   "GOWORK=off mise -C tools x -- go build ./...",
 ]
@@ -110,8 +110,8 @@ dir = "plancontract"
 run = "go test -count=1 ./..."
 
 [tasks.verify-querygen-module]
-description = "Test the query-generator module"
-dir = "cmd/spanner-query-gen"
+description = "Test the command module"
+dir = "cmd"
 run = "go test -count=1 ./..."
 
 [tasks.verify-survey-module]
@@ -158,7 +158,7 @@ description = "Check the alternative Emulator pin with schema drift and CLI inte
 env = { SPANALYZER_TEST_EMULATOR_TAG = "1.5.62" }
 run = [
   "GOWORK=off go -C survey test -count=1 -run '^TestDrift_EmulatorTableMetas$' ./infoschem",
-  "go -C cmd/spanner-query-gen test -count=1 -tags=integration -run '^TestIntegration' .",
+  "go -C cmd test -count=1 -tags=integration -run '^TestIntegration' ./internal/querycli",
 ]
 
 [tasks.verify-omni-integration]

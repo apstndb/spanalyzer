@@ -25,15 +25,12 @@ The command rejects unsupported or unknown v1alpha YAML fields instead of
 silently ignoring them. Use `config-schema` as the reviewable contract for
 editor integration and CI validation.
 
-`cmd/spanner-query-gen` is a nested Go module
-(`github.com/apstndb/spanalyzer/cmd/spanner-query-gen`): it carries the
-spanemuboost / testcontainers / Docker dependencies for the Omni-backed
-workflows so the root analyzer module stays lightweight. Plan normalization
-and contract evaluation live in the reusable
-[`github.com/apstndb/spanalyzer/plancontract`](../../plancontract) nested
-module and are consumed by `plan-report`; that module also works against
-plans obtained outside this command. See the repository README for the
-five-module layout.
+This guide uses the original command names. See the
+[migration table](../../knowledge/concepts/library-boundaries.md#replace-the-commands)
+for their `spanalyzer` equivalents. Both entry points use the same handlers.
+The [command module](../) owns runtime dependencies. The
+[plan library](../../plancontract/plan/) can inspect a plan offline and
+[plancontract](../../plancontract/) evaluates contracts.
 
 ## Documentation Map
 
@@ -309,8 +306,8 @@ config's location or working directory. `--runtime-targets <file>` explicitly
 overrides that registry (relative paths use the current working directory).
 The file must satisfy the same strict registry validation; invalid overrides
 fail before starting Omni. Repository maintainers update the canonical root
-`runtime_targets.json`, then run `go generate ./internal/runtimepins` from this
-module to refresh its checked bundled copy.
+`runtime_targets.json`, then run `go generate ./cmd/internal/runtimepins` from the
+repository root to refresh its checked bundled copy.
 
 The default LTS runtime stays pinned. `plan-report`, `plan-compare`, and `profile-compare --fixture` accept `--omni-tag` (such as `2026.r5.2`) to select a registered tag within the active registry, and `--runtime-targets FILE` to select a custom registry instead of the bundled one. The two flags can be combined. The host platform determines the digest. On attached PLAN endpoints (`plan-report` and `plan-compare`), only `--omni-tag` is rejected, while `--runtime-targets` remains unused and `--backend-version` continues to assert endpoint identity. `profile-compare` accepts these runtime flags only with `--fixture`.
 
@@ -907,13 +904,13 @@ Omni is experimental and has heavier host/container requirements.
 Run it locally with:
 
 ```sh
-go test -tags=integration -run '^TestIntegration' ./cmd/spanner-query-gen
+go test -tags=integration -run '^TestIntegration' ./cmd/internal/querycli
 ```
 
 Run the optional Omni check with:
 
 ```sh
-SPANEMUBOOST_ENABLE_OMNI_TESTS=1 go test -tags='integration omni' -run '^TestIntegration.*Omni' ./cmd/spanner-query-gen
+SPANEMUBOOST_ENABLE_OMNI_TESTS=1 go test -tags='integration omni' -run '^TestIntegration.*Omni' ./cmd/internal/querycli
 ```
 
 To avoid booting a new Spanner Omni container on every test run, start a shared
@@ -924,7 +921,7 @@ point Omni integration tests at it:
 spanemuboost serve omni --endpoint-file /tmp/omni-endpoint.json
 SPANEMUBOOST_ENDPOINT_FILE=/tmp/omni-endpoint.json \
   SPANEMUBOOST_ENABLE_OMNI_TESTS=1 \
-  go test -tags='integration omni' -p=1 -parallel=1 ./cmd/spanner-query-gen
+  go test -tags='integration omni' -p=1 -parallel=1 ./cmd/internal/querycli
 ```
 
 Omni integration tests use `querygenOmniRuntime`, which attaches to the

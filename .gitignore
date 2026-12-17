@@ -1,4 +1,6 @@
 # Built binaries
+/spanalyzer
+/cmd/spanalyzer/spanalyzer
 /spanner-analyzer
 /cmd/spanner-query-gen/spanner-query-gen
 /cmd/spanner-analyzer/spanner-analyzer

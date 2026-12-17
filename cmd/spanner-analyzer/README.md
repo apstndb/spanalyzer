@@ -1,5 +1,8 @@
 # spanner-analyzer command guide
 
+Use `go run ./cmd/spanalyzer analyze` with the same arguments as the
+original `go run ./cmd/spanner-analyzer` examples in this guide.
+
 `spanner-analyzer` analyzes SQL locally against a catalog derived from DDL. It
 returns result types or generated Go structs, and exposes parser/analyzer debug
 modes. The standalone `mutation_count` mode estimates write-impact intervals.
@@ -12,6 +15,7 @@ For query generation and opt-in runtime collection, see
 [`spanner-query-gen`](../spanner-query-gen/README.md). Build and verification
 tasks live in the [development guide](../../DEVELOPMENT.md).
 
+- [Declared index coverage](#declared-index-coverage)
 - [Queries and proto bundles](#queries-and-proto-bundles)
 - [SQL UDFs](#sql-udfs)
 - [Parameters and result schemas](#parameters-and-result-schemas)
@@ -24,6 +28,24 @@ tasks live in the [development guide](../../DEVELOPMENT.md).
 - [Classify a mixed SQL file](#classify-a-mixed-sql-file)
 - [Mutation counts](#mutation-counts)
 - [Companion tools and fixtures](#companion-tools-and-fixtures)
+
+## Declared index coverage
+
+```sh
+go run ./cmd/spanalyzer schema inspect \
+  --ddl testdata/mutation-count/schema.sql --table Events \
+  --column Id --column Note --column Extra
+```
+
+The declared index `ByActive` includes `Id` through the primary key and
+stores `Note`. Only `Extra` appears in `coverage.missing`.
+See the [schema inspection example](../../skills/spanalyzer-schema/SKILL.md)
+for direction, expression keys and the limits of this check.
+
+Local type analysis accepts DDL with expression keys. Their write cost and
+key-based reader generation remain unsupported. Check the
+[environment observations](../../knowledge/observations/spanner-expression-indexes.md)
+before relying on schema discovery.
 
 ## Queries and proto bundles
 

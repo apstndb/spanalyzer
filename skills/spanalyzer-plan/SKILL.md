@@ -1,0 +1,45 @@
+---
+name: spanalyzer-plan
+description: Inspect a saved Spanner QueryPlan, trace seek and residual predicates or compare index, schema and seek-hint choices in Omni. Use for structural PLAN questions, including plans without execution counters.
+---
+
+# Inspect an access path
+
+Run from a spanalyzer checkout containing `cmd/spanalyzer`. Record the revision for
+saved findings and use absolute paths for another project's files.
+
+## Start with saved evidence
+
+```sh
+go run ./cmd/spanalyzer plan inspect \
+  --input cmd/spanner-query-gen/testdata/scan_relationships/omni_index_back_join_r6.json
+```
+
+This reads a local JSON QueryPlan, ResultSet, ResultSetStats, or complete v1alpha1
+PROFILE capture. Pass `--input -` for stdin. The example shows `RecordsByTag` at node
+6 and `Records` at node 31. Follow edges and `access_paths[].scan_index` within that
+capture, inspecting `seek_columns`, `residual_columns`, and unresolved references.
+Use `spanalyzer-schema` for declared key coverage. Leave missing facts unknown.
+A zero `seekable_key_size` alone cannot establish a full scan. Avoid sharing predicates that expose sensitive literals.
+
+## Collect a PLAN only when needed
+
+For an authorized Omni run, use `plan report --config <file> --output json`. This can
+create a database on an attached endpoint (`SPANEMUBOOST_ENDPOINT_FILE` or
+`SPANEMUBOOST_OMNI_URI`) or start pinned Omni via Docker. Attached databases remain by
+default, so pass `--drop-created-databases` only for authorized cleanup of this run's
+databases. Pass `--omni-tag` for a registered cold-start image.
+
+Paths inside a config and companion inputs such as `--contracts` resolve relative to
+the config directory. Check `target_summary` and each `queries[].status`. A missing
+forced index can produce exit 0 and top-level `status: ok` with zero plans and one
+error. For `plan compare`, check `targets[].status` on every pair.
+
+Distinguish key coverage (`leading_equality_prefix`) from `seekable_key_size`, check
+`physical_source_index_scan` for lookups, and record backend and optimizer settings.
+Run `plan report --index-compare` for a query or a DML-enabled UPDATE or DELETE
+selected by `write/<Name>` in a rollback transaction, passing `--index-table`
+with the 1-based `--index-occurrence` on `plan report` to select a repeated
+table reference. Run `plan report --seek-compare` for a supported single-table
+SELECT with an explicit `FORCE_INDEX`, and check `plan compare --help` for two
+schemas. Inspect PROFILE counters separately before claiming savings.
