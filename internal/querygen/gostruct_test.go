@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"cloud.google.com/go/spanner/apiv1/spannerpb"
+	"github.com/apstndb/spanalyzer/internal/gorow"
 )
 
 //go:embed testdata/spannerclient.mod
@@ -24,7 +25,7 @@ func TestGeneratedTagsPreserveColumnNames(t *testing.T) {
 	for i, name := range names {
 		fields[i] = goResultField{Name: name, Kind: "INT64", Nullable: true}
 	}
-	code, err := generateGoStruct(fields, GoStructOptions{PackageName: "result", StructName: "Row", Target: GoStructTargetBoth})
+	code, err := gorow.Generate(fields, GoStructOptions{PackageName: "result", StructName: "Row", Target: GoStructTargetBoth})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -257,7 +258,7 @@ type FieldSchema struct {
 func TestGenerateGoStructDuplicateNestedTypeFailsClosed(t *testing.T) {
 	var firstErr string
 	for i := 0; i < 5; i++ {
-		code, err := generateGoStruct([]goResultField{
+		code, err := gorow.Generate([]goResultField{
 			{
 				Name:   "info",
 				Kind:   "STRUCT",
@@ -270,10 +271,10 @@ func TestGenerateGoStructDuplicateNestedTypeFailsClosed(t *testing.T) {
 			},
 		}, GoStructOptions{PackageName: "result", StructName: "Row", Target: GoStructTargetSpanner})
 		if err == nil {
-			t.Fatalf("generateGoStruct() error = nil, want nested type collision\n%s", code)
+			t.Fatalf("gorow.Generate() error = nil, want nested type collision\n%s", code)
 		}
 		if code != "" {
-			t.Fatalf("generateGoStruct() returned source on error:\n%s", code)
+			t.Fatalf("gorow.Generate() returned source on error:\n%s", code)
 		}
 		if !strings.Contains(err.Error(), "generated symbol RowInfo") {
 			t.Fatalf("error = %v, want RowInfo", err)
@@ -284,7 +285,7 @@ func TestGenerateGoStructDuplicateNestedTypeFailsClosed(t *testing.T) {
 		if firstErr == "" {
 			firstErr = err.Error()
 		} else if err.Error() != firstErr {
-			t.Fatalf("generateGoStruct collision diagnostic is not deterministic:\nfirst: %s\nlater: %s", firstErr, err.Error())
+			t.Fatalf("gorow.Generate collision diagnostic is not deterministic:\nfirst: %s\nlater: %s", firstErr, err.Error())
 		}
 	}
 
@@ -324,7 +325,7 @@ func TestGenerateGoStructDuplicateNestedTypeFailsClosed(t *testing.T) {
 func TestGenerateGoStructsWithExtraDuplicateRootAndNestedTypeFailsClosed(t *testing.T) {
 	var firstErr string
 	for i := 0; i < 5; i++ {
-		code, err := generateGoStructsWithExtra([]namedGoStruct{
+		code, err := gorow.GenerateFile([]namedGoStruct{
 			{
 				Name: "Row",
 				Fields: []goResultField{{
@@ -336,10 +337,10 @@ func TestGenerateGoStructsWithExtraDuplicateRootAndNestedTypeFailsClosed(t *test
 			{Name: "RowInfo", Fields: []goResultField{{Name: "id", Kind: "INT64"}}},
 		}, GoStructOptions{PackageName: "result", StructName: "QueryRow", Target: GoStructTargetSpanner}, nil, nil, "")
 		if err == nil {
-			t.Fatalf("generateGoStructsWithExtra() error = nil, want type collision\n%s", code)
+			t.Fatalf("gorow.GenerateFile() error = nil, want type collision\n%s", code)
 		}
 		if code != "" {
-			t.Fatalf("generateGoStructsWithExtra() returned source on error:\n%s", code)
+			t.Fatalf("gorow.GenerateFile() returned source on error:\n%s", code)
 		}
 		if !strings.Contains(err.Error(), "generated symbol RowInfo") {
 			t.Fatalf("error = %v, want RowInfo", err)
@@ -350,13 +351,13 @@ func TestGenerateGoStructsWithExtraDuplicateRootAndNestedTypeFailsClosed(t *test
 		if firstErr == "" {
 			firstErr = err.Error()
 		} else if err.Error() != firstErr {
-			t.Fatalf("generateGoStructsWithExtra collision diagnostic is not deterministic:\nfirst: %s\nlater: %s", firstErr, err.Error())
+			t.Fatalf("gorow.GenerateFile collision diagnostic is not deterministic:\nfirst: %s\nlater: %s", firstErr, err.Error())
 		}
 	}
 }
 
 func TestGenerateGoStructsWithExtraReportsFormatError(t *testing.T) {
-	_, err := generateGoStructsWithExtra(
+	_, err := gorow.GenerateFile(
 		nil,
 		GoStructOptions{PackageName: "result", StructName: "Row", Target: GoStructTargetSpanner},
 		nil,
@@ -364,15 +365,15 @@ func TestGenerateGoStructsWithExtraReportsFormatError(t *testing.T) {
 		"func broken( {\n",
 	)
 	if err == nil {
-		t.Fatal("generateGoStructsWithExtra() error = nil, want gofmt error")
+		t.Fatal("gorow.GenerateFile() error = nil, want gofmt error")
 	}
 	if !strings.Contains(err.Error(), "gofmt generated source") {
-		t.Fatalf("generateGoStructsWithExtra() error = %v, want gofmt context", err)
+		t.Fatalf("gorow.GenerateFile() error = %v, want gofmt context", err)
 	}
 }
 
 func TestGeneratedDefaultDTODecodesSpannerClientRow(t *testing.T) {
-	code, err := generateGoStruct([]goResultField{
+	code, err := gorow.Generate([]goResultField{
 		{Name: "id", Kind: "INT64", Nullable: true},
 		{Name: "missing", Kind: "INT64", Nullable: true},
 		{Name: "f64", Kind: "FLOAT64", Nullable: true},
@@ -390,7 +391,7 @@ func TestGeneratedDefaultDTODecodesSpannerClientRow(t *testing.T) {
 		{Name: "num", Kind: "NUMERIC", Nullable: true},
 	}, GoStructOptions{PackageName: "result", StructName: "Row", Target: GoStructTargetBoth})
 	if err != nil {
-		t.Fatalf("generateGoStruct() error = %v", err)
+		t.Fatalf("gorow.Generate() error = %v", err)
 	}
 	for _, want := range []string{"NullValue[int64]", "NullValue[[]byte]", "NullValue[time.Time]", "NullValue[civil.Date]", "NullValue[*big.Rat]", `spanner:"id"`} {
 		if !strings.Contains(code, want) {
@@ -559,14 +560,14 @@ func TestNullElement(t *testing.T) {
 }
 
 func TestGeneratedBothTargetArrayDecodesNullElements(t *testing.T) {
-	code, err := generateGoStruct([]goResultField{{
+	code, err := gorow.Generate([]goResultField{{
 		Name:     "ids",
 		Kind:     "INT64",
 		Nullable: true,
 		Repeated: true,
 	}}, GoStructOptions{PackageName: "result", StructName: "Row", Target: GoStructTargetBoth})
 	if err != nil {
-		t.Fatalf("generateGoStruct() error = %v", err)
+		t.Fatalf("gorow.Generate() error = %v", err)
 	}
 	if !strings.Contains(code, "NullValueList[int64]") {
 		t.Fatalf("both-target array lost element nullability:\n%s", code)
@@ -638,7 +639,7 @@ func TestNullElement(t *testing.T) {
 }
 
 func TestGeneratedBothTargetNullableStructArrayLoads(t *testing.T) {
-	code, err := generateGoStruct([]goResultField{{
+	code, err := gorow.Generate([]goResultField{{
 		Name: "records", Kind: "STRUCT", Repeated: true, Nullable: true,
 		Fields: []goResultField{{Name: "id", Kind: "INT64", Nullable: true}},
 	}}, GoStructOptions{PackageName: "result", StructName: "Row", Target: GoStructTargetBoth})
@@ -684,7 +685,7 @@ func writeGeneratedLoadTestFile(t *testing.T, path, content string) {
 }
 
 func TestGenerateGoStructReservesLoadMethodName(t *testing.T) {
-	code, err := generateGoStruct([]goResultField{{
+	code, err := gorow.Generate([]goResultField{{
 		Name:     "load",
 		Kind:     "INT64",
 		Nullable: true,
@@ -693,7 +694,7 @@ func TestGenerateGoStructReservesLoadMethodName(t *testing.T) {
 		Fields: []goResultField{{Name: "load", Kind: "INT64", Nullable: true}},
 	}}, GoStructOptions{PackageName: "result", StructName: "Row", Target: GoStructTargetBoth})
 	if err != nil {
-		t.Fatalf("generateGoStruct() error = %v", err)
+		t.Fatalf("gorow.Generate() error = %v", err)
 	}
 	for _, want := range []string{
 		"Load2 ",

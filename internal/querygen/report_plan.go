@@ -1,8 +1,10 @@
 package querygen
 
 import (
-	spanalyzer "github.com/apstndb/spanalyzer"
 	"slices"
+
+	"github.com/apstndb/spanalyzer"
+	"github.com/apstndb/spanalyzer/internal/workload"
 )
 
 // ExpandPlanReportQueries returns one target per optional SQL shape. The
@@ -14,19 +16,13 @@ func ExpandPlanReportQueries(queries []QueryCodegenPlanQuery) []QueryCodegenPlan
 			out = append(out, query)
 			continue
 		}
-		canonical := pickCanonicalVariant(query.Variants)
-		for _, variant := range query.Variants {
+		for _, selected := range workload.Expand(query.Params, query.Variants) {
 			target := query
 			target.Variants = nil
-			target.SQL, target.SQLSHA256 = variant.SQL, variant.SQLSHA256
-			target.ReportVariant = &variant
-			target.ReportVariantCanonical = variant.Label == canonical.Label
-			target.Params = nil
-			for _, param := range query.Params {
-				if !slices.Contains(variant.AbsentParams, param.Name) {
-					target.Params = append(target.Params, param)
-				}
-			}
+			target.SQL, target.SQLSHA256 = selected.Variant.SQL, selected.Variant.SQLSHA256
+			target.ReportVariant = &selected.Variant
+			target.ReportVariantCanonical = selected.Canonical
+			target.Params = selected.Params
 			out = append(out, target)
 		}
 	}

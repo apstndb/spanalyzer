@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"cloud.google.com/go/spanner/apiv1/spannerpb"
+	"github.com/apstndb/spanalyzer/internal/gorow"
 	"google.golang.org/protobuf/encoding/prototext"
 	"google.golang.org/protobuf/proto"
 
@@ -80,7 +81,7 @@ func analyzeCodegenQuerySpannerVariants(ddlPath, ddl string, schema QueryCodegen
 
 	fields := make([]goResultField, 0, len(firstRowType.GetFields()))
 	for _, f := range firstRowType.GetFields() {
-		fields = append(fields, goResultFieldFromSpanner(f.Name, f.Type))
+		fields = append(fields, gorow.FromSpanner(f.Name, f.Type))
 	}
 	return fields, toPlanQueryVariants(variants), valueTable, nil
 }
@@ -144,49 +145,5 @@ func toPlanQueryVariants(variants []optparam.Variant) []QueryCodegenPlanQueryVar
 	if len(variants) == 0 {
 		return nil
 	}
-	planVariants := optparam.BuildPlanVariants(&optparam.VerifyResult{Variants: variants})
-	out := make([]QueryCodegenPlanQueryVariant, 0, len(planVariants))
-	for _, v := range planVariants {
-		out = append(out, QueryCodegenPlanQueryVariant{
-			Label:             v.Label,
-			SQL:               v.SQL,
-			SQLSHA256:         v.SQLSHA256,
-			PresentParams:     v.PresentParams,
-			AbsentParams:      v.AbsentParams,
-			ChoiceAssignments: cloneChoices(variants, v.Label),
-		})
-	}
-	return out
-}
-
-// pickCanonicalVariant returns the variant whose label aggregates the
-// most present params (ties broken alphabetically). The picked variant
-// becomes the plan's top-level SQL / SQLSHA256 so single-SQL consumers
-// keep seeing the fully-expanded shape.
-func pickCanonicalVariant(variants []QueryCodegenPlanQueryVariant) QueryCodegenPlanQueryVariant {
-	best := variants[0]
-	for _, v := range variants[1:] {
-		if len(v.PresentParams) > len(best.PresentParams) ||
-			(len(v.PresentParams) == len(best.PresentParams) && v.Label < best.Label) {
-			best = v
-		}
-	}
-	return best
-}
-
-func cloneChoices(variants []optparam.Variant, label string) map[string]string {
-	for _, v := range variants {
-		if v.Key() != label {
-			continue
-		}
-		if len(v.ChoiceAssignments) == 0 {
-			return nil
-		}
-		out := make(map[string]string, len(v.ChoiceAssignments))
-		for k, val := range v.ChoiceAssignments {
-			out[k] = val
-		}
-		return out
-	}
-	return nil
+	return optparam.BuildPlanVariants(&optparam.VerifyResult{Variants: variants})
 }

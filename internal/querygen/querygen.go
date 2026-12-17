@@ -15,6 +15,8 @@ import (
 
 	"cloud.google.com/go/spanner/apiv1/spannerpb"
 	spanalyzer "github.com/apstndb/spanalyzer"
+	"github.com/apstndb/spanalyzer/internal/gorow"
+	"github.com/apstndb/spanalyzer/internal/workload"
 )
 
 type QueryCodegenConfig struct {
@@ -119,25 +121,7 @@ type QueryCodegenFederatedQuery struct {
 	OuterSQL      string `json:"outer_sql" yaml:"outer_sql"`
 }
 
-type QueryCodegenParam struct {
-	Name  string `json:"name" yaml:"name"`
-	Type  string `json:"type" yaml:"type"`
-	Scope string `json:"scope,omitempty" yaml:"scope,omitempty"`
-	// Optional selects how this parameter shapes the generated SQL. The
-	// empty string is equivalent to "required" (current behavior). See
-	// internal/optparam for the full data model.
-	//
-	// Supported values: "required", "null_is_null", "omit_when_null",
-	// "omit_when_empty", "orderby_choice", "sql_choice".
-	Optional string `json:"optional,omitempty" yaml:"optional,omitempty"`
-	// Choices is the allowlist of SQL fragments for a choice selector,
-	// keyed by the runtime choice key. orderby_choice uses ORDER BY clauses.
-	Choices map[string]string `json:"choices,omitempty" yaml:"choices,omitempty"`
-	// Default is the choice key used when the runtime caller does not
-	// specify one. Required for choice selectors; must match a key in
-	// Choices.
-	Default string `json:"default,omitempty" yaml:"default,omitempty"`
-}
+type QueryCodegenParam = workload.Param
 
 type QueryCodegenVetConfig struct {
 	Disable []QueryCodegenVetDisable `json:"disable" yaml:"disable"`
@@ -237,17 +221,7 @@ type QueryCodegenPlanQuery struct {
 	Variants []QueryCodegenPlanQueryVariant `json:"variants,omitempty" yaml:"variants,omitempty"`
 }
 
-// QueryCodegenPlanQueryVariant is one row of the per-variant plan
-// contract for a query with optional markers. The shape mirrors
-// internal/optparam.PlanQueryVariant.
-type QueryCodegenPlanQueryVariant struct {
-	Label             string            `json:"label" yaml:"label"`
-	SQL               string            `json:"sql" yaml:"sql"`
-	SQLSHA256         string            `json:"sql_sha256" yaml:"sql_sha256"`
-	PresentParams     []string          `json:"present_params,omitempty" yaml:"present_params,omitempty"`
-	AbsentParams      []string          `json:"absent_params,omitempty" yaml:"absent_params,omitempty"`
-	ChoiceAssignments map[string]string `json:"choice_assignments,omitempty" yaml:"choice_assignments,omitempty"`
-}
+type QueryCodegenPlanQueryVariant = workload.Variant
 
 type QueryCodegenPlanStarExpansion struct {
 	Catalog        string                     `json:"catalog" yaml:"catalog"`
@@ -399,7 +373,7 @@ func generateQueryCode(config QueryCodegenConfig, baseDir string, mode resolutio
 	for _, name := range names {
 		namedStructs = append(namedStructs, namedGoStruct{Name: name, Fields: structs[name], ReservedReceiverNames: reservedByStruct[name]})
 	}
-	return generateGoStructsWithExtra(namedStructs, options, constants, allImports, writeCode+builderCode.String()+queryMethods.String())
+	return gorow.GenerateFile(namedStructs, options, constants, allImports, writeCode+builderCode.String()+queryMethods.String())
 }
 
 type resolvedQuerySpec struct {
@@ -884,11 +858,10 @@ func buildQueryCodegenPlan(config QueryCodegenConfig, baseDir string, mode resol
 		}
 		topSQL, topSHA := query.SQL, digestString(query.SQL)
 		planVariants := variants
-		if len(variants) > 0 {
+		if top, ok := workload.Canonical(variants); ok {
 			// Use the all-on (most-fields-present) variant as the
 			// canonical SQL so single-SQL consumers see the rewritten
 			// shape (eg. IS NOT DISTINCT FROM in place of = @p).
-			top := pickCanonicalVariant(variants)
 			topSQL, topSHA = top.SQL, top.SQLSHA256
 			// A single-variant slice carries no new information beyond
 			// the top-level SQL; suppress it to keep the plan tidy.
@@ -972,16 +945,16 @@ func applyWarningSeverityOverrides(warnings []QueryCodegenPlanWarning, overrides
 
 func queryResultStructName(query QueryCodegenQuery) string {
 	if query.ResultStruct != "" {
-		return exportedIdentifier(query.ResultStruct, "QueryRow")
+		return gorow.ExportedIdentifier(query.ResultStruct, "QueryRow")
 	}
-	return exportedIdentifier(query.Name, "Query") + "Row"
+	return gorow.ExportedIdentifier(query.Name, "Query") + "Row"
 }
 
 func writeInputStructName(write QueryCodegenWrite) string {
 	if write.InputStruct != "" {
-		return exportedIdentifier(write.InputStruct, "Write")
+		return gorow.ExportedIdentifier(write.InputStruct, "Write")
 	}
-	return exportedIdentifier(write.Name, "Write") + "Write"
+	return gorow.ExportedIdentifier(write.Name, "Write") + "Write"
 }
 
 func queryGoConstants(query QueryCodegenQuery) []generatedGoConst {
@@ -1644,7 +1617,7 @@ func analyzeCodegenQuery(schemas map[string]QueryCodegenSchema, query QueryCodeg
 		}
 		fields := make([]goResultField, 0, len(result.RowType.Fields))
 		for _, field := range result.RowType.Fields {
-			fields = append(fields, goResultFieldFromSpanner(field.Name, field.Type))
+			fields = append(fields, gorow.FromSpanner(field.Name, field.Type))
 		}
 		return fields, nil, result.ValueTable, nil
 	case "bigquery":
@@ -2269,41 +2242,15 @@ func emitWriteCode(writeStructFields map[string][]goResultField, writeSpecs []re
 	if len(writeStructFields) == 0 && len(writeSpecs) == 0 {
 		return nil, "", nil
 	}
-	writeGen := &goStructGenerator{
-		target:      GoStructTargetSpanner,
-		imports:     map[string]string{},
-		usedOrigins: map[string]string{},
-	}
-	structNames := make([]string, 0, len(writeStructFields))
-	for name := range writeStructFields {
-		structNames = append(structNames, name)
-	}
-	sort.Strings(structNames)
-	reservedByStruct := writeReceiverMethodNames(writeSpecs)
 	var b bytes.Buffer
-	for i, name := range structNames {
-		if i > 0 {
-			b.WriteByte('\n')
-		}
-		writeGen.reservedReceiverNames = reservedByStruct[name]
-		writeGeneratedStruct(&b, writeGen.buildStruct(name, "generated struct "+name, writeStructFields[name]))
-	}
-	if writeGen.err != nil {
-		return nil, "", writeGen.err
-	}
-	for _, nested := range writeGen.structs {
-		b.WriteByte('\n')
-		writeGeneratedStruct(&b, nested)
+	imports, err := gorow.WriteSpannerStructs(&b, writeStructFields, writeReceiverMethodNames(writeSpecs))
+	if err != nil {
+		return nil, "", err
 	}
 	for _, spec := range writeSpecs {
 		b.WriteByte('\n')
 		writeWriteMethods(&b, spec)
 	}
-	imports := []string{"cloud.google.com/go/spanner"}
-	for path := range writeGen.imports {
-		imports = append(imports, path)
-	}
-	sort.Strings(imports)
 	return imports, b.String(), nil
 }
 
@@ -2455,7 +2402,7 @@ func resolveWriteSpec(schemas map[string]QueryCodegenSchema, write QueryCodegenW
 	}
 	return resolvedWriteSpec{
 		Name:            write.Name,
-		MethodPrefix:    exportedIdentifier(write.Name, "Write"),
+		MethodPrefix:    gorow.ExportedIdentifier(write.Name, "Write"),
 		Catalog:         sourceName,
 		Table:           table.Name.String(),
 		Operation:       operation,
@@ -2527,7 +2474,7 @@ func attachWriteSpecNames(specs []resolvedWriteSpec, writeStructFields, sharedSt
 	fieldNamesByStruct := map[string]map[string]string{}
 	reserved := writeReceiverMethodNames(specs)
 	for name, fields := range writeStructFields {
-		fieldNamesByStruct[name] = goFieldNameMap(fields, receiverFieldReservations(GoStructTargetSpanner, reserved[name]))
+		fieldNamesByStruct[name] = goFieldNameMap(fields, gorow.ReceiverFieldReservations(GoStructTargetSpanner, reserved[name]))
 	}
 	for _, spec := range specs {
 		if _, ok := fieldNamesByStruct[spec.InputStruct]; ok {
@@ -2537,7 +2484,7 @@ func attachWriteSpecNames(specs []resolvedWriteSpec, writeStructFields, sharedSt
 		if !ok {
 			return nil, fmt.Errorf("write %s input_struct %s was not planned", spec.Name, spec.InputStruct)
 		}
-		fieldNamesByStruct[spec.InputStruct] = goFieldNameMap(fields, receiverFieldReservations(target, reserved[spec.InputStruct]))
+		fieldNamesByStruct[spec.InputStruct] = goFieldNameMap(fields, gorow.ReceiverFieldReservations(target, reserved[spec.InputStruct]))
 	}
 	out := make([]resolvedWriteSpec, len(specs))
 	copy(out, specs)
@@ -2558,7 +2505,7 @@ func writeParamNameMap(columns []*Column) map[string]string {
 	used := map[string]bool{}
 	out := map[string]string{}
 	for _, column := range columns {
-		out[columnKey(column.Name)] = uniqueIdentifier(safeQueryParamName(column.Name), used)
+		out[columnKey(column.Name)] = gorow.UniqueIdentifier(safeQueryParamName(column.Name), used)
 	}
 	return out
 }
@@ -2590,8 +2537,8 @@ func goFieldNameMap(fields []goResultField, reserved map[string]bool) map[string
 	}
 	out := map[string]string{}
 	for i, field := range fields {
-		name := exportedIdentifier(field.Name, fmt.Sprintf("Field%d", i+1))
-		out[columnKey(field.Name)] = uniqueIdentifier(name, used)
+		name := gorow.ExportedIdentifier(field.Name, fmt.Sprintf("Field%d", i+1))
+		out[columnKey(field.Name)] = gorow.UniqueIdentifier(name, used)
 	}
 	return out
 }
@@ -2601,7 +2548,7 @@ func goResultFieldFromColumn(column *Column) (goResultField, error) {
 	if err != nil {
 		return goResultField{}, err
 	}
-	field := goResultFieldFromSpanner(column.Name, typ)
+	field := gorow.FromSpanner(column.Name, typ)
 	// NOT NULL on an ARRAY constrains the array, not its elements.
 	// Scalar primary-key nullability follows NOT NULL, not key membership.
 	if !field.Repeated {
@@ -2736,7 +2683,7 @@ func writeFieldName(spec resolvedWriteSpec, column *Column) string {
 	if name := spec.FieldNames[columnKey(column.Name)]; name != "" {
 		return name
 	}
-	return exportedIdentifier(column.Name, "Field")
+	return gorow.ExportedIdentifier(column.Name, "Field")
 }
 
 func writeParamName(spec resolvedWriteSpec, column *Column) string {
@@ -3296,7 +3243,7 @@ func queryParamNameMap(names []string) map[string]string {
 	used := map[string]bool{}
 	out := map[string]string{}
 	for _, name := range names {
-		out[columnKey(name)] = uniqueIdentifier(safeQueryParamName(name), used)
+		out[columnKey(name)] = gorow.UniqueIdentifier(safeQueryParamName(name), used)
 	}
 	return out
 }
