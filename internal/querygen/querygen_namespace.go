@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+
+	"github.com/apstndb/spanalyzer/internal/gorow"
 )
 
 type packageNamespace struct {
@@ -64,26 +66,18 @@ func sortedFieldMapKeys(m map[string][]goResultField) []string {
 	return keys
 }
 
-func emittedSQLConstantName(raw, fallback string) string {
-	name := exportedIdentifier(raw, fallback)
-	if !strings.HasSuffix(name, "SQL") {
-		name += "SQL"
-	}
-	return name
-}
-
 func querySQLConstantNames(query QueryCodegenQuery) []string {
 	if queryHasOptionalMarkers(query) {
 		return nil
 	}
-	prefix := exportedIdentifier(query.Name, "Query")
+	prefix := gorow.ExportedIdentifier(query.Name, "Query")
 	if !query.Federated.isZero() {
 		return []string{
-			emittedSQLConstantName(query.Name+"SpannerSQL", prefix+"SpannerSQL"),
-			emittedSQLConstantName(query.Name+"BigQuerySQL", prefix+"BigQuerySQL"),
+			gorow.SQLConstantName(query.Name+"SpannerSQL", prefix+"SpannerSQL"),
+			gorow.SQLConstantName(query.Name+"BigQuerySQL", prefix+"BigQuerySQL"),
 		}
 	}
-	return []string{emittedSQLConstantName(query.Name, prefix+"SQL")}
+	return []string{gorow.SQLConstantName(query.Name, prefix+"SQL")}
 }
 
 func queryPrimarySQLConstantName(query QueryCodegenQuery) string {
@@ -99,7 +93,7 @@ func newResolvedQuerySpec(schemas map[string]QueryCodegenSchema, query QueryCode
 	if err != nil {
 		return resolvedQuerySpec{}, err
 	}
-	methodPrefix := exportedIdentifier(query.Name, "Query")
+	methodPrefix := gorow.ExportedIdentifier(query.Name, "Query")
 	spec := resolvedQuerySpec{
 		Index:        index,
 		Name:         query.Name,
@@ -262,10 +256,10 @@ func validateWriteReceiverMethods(writeSpecs []resolvedWriteSpec) error {
 
 func claimNestedStructs(ns *packageNamespace, parent string, fields []goResultField, origin string) error {
 	for i, field := range fields {
-		if !isStructLikeGoResultField(field) {
+		if !gorow.IsStruct(field) {
 			continue
 		}
-		fieldName := exportedIdentifier(field.Name, fmt.Sprintf("Field%d", i+1))
+		fieldName := gorow.ExportedIdentifier(field.Name, fmt.Sprintf("Field%d", i+1))
 		nested := parent + fieldName
 		if err := ns.claim(nested, origin+" nested struct "+nested); err != nil {
 			return err
@@ -287,26 +281,5 @@ func activeSupportSymbols(target GoStructTarget, querySpecs []resolvedQuerySpec,
 	if specsNeedSpannerQueryTransaction(querySpecs) {
 		out = append(out, "SpannerQueryTransaction")
 	}
-	gen := &goStructGenerator{target: target, imports: map[string]string{}, usedOrigins: map[string]string{}}
-	for _, st := range structs {
-		name := st.Name
-		if name == "" {
-			name = "QueryRow"
-		}
-		exported := exportedIdentifier(name, "QueryRow")
-		gen.buildStruct(exported, "generated support struct "+exported, st.Fields)
-	}
-	if gen.needsNullValue {
-		out = append(out, "NullValue", "loadBigQueryNullValueSlice")
-	}
-	if gen.needsNullValueList {
-		out = append(out, "NullValueList")
-	}
-	if gen.needsAssignValue || gen.needsNullValue {
-		out = append(out, "assignBigQueryValue")
-	}
-	if gen.needsValueSlice {
-		out = append(out, "loadBigQueryValueSlice")
-	}
-	return out
+	return append(out, gorow.SupportSymbols(target, structs)...)
 }

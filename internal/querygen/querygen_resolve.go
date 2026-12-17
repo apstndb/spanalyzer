@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"maps"
 	"strings"
+
+	"github.com/apstndb/spanalyzer/internal/gorow"
 )
 
 // resolvedCodegen is the common input to Go emission and plan projection.
@@ -177,7 +179,7 @@ func resolveGeneration(config QueryCodegenConfig, baseDir string, mode resolutio
 	if options.Target == "" {
 		options.Target = GoStructTargetBoth
 	}
-	if err := validateGoStructOptions(options); err != nil {
+	if err := gorow.ValidateOptions(options); err != nil {
 		return nil, err
 	}
 	schemas, err := queryCodegenSchemas(config)
