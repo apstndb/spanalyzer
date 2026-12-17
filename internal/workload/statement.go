@@ -89,6 +89,9 @@ func Expand(params []Param, variants []Variant) []Selection {
 	return out
 }
 
+// TODO: Switch the command module's planReportTargetID and
+// planReportVariantTargetID to this helper once it imports this revision.
+
 // TargetID preserves the original identity for the canonical shape. Pass
 // the normalized contract scope. Inner-query suffixes follow the variant.
 func TargetID(name, scope string, variant *Variant, canonical bool) string {

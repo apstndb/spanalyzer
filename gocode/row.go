@@ -18,7 +18,9 @@ type Options struct {
 }
 
 // Row renders a Go source file with Spanner field tags. Use the row type
-// from a regular query result with a distinct name for every field.
+// from a regular GoogleSQL result with a distinct name for every field.
+// Row rejects type annotations, including PostgreSQL annotations in
+// nested fields and array elements.
 // An array preserves the nullability of its elements. Metadata alone cannot
 // establish that a statement runs or a client can decode every value.
 //
@@ -70,6 +72,11 @@ func checkFields(row *spannerpb.StructType, visiting map[*spannerpb.StructType]b
 }
 
 func checkType(t *spannerpb.Type, visiting map[*spannerpb.StructType]bool) error {
+	// An annotated wire type can require a different Go representation.
+	// Reject it before the renderer discards the annotation.
+	if a := t.GetTypeAnnotation(); a != spannerpb.TypeAnnotationCode_TYPE_ANNOTATION_CODE_UNSPECIFIED {
+		return fmt.Errorf("unsupported Spanner type annotation %s", a)
+	}
 	if t.GetCode() != spannerpb.TypeCode_ARRAY && t.GetArrayElementType() != nil {
 		return fmt.Errorf("unexpected array element metadata")
 	}

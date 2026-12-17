@@ -87,3 +87,30 @@ func TestMalformedRow(t *testing.T) {
 		}
 	}
 }
+
+func TestRowRejectsAnnotatedTypes(t *testing.T) {
+	for _, tt := range []struct {
+		code       spannerpb.TypeCode
+		annotation spannerpb.TypeAnnotationCode
+	}{
+		{spannerpb.TypeCode_NUMERIC, spannerpb.TypeAnnotationCode_PG_NUMERIC},
+		{spannerpb.TypeCode_JSON, spannerpb.TypeAnnotationCode_PG_JSONB},
+		{spannerpb.TypeCode_INT64, spannerpb.TypeAnnotationCode_PG_OID},
+		{spannerpb.TypeCode_STRING, spannerpb.TypeAnnotationCode(999)},
+	} {
+		t.Run(tt.annotation.String(), func(t *testing.T) {
+			typ := &spannerpb.Type{Code: tt.code, TypeAnnotation: tt.annotation}
+			for _, field := range []*spannerpb.Type{typ, arrayOf(typ), structOf(fields(col("Value", typ)))} {
+				source, err := gocode.Row(fields(col("Data", field)), gocode.Options{})
+				if err == nil || source != nil || !strings.Contains(err.Error(), "Data") || !strings.Contains(err.Error(), tt.annotation.String()) {
+					t.Fatalf("Row with %v returned %q, %v", field, source, err)
+				}
+			}
+			// The same wire code without a dialect annotation remains supported.
+			typ.TypeAnnotation = spannerpb.TypeAnnotationCode_TYPE_ANNOTATION_CODE_UNSPECIFIED
+			if source, err := gocode.Row(fields(col("Data", typ)), gocode.Options{}); err != nil || len(source) == 0 {
+				t.Fatalf("unannotated %v: %v", tt.code, err)
+			}
+		})
+	}
+}
