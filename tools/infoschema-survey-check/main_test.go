@@ -3,14 +3,25 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
 func TestRunValidatesRepositoryManifest(t *testing.T) {
+	// Force go run to write diagnostics to stderr even with a warm module cache.
+	t.Setenv("GOFLAGS", strings.TrimSpace(os.Getenv("GOFLAGS")+" -x"))
 	if err := run([]string{"--repo-root", "../.."}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestExportSurveyModuleReportsFailure(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "missing-capture.json")
+	_, err := exportSurveyModule("../../survey", missing)
+	if err == nil || !strings.Contains(err.Error(), filepath.Base(missing)) {
+		t.Fatalf("exportSurveyModule() error = %v, want the missing file from stderr", err)
 	}
 }
 
