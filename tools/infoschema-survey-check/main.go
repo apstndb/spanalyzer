@@ -404,9 +404,13 @@ func exportSurveyModule(surveyRoot, capturePath string) (*surveyExport, error) {
 	command := exec.Command("go", "run", temporaryPath, capturePath)
 	command.Dir = root
 	command.Env = append(os.Environ(), "GOWORK=off")
-	output, err := command.CombinedOutput()
+	// On a cold module cache, go run reports downloads on stderr before
+	// the exporter writes its JSON document to stdout.
+	var stderr bytes.Buffer
+	command.Stderr = &stderr
+	output, err := command.Output()
 	if err != nil {
-		return nil, fmt.Errorf("run survey exporter in %q: %w\n%s", root, err, output)
+		return nil, fmt.Errorf("run survey exporter in %q: %w\n%s", root, err, stderr.String())
 	}
 	var exported surveyExport
 	if err := strictjson.Decode(output, &exported, "survey export"); err != nil {
