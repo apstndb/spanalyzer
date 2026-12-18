@@ -66,9 +66,11 @@ suite. Expression indexes in this version retain their keys in `GetDatabaseDdl`
 even though `INDEX_COLUMNS` still omits those expressions. The default capture
 and its expected gaps remain separate.
 
-The three container-consuming modules use spanemuboost `v0.4.12`, whose
-Omni startup support remains experimental. The registry also pins Omni
-`2026.r5.2` and `2026.r6` by platform. Select a version with one of these tasks:
+The [cmd](cmd/go.mod), [survey](survey/go.mod), and [tools](tools/go.mod)
+modules each declare their `spanemuboost` dependency. Its Omni startup
+support remains experimental. `runtime_targets.json` selects the test images
+independently of the library defaults. It also pins Omni `2026.r5.2` and
+`2026.r6` by platform. Use one of these tasks to select an Omni version.
 
 ```sh
 mise run verify-omni-integration

@@ -163,7 +163,7 @@ config/output freeze (v1 freeze is deliberately deferred).
   provenance.** Command-owned Omni cold starts already record the configured
   `runtime_targets.json` pin (`source: runtime_targets`), while attached
   endpoints record caller flags (`source: manual`) or `not_recorded`
-  (`source: external_unverified`). `spanemuboost` v0.4.12 exposes
+  (`source: external_unverified`). `spanemuboost` exposes
   `RuntimeImageProvenance` (container inspection for owned runtimes with
   `ObservedByThisProcess: true`, producer-reported `Endpoint.Provenance` with
   `ObservedByThisProcess: false`, and `unverified` for raw URIs or legacy
