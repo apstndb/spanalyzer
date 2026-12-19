@@ -318,7 +318,7 @@
       },
       {
         "path": "tools/spanner-query-plan-shape/hint_matrix_omni_test.go",
-        "sha256": "e2223c91c3854bf6b4deed9715299dc350f37af21c0077fbb74fa3f9eb052d90"
+        "sha256": "0ac0192aaf1f0dc701579e70d01b2b86c245754b9e533671f56992974b3fb4f1"
       },
       {
         "path": "tools/spanner-query-plan-shape/hint_position_cases.go",

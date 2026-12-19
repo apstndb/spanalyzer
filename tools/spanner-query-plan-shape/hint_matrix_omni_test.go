@@ -41,7 +41,8 @@ func TestIntegrationHintMatrixOnOmni(t *testing.T) {
 		})
 	}
 
-	// The controls without a statement hint leave the choice to the optimizer.
+	// Assert only the _BASE_TABLE cases. The matrix also records the optimizer's
+	// choices without a statement hint, which can vary across runs.
 	const table, index = "Singers", "SingersByLastName"
 	for _, tc := range []struct{ label, left, right string }{
 		{"left_default/right_default", table, table},
