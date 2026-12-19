@@ -95,3 +95,39 @@ func TestInspectFailsClosed(t *testing.T) {
 		}
 	}
 }
+
+func TestPlanInspectScanMetadata(t *testing.T) {
+	for _, tc := range []struct {
+		metadata, method, format string
+	}{
+		{`{"scan_method":"Batch","scan_format":"Row"}`, "batch", "row"},
+		{`{"scan_method":"Batch","execution_method":"Row"}`, "batch", ""},
+		{`{"scan_format":"Row"}`, "", "row"},
+		{`{}`, "", ""},
+		{`{"scan_method":null,"scan_format":""}`, "", ""},
+		{`{"scan_method":"","scan_format":null}`, "", ""},
+	} {
+		t.Run(tc.metadata, func(t *testing.T) {
+			plan := `{"planNodes":[{"displayName":"Scan","kind":"RELATIONAL","metadata":` + tc.metadata + `}]}`
+			code, out, diag := invoke(plan, "plan", "inspect", "--input", "-")
+			if code != 0 || diag != "" {
+				t.Fatalf("status=%d stdout=%q stderr=%q", code, out, diag)
+			}
+			var report struct {
+				Operators []map[string]any `json:"operators"`
+			}
+			if err := json.Unmarshal([]byte(out), &report); err != nil {
+				t.Fatal(err)
+			}
+			if len(report.Operators) != 1 {
+				t.Fatalf("want one operator, got %s", out)
+			}
+			for key, want := range map[string]string{"scan_method": tc.method, "scan_format": tc.format} {
+				got, present := report.Operators[0][key]
+				if present != (want != "") || present && got != want {
+					t.Errorf("%s = %v (present=%t), want %q (present=%t)", key, got, present, want, want != "")
+				}
+			}
+		})
+	}
+}
