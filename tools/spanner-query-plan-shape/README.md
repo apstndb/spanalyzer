@@ -398,6 +398,16 @@ go run ./tools/spanner-query-plan-shape \
   --continue-on-error
 ```
 
+The `hint_matrix` probes try `SCAN_METHOD=BATCH_NO_COLUMNAR` at both table and
+statement scope. The [GoogleSQL query syntax reference](https://docs.cloud.google.com/spanner/docs/reference/standard-sql/query-syntax?hl=en)
+lists this value only for tables. The statement case tests runtime acceptance.
+
+The `Singers` self-join toggles `FORCE_INDEX=_BASE_TABLE` on the statement and
+`FORCE_INDEX=SingersByLastName` on each table reference independently. Compare
+`scan_target` across the eight combinations. To tell the aliases apart even
+when the join order changes, use `--output json` and look for the `FirstName`
+reference under the scan for `a`. Only `a` projects that stored column.
+
 Try documented query hints in statement position against all documentation-
 derived query examples:
 

@@ -41,6 +41,7 @@
       "tools/spanner-query-plan-shape/gql_set_propagation_test.go",
       "tools/spanner-query-plan-shape/gql_surface_cases.go",
       "tools/spanner-query-plan-shape/gql_surface_omni_test.go",
+      "tools/spanner-query-plan-shape/hint_matrix_omni_test.go",
       "tools/spanner-query-plan-shape/hint_position_combination_cases.go",
       "tools/spanner-query-plan-shape/hint_position_cases.go",
       "tools/spanner-query-plan-shape/hint_position_integration_test.go",
