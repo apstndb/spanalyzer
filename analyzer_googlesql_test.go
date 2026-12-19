@@ -1583,6 +1583,38 @@ CREATE TABLE Singers (
 	assertField(t, rowType.Fields[1], "FirstName", spannerpb.TypeCode_STRING)
 }
 
+func TestAnalyzerResultForStatementInsertCTEReturning(t *testing.T) {
+	analyzer, err := NewAnalyzerFromDDL("schema.sql", "CREATE TABLE T (Id INT64 NOT NULL, S STRING(MAX)) PRIMARY KEY(Id)")
+	if err != nil {
+		t.Fatalf("NewAnalyzerFromDDL() error = %v", err)
+	}
+	const insert = `INSERT INTO T (Id, S)
+WITH x AS (SELECT 1 AS n), y AS (SELECT n FROM x)
+SELECT n, 'z' FROM y
+THEN RETURN `
+	const okSQL = insert + "Id, S"
+	result, err := analyzer.ResultForStatement(okSQL)
+	if err != nil {
+		t.Fatalf("ResultForStatement(%q) error = %v", okSQL, err)
+	}
+	if result.ValueTable {
+		t.Fatalf("ResultForStatement(%q).ValueTable = true, want ordinary result", okSQL)
+	}
+	if got, want := len(result.RowType.Fields), 2; got != want {
+		t.Fatalf("len(result.RowType.Fields) = %d, want %d", got, want)
+	}
+	assertField(t, result.RowType.Fields[0], "Id", spannerpb.TypeCode_INT64)
+	assertField(t, result.RowType.Fields[1], "S", spannerpb.TypeCode_STRING)
+
+	for _, name := range []string{"x", "y"} {
+		sql := insert + name + ".n"
+		_, err := analyzer.ResultForStatement(sql)
+		if err == nil || !strings.Contains(err.Error(), "Unrecognized name: "+name) {
+			t.Errorf("ResultForStatement(%q) error = %v, want unrecognized name %s", sql, err, name)
+		}
+	}
+}
+
 func TestAnalyzerRowTypeForComplexProtoBundle(t *testing.T) {
 	const ddl = `
 CREATE PROTO BUNDLE (
