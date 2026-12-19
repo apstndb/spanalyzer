@@ -2,9 +2,11 @@ package querycli
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/apstndb/spanalyzer/profile"
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
@@ -196,5 +198,86 @@ func TestProfileSummaryStabilityAndOverlap(t *testing.T) {
 				t.Errorf("metrics_basis = %q", got.MetricsBasis)
 			}
 		})
+	}
+}
+
+func TestProfileSampleSummaryResourceMetrics(t *testing.T) {
+	str := structpb.NewStringValue
+	num := structpb.NewNumberValue
+	samples := []profileSample{
+		{Baseline: profileMetrics{
+			QueryMetrics: profile.QueryMetrics{
+				FilesystemDelaySeconds:   str("25 usecs"),
+				LockingDelay:             str("1 secs"),
+				RuntimeCached:            structpb.NewBoolValue(false),
+				MemoryPeakUsageBytes:     str("4"),
+				TotalMemoryPeakUsageByte: str("12"),
+				DataBytesRead:            num(0),
+				RemoteServerCalls:        str("6/8"),
+			},
+			ClientFirstRowTime: str("2 msecs"),
+			ClientDrainTime:    str("3 msecs"),
+		}},
+		{Baseline: profileMetrics{
+			QueryMetrics: profile.QueryMetrics{
+				FilesystemDelaySeconds: str("0 msecs"),
+				LockingDelay:           num(0),
+				RuntimeCached:          str("true"),
+				DataBytesRead:          str("11"),
+				BytesReturned:          str("0"),
+			},
+			ClientDrainTime: str("4 usecs"),
+		}},
+		{Baseline: profileMetrics{QueryMetrics: profile.QueryMetrics{
+			FilesystemDelaySeconds: str("20 ticks"),
+			LockingDelay:           str("2 msecs"),
+		}}},
+	}
+	got := summarizeProfileSamples(samples)
+	b := got.Baseline.QueryMetrics
+	if b == nil || b.RuntimeCached == nil || *b.RuntimeCached != (profileCacheSummary{True: 1, False: 1, Missing: 1}) {
+		t.Fatalf("cache summary: %+v", b)
+	}
+	for _, tc := range []struct {
+		name                    string
+		stat                    *profileStatSummary
+		valid, missing, invalid int
+		median                  string
+	}{
+		{"filesystem_delay_ms", b.FilesystemDelayMS, 2, 0, 1, "0.0125"},
+		{"locking_delay_ms", b.LockingDelayMS, 2, 0, 1, "501"},
+		{"memory_peak_usage_bytes", b.MemoryPeakUsageBytes, 1, 2, 0, "4"},
+		{"total_memory_peak_usage_byte", b.TotalMemoryPeakUsageByte, 1, 2, 0, "12"},
+		{"data_bytes_read", b.DataBytesRead, 2, 1, 0, "5.5"},
+		{"bytes_returned", b.BytesReturned, 1, 2, 0, "0"},
+		{"client_first_row_time_ms", got.Baseline.ClientFirstRowTimeMS, 1, 2, 0, "2"},
+		{"client_drain_time_ms", got.Baseline.ClientDrainTimeMS, 2, 1, 0, "1.502"},
+	} {
+		if s := tc.stat; s == nil || s.Valid != tc.valid || s.Missing != tc.missing || s.Invalid != tc.invalid ||
+			s.Median == nil || s.Median.String() != tc.median || s.P95 != nil {
+			t.Errorf("%s: got %+v, want counts %d/%d/%d and median %s", tc.name, s, tc.valid, tc.missing, tc.invalid, tc.median)
+		}
+	}
+	if b.ClientWaitTimeMS != nil || b.TimeToFirstRowMS != nil || got.Candidate.QueryMetrics != nil ||
+		got.Candidate.ClientDrainTimeMS != nil {
+		t.Fatalf("all-missing metrics should be absent: %+v", got)
+	}
+}
+
+func TestProfileSampleSummaryNearestRankP95(t *testing.T) {
+	var samples []profileSample
+	for i := 20; i >= 1; i-- {
+		sample := profileSample{Baseline: profileMetrics{ElapsedTime: structpb.NewStringValue(strconv.Itoa(i) + " msecs")}}
+		if i != 1 {
+			sample.Candidate = sample.Baseline
+		}
+		samples = append(samples, sample)
+	}
+	samples = append(samples, profileSample{Baseline: profileMetrics{ElapsedTime: structpb.NewStringValue("21")}})
+	got := summarizeProfileSamples(samples)
+	b, c := got.Baseline.ElapsedTimeMS, got.Candidate.ElapsedTimeMS
+	if b.Valid != 20 || b.Invalid != 1 || b.P95 == nil || b.P95.String() != "19" ||
+		c.Valid != 19 || c.Missing != 2 || c.P95 != nil || got.TimingOverlap.ElapsedTimeMS != nil {
+		t.Fatalf("percentiles or overlap: %+v / %+v / %+v", b, c, got.TimingOverlap)
 	}
 }

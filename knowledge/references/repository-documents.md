@@ -31,6 +31,8 @@ the groups below relate when their contents appear to disagree.
 - [Plan inspection](../../skills/spanalyzer-plan/SKILL.md) - interpret access paths and compare plans.
 - [Profile comparison](../../skills/spanalyzer-profile/SKILL.md) - read execution metrics and compare like workloads.
 - [Mutation counts](../../skills/spanalyzer-mutations/SKILL.md) - estimate write cost and check observations.
+- [Experiment design](../../skills/spanalyzer-experiment/SKILL.md) - compare seeded workloads and assess measurement isolation.
+- [Transaction tests](../../skills/spanalyzer-txn/SKILL.md) - inspect transaction evidence and controlled contention tests.
 - [Analyzer command guide](../../cmd/spanner-analyzer/README.md) - detailed
   analyzer CLI examples, formats, dialects, and mutation-count inputs.
 - [AGENTS](../../AGENTS.md) - repository rules for coding agents, including

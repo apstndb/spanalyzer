@@ -29,6 +29,7 @@ type profileSideTimestamps struct {
 }
 
 type profileBatchComparison struct {
+	Measurement   *profileMeasurement `json:"measurement,omitempty"`
 	Extraction    *extractionEvidence `json:"extraction,omitempty"`
 	Version       string              `json:"version"`
 	ReadTimestamp *time.Time          `json:"read_timestamp,omitempty"`

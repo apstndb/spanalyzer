@@ -2,7 +2,6 @@ package querycli
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -25,8 +24,9 @@ const (
 )
 
 type profileSchemaMatrixReport struct {
-	Version string `json:"version"`
-	Mode    string `json:"mode"`
+	Measurement *profileMeasurement `json:"measurement,omitempty"`
+	Version     string              `json:"version"`
+	Mode        string              `json:"mode"`
 	// TimingBoundary states which candidates have paired timing.
 	TimingBoundary string `json:"timing_boundary"`
 	// Work counts what the matrix executed on its one owned runtime.
@@ -222,35 +222,6 @@ func planProfileSchemaMatrix(prepared []preparedProfileSchemaPair, runtimes int)
 		}
 	}
 	return plan
-}
-
-// captureSchemaProfileComparisons runs one schema pair, or with several
-// candidates a schema matrix on one owned runtime. Every candidate is
-// prepared before the runtime starts, and each candidate database is opened,
-// seeded and dropped in turn.
-func captureSchemaProfileComparisons(ctx context.Context, opts profileSchemaPairOptions, candidates []string, deps profileSeededDeps) (result any, err error) {
-	if len(candidates) == 1 {
-		opts.CandidateDDL = candidates[0]
-		return captureSchemaPairProfiles(ctx, opts, deps)
-	}
-	pairs, err := prepareSchemaProfileComparisons(opts, candidates)
-	if err != nil {
-		return nil, err
-	}
-	selected, err := startOwnedProfileRuntime(deps, opts.RuntimeTargets)
-	if err != nil {
-		return nil, err
-	}
-	defer func() {
-		if closeErr := closePlanReportRuntime(selected.Runtime); closeErr != nil {
-			err = errors.Join(err, fmt.Errorf("close Omni runtime: %w", closeErr))
-		}
-		// A failed runtime cleanup returns no report.
-		if err != nil {
-			result = nil
-		}
-	}()
-	return runSchemaProfileComparisons(ctx, pairs, deps, selected, true)
 }
 
 // prepareSchemaProfileComparisons prepares one schema pair per candidate

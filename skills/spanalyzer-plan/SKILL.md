@@ -43,3 +43,9 @@ with the 1-based `--index-occurrence` on `plan report` to select a repeated
 table reference. Run `plan report --seek-compare` for a supported single-table
 SELECT with an explicit `FORCE_INDEX`, and check `plan compare --help` for two
 schemas. Inspect PROFILE counters separately before claiming savings.
+
+Separate plan shape from performance. A change from a scalar constant to an automatically
+generated parameter can change the plan fingerprint without changing scan work. Switch to
+`spanalyzer-profile` to check repeated `PROFILE` observations, the optimizer version, and
+the statistics package before attributing a difference to an index, and use
+`spanalyzer-experiment` to plan any new live measurement.

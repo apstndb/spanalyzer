@@ -8,6 +8,7 @@ import (
 	"github.com/apstndb/spanalyzer/cmd/internal/analyze"
 	"github.com/apstndb/spanalyzer/cmd/internal/functions"
 	"github.com/apstndb/spanalyzer/cmd/internal/querycli"
+	"github.com/apstndb/spanalyzer/cmd/internal/txncli"
 )
 
 const usage = `Usage: spanalyzer <command> [action] [flags]
@@ -23,6 +24,10 @@ const usage = `Usage: spanalyzer <command> [action] [flags]
   plan compare         compare plans for two schemas on Omni
   profile inspect      read counters from one local result
   profile compare      compare saved captures or measure a workload
+  profile assess       check isolation and resource pressure offline
+  txn inspect          inspect a saved transaction contest offline
+  txn compare          compare two saved contests by case and round
+  txn measure          run synthetic contention controls on owned Omni
   schema inspect       inspect declared keys and column coverage in a DDL file
   schema config        print the configuration schema
   schema plan-report   print the plan report schema
@@ -49,6 +54,17 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return querycli.Run("spanalyzer vet", args, stdout, stderr)
 	}
 	if len(args) >= 2 {
+		if args[0] == "profile" && args[1] == "assess" {
+			return querycli.AssessProfile(args[2:], stdout, stderr)
+		}
+		if args[0] == "txn" {
+			switch args[1] {
+			case "inspect", "compare":
+				return runTxn(args[1], args[2:], stdin, stdout, stderr)
+			case "measure":
+				return txncli.Measure(args[2:], stdout, stderr)
+			}
+		}
 		if args[0] == "schema" && args[1] == "inspect" {
 			return analyze.InspectSchema(args[2:], stdin, stdout, stderr)
 		}
@@ -58,7 +74,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		if leaf, ok := actions[[2]string{args[0], args[1]}]; ok {
 			return querycli.Run("spanalyzer "+args[0]+" "+args[1], append([]string{leaf}, args[2:]...), stdout, stderr)
 		}
-		if (args[1] == "--help" || args[1] == "-h") && hasGroup(args[0]) {
+		if (args[1] == "--help" || args[1] == "-h") && (args[0] == "txn" || hasGroup(args[0])) {
 			return writeUsage(stdout)
 		}
 	}

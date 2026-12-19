@@ -53,3 +53,11 @@ relative to the working directory and keys its origins by `baseline/<case_id>` o
 inspect `sample_summary`. Report the observed optimizer version, statistics package,
 backend, and bindings without disclosing sensitive values. See the [capture
 format](https://github.com/apstndb/spanalyzer/blob/main/cmd/spanner-query-gen/README.md#compare-captured-profile-results).
+
+Use `spanalyzer-experiment` to choose a live run and interpret its measurement scope, or
+switch to `spanalyzer-txn` when investigating lock contention. A constant `rows_scanned`
+total does not imply constant latency, CPU, or memory. Inspect plan node fingerprints
+across rounds, and distinguish plan cache from runtime cache. Client drain time runs from
+query submission through iterator completion, including row materialization, and empty
+results omit first-row timing. A DML sample records the `ExecuteSql` call separately from
+rollback and `Commit`.

@@ -87,12 +87,28 @@ func TestIntegrationProfileFixtureMatrixOnOmni(t *testing.T) {
 	schedule := &profileSchedule{Warmup: 1, Repeat: 2, Order: profileAlternatingOrder}
 
 	// Same schema: forced base table against forced index in each fixture.
+	deps.measurement = newProfileMeasurement(measurementFlags{jobs: 2, purpose: "work"}, len(withDDL))
 	seeded := profileSeededOptions{WorkloadPath: forced, Schedule: schedule}
 	result, err := captureProfileFixtureMatrix(t.Context(), deps, "", withDDL, prepareSeededFixtureRun(seeded, deps))
 	if err != nil {
 		t.Fatal(err)
 	}
 	matrix := result.(profileFixtureMatrixReport)
+	if deps.measurement.Environment.PeakFixtures != 2 {
+		t.Fatalf("fixtures did not overlap: %+v", deps.measurement)
+	}
+	for _, trial := range deps.measurement.Fixtures {
+		if trial.Status != "completed" || len(trial.Databases) != 1 || trial.Databases[0].Closed == nil || !*trial.Databases[0].Closed {
+			t.Fatalf("fixture not cleaned up: %+v", trial)
+		}
+	}
+	for _, entry := range matrix.Fixtures {
+		s := entry.Report.(profileBatchComparison).Comparisons[0].SampleSummary
+		if s == nil || s.TimingOverlapOmitted != "concurrent_fixtures" || s.TimingOverlap != (profileTimingOverlap{}) {
+			t.Fatalf("loaded ranges: %+v", s)
+		}
+	}
+	deps.measurement = nil
 	if starts != 1 || matrix.RuntimeStarts != 1 || len(matrix.Fixtures) != 2 || matrix.Fixtures[0].FixtureSHA256 == matrix.Fixtures[1].FixtureSHA256 {
 		t.Fatalf("starts %d, report %+v", starts, matrix)
 	}

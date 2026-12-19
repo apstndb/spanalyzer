@@ -1,0 +1,18 @@
+{
+  "version": "v1alpha1",
+  "ddl": [
+    "CREATE TABLE Samples (Id INT64 NOT NULL, Seq INT64 NOT NULL, Payload STRING(100) NOT NULL) PRIMARY KEY (Id)",
+    "CREATE INDEX SamplesBySeq ON Samples(Seq)"
+  ],
+  "seed": [
+    "INSERT INTO Samples (Id, Seq, Payload) SELECT n, IF(n <= 900, 991, 1), 'original' FROM UNNEST(GENERATE_ARRAY(1, 1000)) AS n"
+  ],
+  "seed_check": {
+    "sql": "SELECT COUNT(*) FROM Samples",
+    "expected_rows": [
+      [
+        "1000"
+      ]
+    ]
+  }
+}

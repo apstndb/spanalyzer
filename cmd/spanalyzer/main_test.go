@@ -16,7 +16,7 @@ func invoke(input string, args ...string) (int, string, string) {
 }
 
 func TestHelp(t *testing.T) {
-	for _, action := range []string{"analyze", "functions", "codegen generate", "codegen check", "codegen explain", "vet", "plan inspect", "plan report", "plan compare", "profile inspect", "profile compare", "schema inspect", "schema config", "schema plan-contract", "schema plan-report"} {
+	for _, action := range []string{"analyze", "functions", "codegen generate", "codegen check", "codegen explain", "vet", "plan inspect", "plan report", "plan compare", "profile inspect", "profile compare", "profile assess", "schema inspect", "schema config", "schema plan-contract", "schema plan-report"} {
 		t.Run(action, func(t *testing.T) {
 			code, out, diag := invoke("", append(strings.Fields(action), "--help")...)
 			if code != 0 || !strings.Contains(out+diag, "Usage of spanalyzer "+action+":") {

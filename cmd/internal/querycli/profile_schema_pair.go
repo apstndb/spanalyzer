@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"cloud.google.com/go/spanner"
 	"github.com/apstndb/spanalyzer/internal/profilecheck"
@@ -228,31 +229,6 @@ func prepareProfileSchemaPair(opts profileSchemaPairOptions) (preparedProfileSch
 		configReceipt: configReceipt, skips: skips, eligible: eligible, scenarios: scenarios}, nil
 }
 
-// captureSchemaPairProfiles compares two freshly seeded schemas.
-func captureSchemaPairProfiles(ctx context.Context, opts profileSchemaPairOptions, deps profileSeededDeps) (profileBatchComparison, error) {
-	pair, err := prepareProfileSchemaPair(opts)
-	if err != nil {
-		return profileBatchComparison{}, err
-	}
-	return executeProfileSchemaPair(ctx, pair, deps)
-}
-
-func executeProfileSchemaPair(ctx context.Context, prepared preparedProfileSchemaPair, deps profileSeededDeps) (report profileBatchComparison, err error) {
-	selected, err := startOwnedProfileRuntime(deps, prepared.options.RuntimeTargets)
-	if err != nil {
-		return report, err
-	}
-	defer func() {
-		if closeErr := closePlanReportRuntime(selected.Runtime); closeErr != nil {
-			err = errors.Join(err, fmt.Errorf("close Omni runtime: %w", closeErr))
-		}
-		if err != nil {
-			report = profileBatchComparison{}
-		}
-	}()
-	return runProfileSchemaPair(ctx, prepared, deps, selected, nil, nil)
-}
-
 // runProfileSchemaPair compares two freshly seeded schemas on an already
 // selected runtime. A nil shared baseline runs the pair on its own. With
 // shared, a recording run keeps its baseline captures, seed check and probe
@@ -448,12 +424,15 @@ func runProfileCommitProbe(ctx context.Context, deps profileSeededDeps, runtime 
 	if err != nil {
 		return nil, err
 	}
+	trial := deps.trial.database("commit_probe")
+	started := time.Now()
 	clients, err := deps.Open(ctx, runtime, ddl, fixture.commits)
+	trial.opened(started, err)
 	if err != nil {
 		return nil, fmt.Errorf("create probe database: %w", err)
 	}
 	defer func() {
-		if closeErr := clients.Close(); closeErr != nil {
+		if closeErr := trial.close(clients); closeErr != nil {
 			err = errors.Join(err, fmt.Errorf("drop probe database: %w", closeErr))
 		}
 	}()

@@ -24,9 +24,9 @@ ZetaSQL only for historical upstream API, repository, or symbol names.
 
 The CLI entry point is `cmd/spanalyzer/main.go`. Keep handlers in `cmd/internal`
 and the original command paths as thin wrappers during migration. Shared row
-rendering lives in `internal/gorow`. Keep the `schema`, `gocode`, `profile` and
+rendering lives in `internal/gorow`. Keep the `schema`, `gocode`, `profile`, `txn` and
 `plancontract/plan` imports small. Run `mise run check-library-deps` after
-changing them and keep the six agent skills aligned with their own commands.
+changing them and keep the agent skills aligned with their own commands.
 
 The repository is a five-module Go workspace (see `go.work`): the root
 analyzer module, `plancontract`, `cmd`, `survey`, and `tools`.

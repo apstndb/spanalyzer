@@ -8,6 +8,8 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
+	"unicode"
 
 	"cloud.google.com/go/spanner"
 	"github.com/apstndb/spanalyzer"
@@ -141,6 +143,19 @@ func rejectDuplicateJSONKeys(data []byte) error {
 	return nil
 }
 
+// Fold each rune to the smallest member of its Unicode case-fold set.
+// This matches encoding/json field lookup, including long S and Kelvin
+// sign, for which simply lowercasing keys can miss a duplicate.
+func foldedJSONKey(key string) string {
+	return strings.Map(func(r rune) rune {
+		least := r
+		for v := unicode.SimpleFold(r); v != r; v = unicode.SimpleFold(v) {
+			least = min(least, v)
+		}
+		return least
+	}, key)
+}
+
 // walkJSONValue consumes one JSON value from dec, checking object keys.
 func walkJSONValue(dec *json.Decoder) error {
 	tok, err := dec.Token()
@@ -156,10 +171,11 @@ func walkJSONValue(dec *json.Decoder) error {
 				return err
 			}
 			key, _ := keyTok.(string) // object keys are always strings
-			if seen[strings.ToLower(key)] {
+			folded := foldedJSONKey(key)
+			if seen[folded] {
 				return fmt.Errorf("duplicate field %q", key)
 			}
-			seen[strings.ToLower(key)] = true
+			seen[folded] = true
 			if err := walkJSONValue(dec); err != nil {
 				return err
 			}
@@ -413,12 +429,15 @@ func buildProfileMutation(catalog *spanalyzer.Catalog, spec profileMutationSpec)
 // runProfileMutationScenario commits one side's mutations in a fresh fixture
 // database and returns its CommitStats.mutation_count.
 func runProfileMutationScenario(ctx context.Context, deps profileSeededDeps, runtime spanemuboost.RuntimeHandle, ddl []string, fixture preparedProfileFixture, seed *profileSeedCheckReceipt, mutations []*spanner.Mutation) (_ *int64, err error) {
+	trial := deps.trial.database("mutation_probe")
+	started := time.Now()
 	clients, err := deps.Open(ctx, runtime, ddl, fixture.commits)
+	trial.opened(started, err)
 	if err != nil {
 		return nil, fmt.Errorf("create scenario database: %w", err)
 	}
 	defer func() {
-		if closeErr := clients.Close(); closeErr != nil {
+		if closeErr := trial.close(clients); closeErr != nil {
 			err = errors.Join(err, fmt.Errorf("drop scenario database: %w", closeErr))
 		}
 	}()

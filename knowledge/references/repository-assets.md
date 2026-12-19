@@ -57,6 +57,7 @@ asset_families:
       - cmd/spanner-query-gen/testdata/observed_operator_families.json
       - cmd/spanner-query-gen/testdata/plan_fixtures/*.json
       - cmd/spanner-query-gen/testdata/profile_compare/*.json
+      - cmd/spanner-query-gen/testdata/profile_measurement/*.json
       - cmd/spanner-query-gen/testdata/profile_index_lifecycle/*.json
       - cmd/spanner-query-gen/testdata/profile_index_lifecycle/*.sql
       - cmd/spanner-query-gen/testdata/scan_relationships/*.json
@@ -193,6 +194,7 @@ The query-generator fixture family includes the representative
 plan-report and classification tests, the raw
 [scan-relationship plan fixtures](../../cmd/spanner-query-gen/testdata/scan_relationships/),
 the captured [PROFILE comparison fixtures](../../cmd/spanner-query-gen/testdata/profile_compare/),
+[seeded workload inputs](../../cmd/spanner-query-gen/testdata/profile_measurement/),
 and the repository's [`querygen.yaml`](../../testdata/querygen.yaml) example
 configuration.
 

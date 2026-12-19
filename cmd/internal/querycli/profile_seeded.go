@@ -260,9 +260,11 @@ func (f preparedProfileFixture) captureSetup(hasSQL bool) *profileFixtureReceipt
 
 // profileSeededDeps lets tests replace the runtime and the fixture database.
 type profileSeededDeps struct {
-	OmniTag string
-	Runtime planReportRuntimeDeps
-	Open    func(ctx context.Context, runtime spanemuboost.RuntimeHandle, ddl []string, commits [][]spanner.Statement) (*spanemuboost.Clients, error)
+	measurement *profileMeasurement
+	trial       *profileFixtureTrial
+	OmniTag     string
+	Runtime     planReportRuntimeDeps
+	Open        func(ctx context.Context, runtime spanemuboost.RuntimeHandle, ddl []string, commits [][]spanner.Statement) (*spanemuboost.Clients, error)
 	// ObserveIndexes reads each fixture database's index snapshot for the
 	// scan readings; nil keeps the DDL-only scan targets.
 	ObserveIndexes profileIndexObserver
@@ -316,6 +318,7 @@ func applyProfileSeedCommits(ctx context.Context, client *spanner.Client, commit
 // profileSeededDB is one owned fixture database with the clients for read
 // and write captures.
 type profileSeededDB struct {
+	trial             *profileDatabaseTrial
 	clients           *spanemuboost.Clients
 	api               *spannerapi.Client
 	writer            *profileWriter
@@ -331,11 +334,14 @@ func openProfileSeededDB(ctx context.Context, deps profileSeededDeps, runtime sp
 	if analyzeAfter != nil {
 		prefix = commits[:*analyzeAfter]
 	}
+	trial := deps.trial.database("capture")
+	started := time.Now()
 	clients, err := deps.Open(ctx, runtime, ddl, prefix)
+	trial.opened(started, err)
 	if err != nil {
 		return nil, fmt.Errorf("create fixture database: %w", err)
 	}
-	db := &profileSeededDB{clients: clients}
+	db := &profileSeededDB{clients: clients, trial: trial}
 	defer func() {
 		if err != nil {
 			err = errors.Join(err, db.close())
@@ -372,7 +378,7 @@ func (db *profileSeededDB) close() error {
 		db.api = nil
 	}
 	if db.clients != nil {
-		if err := db.clients.Close(); err != nil {
+		if err := db.trial.close(db.clients); err != nil {
 			errs = append(errs, fmt.Errorf("drop fixture database: %w", err))
 		}
 		db.clients = nil
@@ -423,32 +429,6 @@ func verifyProfileSeedAfter(ctx context.Context, client *spanner.Client, fixture
 		return fmt.Errorf("seed check rows changed during the workload (%d rows, now %d)", before.Rows, after.Rows)
 	}
 	return nil
-}
-
-// captureSeededProfiles runs a workload against a fixture database on an
-// owned Omni runtime. It returns a report only when every capture, the seed
-// check and every cleanup succeeded.
-func captureSeededProfiles(ctx context.Context, opts profileSeededOptions, deps profileSeededDeps) (report profileBatchComparison, err error) {
-	if err := checkNoEmulatorHost(); err != nil {
-		return report, err
-	}
-	prepared, err := prepareSeededProfiles(opts)
-	if err != nil {
-		return report, err
-	}
-	selected, err := startOwnedProfileRuntime(deps, opts.RuntimeTargets)
-	if err != nil {
-		return report, err
-	}
-	defer func() {
-		if closeErr := closePlanReportRuntime(selected.Runtime); closeErr != nil {
-			err = errors.Join(err, fmt.Errorf("close Omni runtime: %w", closeErr))
-		}
-		if err != nil {
-			report = profileBatchComparison{}
-		}
-	}()
-	return runSeededProfiles(ctx, prepared, deps, selected)
 }
 
 // preparedSeededProfiles is a single-fixture seeded capture whose local
@@ -638,11 +618,13 @@ func (w *profileWriter) capture(ctx context.Context, pair preparedProfilePair, s
 		ParamTypes:   pair.types,
 		QueryOptions: w.options,
 	}
+	started := time.Now()
 	result, err := w.api.ExecuteSql(ctx, req)
+	drain := clientDuration(time.Since(started))
 	if err != nil {
 		return nil, err
 	}
-	return loaded(profilecheck.Validate(&profilecheck.Decoded{
+	p, err := loaded(profilecheck.Validate(&profilecheck.Decoded{
 		Capture: profilecheck.Capture{
 			Version: "v1alpha1", CaseID: pair.CaseID, SQL: sql, ExecutionSQL: execution, Mode: "PROFILE",
 			Complete: true, FixtureSHA256: fixtureDigest, Bindings: pair.Bindings,
@@ -653,6 +635,10 @@ func (w *profileWriter) capture(ctx context.Context, pair preparedProfilePair, s
 			Stats:    result.GetStats(),
 		},
 	}))
+	if err == nil {
+		p.clientDrain = drain
+	}
+	return p, err
 }
 
 func profileFixtureFlagError(fixture, database, capture string) error {

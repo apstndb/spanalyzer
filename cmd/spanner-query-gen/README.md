@@ -1028,8 +1028,16 @@ Usage of spanner-query-gen profile-compare:
         caller-declared SQL origins and gaps for --capture or --cases (config-relative with --cases)
   -fixture value
         JSON fixture (DDL and seed) for --capture on a cold-started pinned Omni; allows INSERT, UPDATE and DELETE pairs, each rolled back; repeat to run the same workload on several seeded data sets on one runtime
+  -fixture-jobs int
+        maximum concurrent fixtures on one owned Omni (1-8); pairs within a fixture stay serial (default 1)
+  -fixture-timeout duration
+        per-fixture timeout after runtime startup (0 disables); cleanup may take longer
   -measure-commit-stats
         with --baseline-ddl and --candidate-ddl, commit each INSERT, UPDATE or DELETE case once per schema in a fresh fixture database and report CommitStats mutation counts
+  -measurement-out string
+        write a new JSON file with live run status and timings, including on failure
+  -measurement-purpose string
+        live capture intent: correctness, work, performance or contention; performance requires serial fixtures and a fresh baseline (default "work")
   -mutation-scenarios string
         with --fixture, --baseline-ddl and --candidate-ddl, JSON Mutation API write and delete scenarios; each commits once per schema in a fresh fixture database and reports CommitStats mutation counts; --capture is then optional
   -omni-tag string
@@ -1266,12 +1274,14 @@ number of valid observations the median is the average of the middle two.
 The summary excludes warmups. Each side reports `rows_scanned_stability` as
 `stable`, `varied`, `single_sample`, `incomplete`, or `unavailable`.
 `timing_overlap` tests the two inclusive min/max ranges for CPU and elapsed
-time. A metric is `null` if the baseline was replayed or either series is incomplete or unavailable.
+time. A metric is `null` if the baseline was replayed, fixtures overlapped or either series is incomplete or unavailable.
 `metrics_basis` identifies the first measured round as the source of top-level
 metrics and all measured rounds as the basis for the summary. [Spanner ResultSetStats](https://docs.cloud.google.com/spanner/docs/reference/rest/v1/ResultSetStats)
 
 A backend-omitted `seek_count` remains `null` in the raw scan metrics.
 Only `rows_scanned` has a stability field.
+
+Keep client timings separate from server statistics. For a `SELECT`, record time to first row (when present) and time through row consumption, including materialization. For DML, measure `ExecuteSql` separately from `Commit` and rollback. Optional summaries include nearest-rank `p95` at `20` valid samples as a display threshold. Check `plan_nodes_sha256`, effective optimizer settings, and cache states on each sample. That digest covers ordered plan nodes including scalar text with execution statistics removed and plan-level advice excluded, yet identical digests can still hide different runtime work.
 
 ### Capture a seeded workload on Omni
 
@@ -1697,9 +1707,63 @@ Shared runtimes count once. In a nested matrix, the parent reports
 `runtime_starts: 1` and each `fixtures[].report.work.runtimes` is `0`.
 A standalone `schema_matrix` reports `work.runtimes: 1`.
 
-- **Isolation and output structure:** All input files are preflighted before starting the runtime. `fixtures[]` preserves flag order with `ordinal`, `fixture_sha256`, and `report`. Each fixture runs on fresh databases released before the next fixture starts; baseline reuse and write-probe caching stay strictly within each fixture, and nested `schema_matrix` `work` counts are scoped to that fixture while top-level `runtime_starts` records the single outer runtime start. Each entry retains a separate report.
+- **Isolation and output structure:** All input files are preflighted before starting the runtime. `fixtures[]` preserves flag order with `ordinal`, `fixture_sha256`, and `report`. Each fixture opens and releases its own databases. Baseline reuse and write-probe caching stay within each fixture. Nested `schema_matrix` `work` counts are scoped to that fixture while top-level `runtime_starts` records the single outer runtime start. Each entry retains a separate report.
 - **Interpreting cross-fixture results:** `comparison_boundary` records that result equivalence is checked within each fixture. Compare scan counts in the context of each dataset, and use each report's capture schedule to interpret timings. On Omni `2026.r4-lts.3` (optimizer version 9) comparing `SELECT Id, Seq, Payload FROM Samples@{FORCE_INDEX=_BASE_TABLE} WHERE Seq > @bound` against `FORCE_INDEX=SamplesBySeq` (`1,000` rows, `@bound = 990`, matching result multisets within each fixture), total query `rows_scanned` (including the `Payload` back-join) was `1000` vs `20` on the sparse fixture (`10` output rows) and `1000` vs `1800` on the dense fixture (`900` output rows).
 - **Workflow prerequisites:** For mixed-SQL classification, distinct result shapes, `ORDER BY` preservation, transaction-scoped mutation counts, and saving CLI reports separately, see [Plan-report investigations](#plan-report-investigations).
+
+#### Choose how to run the fixtures
+
+Use `--measurement-purpose` with `work` (default), `correctness`, `performance`, or `contention` to record intent. Only live captures accept it. A live measurement records elapsed time, status, and environment. On an owned runtime, `runtime_startup_us` and `runtime_close_us` bound setup and teardown. Per-fixture `open_and_seed_us` combines opening the database with seeding, and `close_us` covers client and database cleanup. Because these durations can overlap, do not add them to estimate total wall time.
+
+Start at `--fixture-jobs 1`, scaling up to `8` workers for multiple fixtures. Workers share one runtime, each fixture gets fresh databases, statements and candidates stay serial inside a fixture, and output stays in argument order. `performance` requires one worker and at most one candidate DDL. Runs with overlapping fixtures omit `timing_overlap` values and report `timing_overlap_omitted` as `concurrent_fixtures`. A reused baseline reports `reused_baseline`, and each distribution retains its own measurements.
+
+The CLI can establish `runtime_only` on an owned runtime with one active fixture, but it cannot attest to an exclusive VM. Pass independent observations to `profile.Environment.Assess` for a machine-level classification covering exclusive client and server allocation, no unrelated activity over the full interval, effective CPU and memory limits, throttling, memory pressure, swap, and OOM evidence. Evaluate pressure separately from exclusivity.
+
+Use `--fixture-timeout` to bound each active fixture after startup (cleanup can take longer). Pass `--measurement-out` with an unused path for a separate record of the live attempt. A failure cancels siblings, stops new work, and suppresses incomplete comparisons while retaining skipped or cancelled entries.
+
+#### Assess the measurement window
+
+Record a sidecar on a live run, then classify it offline. Run these commands
+from a checkout with Docker and use a fresh directory for the result.
+
+```sh
+d=cmd/spanner-query-gen/testdata/profile_measurement
+out=$(mktemp -d)
+go run ./cmd/spanalyzer profile compare --capture "$d/read.json" \
+  --fixture "$d/sparse.json" --optimizer-version 9 \
+  --measurement-purpose performance --warmup 2 --repeat 20 \
+  --measurement-out "$out/run.json" > "$out/results.json"
+go run ./cmd/spanalyzer profile assess --measurement "$out/run.json"
+```
+
+The receipt alone yields `runtime_only` for a single fixture on a private runtime.
+A simultaneous fixture, a nonexclusive VM or another workload gives `shared`.
+An external database with no evidence of ownership gives `unknown`.
+Use `--observations FILE` to add a separate JSON record from the machine observer.
+
+| JSON field | Evidence required |
+| --- | --- |
+| `measurement_sha256` | Digest of the exact `--measurement-out` file, including its final newline |
+| `from`, `through` | RFC 3339 timestamps covering the entire run including setup and cleanup, on a clock aligned with the client |
+| `exclusive_machine`, `other_workloads` | Boolean lease covering both client and server, and peak count of unrelated workloads over that interval |
+| `cpu_quota_milli`, `memory_limit_bytes` | Positive effective budgets including any tighter enclosing limits |
+| `throttled_us`, `memory_high_events`, `memory_max_events`, `oom_kills` | Nonnegative counter deltas over the interval |
+| `peak_swap_bytes` | Maximum swap usage during the interval |
+| `cpu_some_us`, `memory_some_us` | Optional [Linux PSI](https://docs.kernel.org/accounting/psi.html) `some` deltas in microseconds |
+
+Leave an unobserved measurement null. A pair of idle snapshots cannot establish
+continuous exclusivity. The observer must cover both machines if they differ.
+A mismatched digest or incomplete time window fails. The caller supplies
+the observations and remains responsible for their provenance.
+
+`--require-isolated` exits 1 unless a single fixture on an owned runtime has
+an exclusive allocation, zero unrelated work, and complete budget and pressure
+evidence. The boundary is the VM, with no assertion about its physical host.
+Check `assessment.pressure` separately. An isolated machine can throttle, and
+`none_observed` applies only to the five required counters and any supplied
+stall measurements. `assessment.pressure_signals` lists positive counters.
+Even short stalls can occur without hitting the memory limit. When fixtures overlap,
+assess their timings as load observations even if the whole VM was reserved.
 
 ### Compare index alternatives across a migration
 

@@ -79,6 +79,8 @@ chosen skill name. Run the CLI from the same checkout.
 | [spanalyzer-plan](skills/spanalyzer-plan/SKILL.md) | Inspect a saved plan or collect one on Omni |
 | [spanalyzer-profile](skills/spanalyzer-profile/SKILL.md) | Inspect measured work or compare captures with the same bindings |
 | [spanalyzer-mutations](skills/spanalyzer-mutations/SKILL.md) | Estimate mutation units and narrow bounds with old rows |
+| [spanalyzer-experiment](skills/spanalyzer-experiment/SKILL.md) | Compare seeded workloads and assess measurement isolation |
+| [spanalyzer-txn](skills/spanalyzer-txn/SKILL.md) | Inspect transaction evidence or run controlled contention tests on Omni |
 
 | Agent | Repository directory (relative to the repository root) | User directory | Invocation |
 | --- | --- | --- | --- |
@@ -125,6 +127,7 @@ For local SQL, parse DDL once with [`ddl.Parse`](ddl/). Inspect the
 estimate writes with [`mutationcount.New`](mutationcount/). Summarize measured
 work with [PROFILE summary](profile/), or compare complete captures with
 [`compare.Captures`](profile/compare/) to check typed bindings and results.
+Use [`txn`](txn/) to compare saved transaction observations by case and round.
 
 To embed analysis in Go programs, see the
 [package documentation](https://pkg.go.dev/github.com/apstndb/spanalyzer) for

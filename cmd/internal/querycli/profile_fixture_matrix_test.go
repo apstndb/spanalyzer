@@ -49,7 +49,7 @@ func fakeFixtureMatrixDeps(t *testing.T, starts, closes *int, closeErr error) pr
 // and the runtime it got; a run named in fail returns an error.
 func fakeFixtureRuns(order *[]string, runtimes *[]spanemuboost.RuntimeHandle, fail string) func(string) (profileFixtureRun, error) {
 	return func(fixture string) (profileFixtureRun, error) {
-		return profileFixtureRun{digest: planReportDigest(fixture), run: func(_ context.Context, selected planReportRuntimeSelection) (any, error) {
+		return profileFixtureRun{digest: planReportDigest(fixture), run: func(_ context.Context, selected planReportRuntimeSelection, _ *profileFixtureTrial) (any, error) {
 			*order = append(*order, fixture)
 			*runtimes = append(*runtimes, selected.Runtime)
 			if fixture == fail {
