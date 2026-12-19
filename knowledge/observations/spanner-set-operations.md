@@ -6,9 +6,8 @@ tags: [spanner, googlesql, set-operations, multiplicity, query-plan]
 status: draft
 sources:
   - id: spanner-query-syntax
-    resource: https://docs.cloud.google.com/spanner/docs/reference/standard-sql/query-syntax
+    resource: https://docs.cloud.google.com/spanner/docs/reference/standard-sql/query-syntax?hl=en
     title: Cloud Spanner GoogleSQL query syntax
-    last_modified: 2026-08-06T00:00:00Z
   - id: spanner-operators
     resource: https://docs.cloud.google.com/spanner/docs/reference/standard-sql/operators
     title: Cloud Spanner GoogleSQL operators
@@ -106,18 +105,19 @@ important for non-associative cases such as `EXCEPT`.[^spanner-query-syntax]
 
 ### Value-table input direction
 
-The current Spanner query-syntax page says that combining a value table with
-a one-column ordinary table always produces a value table. The pinned
-`google/googlesql` resolver instead makes the result a value table only when
-the first input is a value table.[^spanner-query-syntax][^googlesql-set-operation-resolver]
+The first input determines whether a set operation produces a regular table
+or a value table. To combine a regular table with a value table, the regular
+table must have one column whose type matches the value type or shares a
+common supertype with it. The current GoogleSQL reference and the pinned
+resolver agree on this rule.[^spanner-query-syntax][^googlesql-set-operation-resolver]
 
-Pinned Omni followed the first-input rule for all six set-operation and
-qualifier combinations in optimizer versions 1 through 8: ordinary-first
-queries returned an ordinary top-level result, while value-table-first queries
-reached Spanner's top-level value-table restriction. Wrapping a
-value-table-first operation in an ordinary outer `SELECT` made it executable.
-This is a documentation/runtime divergence for the recorded Omni image, not a
-managed Cloud Spanner contract.[^runtime-observation]
+On the pinned Spanner Omni image with optimizer versions 1 through 8, all six
+combinations of `UNION`, `INTERSECT`, and `EXCEPT` with `ALL` or `DISTINCT`
+returned a regular top-level result with the regular table first. With the
+value table first, all six reached the restriction on top-level value tables.
+A separate outer `SELECT` wrapping a value-table-first `UNION ALL`
+succeeded.[^runtime-observation] These runtime observations apply only to the
+tested Omni image.
 
 ## Multiplicity semantics
 
@@ -386,7 +386,7 @@ and [planvocab expectation manifest](../../tools/spanner-query-plan-shape/testda
 - Equality behavior for every Spanner type, collation, and `NULL` combination
   was not exhaustively exercised by this probe family.
 
-[^spanner-query-syntax]: Cloud Spanner GoogleSQL query syntax.
+[^spanner-query-syntax]: Cloud Spanner GoogleSQL query syntax. The value-table rule was checked on 2026-12-19.
 [^spanner-operators]: Cloud Spanner GoogleSQL operators; retrieved 2026-08-11. The page omitted `IS [NOT] DISTINCT FROM` at that time.
 [^bigquery-operators]: BigQuery GoogleSQL `IS DISTINCT FROM` operator; retrieved 2026-08-11. This sibling product reference is not Spanner support evidence.
 [^googlesql-set-operation-resolver]: `google/googlesql` set-operation resolver at commit `1f8aa333f4d6353cd3a64471fc83121df72df3f7`; the source comment defines the first-input value-table rule.
