@@ -11,8 +11,8 @@ import (
 )
 
 // profileSampleSummary condenses the measured rounds of a scheduled capture,
-// for baseline and candidate separately. It is derived from the raw samples
-// alone, so a reader can recompute it from the report.
+// for baseline and candidate separately. Ranges also account for the run schedule
+// and whether the comparison used a replayed baseline.
 type profileSampleSummary struct {
 	MeasuredRounds int `json:"measured_rounds"`
 	// MetricsBasis states that the comparison's top-level baseline and
@@ -21,8 +21,9 @@ type profileSampleSummary struct {
 	MetricsBasis string             `json:"metrics_basis"`
 	Baseline     profileSideSummary `json:"baseline"`
 	Candidate    profileSideSummary `json:"candidate"`
-	// TimingOverlap compares the two sides' timing ranges.
-	TimingOverlap profileTimingOverlap `json:"timing_overlap"`
+	// TimingOverlapOmitted records a comparison excluded by the run schedule.
+	TimingOverlapOmitted string               `json:"timing_overlap_omitted,omitempty"`
+	TimingOverlap        profileTimingOverlap `json:"timing_overlap"`
 }
 
 const profileSummaryMetricsBasis = "top_level_metrics_first_measured_round_summary_all_measured_rounds"
@@ -48,13 +49,14 @@ const (
 	profileStabilityUnavailable  = "unavailable"
 )
 
-// profileSideSummary normalizes both timings to milliseconds. rows_scanned
-// is a count and is summarized separately from them. Per-scan seek counts
-// are not summarized.
+// profileSideSummary normalizes timings to milliseconds and summarizes
+// counts separately. Operator metrics remain attached to individual samples.
 type profileSideSummary struct {
-	ElapsedTimeMS profileStatSummary `json:"elapsed_time_ms"`
-	CPUTimeMS     profileStatSummary `json:"cpu_time_ms"`
-	RowsScanned   profileStatSummary `json:"rows_scanned"`
+	PlanNodeVariants *profilePlanVariants `json:"plan_node_variants,omitempty"`
+	QueryPlanCached  *profileCacheSummary `json:"query_plan_cached,omitempty"`
+	ElapsedTimeMS    profileStatSummary   `json:"elapsed_time_ms"`
+	CPUTimeMS        profileStatSummary   `json:"cpu_time_ms"`
+	RowsScanned      profileStatSummary   `json:"rows_scanned"`
 	// RowsScannedStability is "stable" when at least two samples are valid,
 	// none is missing or invalid, and all are equal; "varied" when they are
 	// complete but differ; "single_sample" for one complete valid sample;
@@ -63,14 +65,47 @@ type profileSideSummary struct {
 	RowsScannedStability string `json:"rows_scanned_stability"`
 	// DeletedRowsScanned summarizes query_stats.deleted_rows_scanned like
 	// rows_scanned; a capture that did not report it counts as missing.
-	DeletedRowsScanned profileStatSummary `json:"deleted_rows_scanned"`
+	DeletedRowsScanned   profileStatSummary          `json:"deleted_rows_scanned"`
+	QueryMetrics         *profileQueryMetricsSummary `json:"query_metrics,omitempty"`
+	ClientFirstRowTimeMS *profileStatSummary         `json:"client_first_row_time_ms,omitempty"`
+	ClientDrainTimeMS    *profileStatSummary         `json:"client_drain_time_ms,omitempty"`
+}
+
+// profileQueryMetricsSummary condenses optional query metrics. A field is
+// omitted when it was absent in every measured round.
+type profileQueryMetricsSummary struct {
+	TimeToFirstRowMS         *profileStatSummary  `json:"time_to_first_row_ms,omitempty"`
+	ServerQueueDelayMS       *profileStatSummary  `json:"server_queue_delay_ms,omitempty"`
+	LockingDelayMS           *profileStatSummary  `json:"locking_delay_ms,omitempty"`
+	ClientWaitTimeMS         *profileStatSummary  `json:"client_wait_time_ms,omitempty"`
+	FilesystemDelayMS        *profileStatSummary  `json:"filesystem_delay_ms,omitempty"`
+	RuntimeCreationTimeMS    *profileStatSummary  `json:"runtime_creation_time_ms,omitempty"`
+	QueryPlanCreationTimeMS  *profileStatSummary  `json:"query_plan_creation_time_ms,omitempty"`
+	MemoryPeakUsageBytes     *profileStatSummary  `json:"memory_peak_usage_bytes,omitempty"`
+	TotalMemoryPeakUsageByte *profileStatSummary  `json:"total_memory_peak_usage_byte,omitempty"`
+	DataBytesRead            *profileStatSummary  `json:"data_bytes_read,omitempty"`
+	BytesReturned            *profileStatSummary  `json:"bytes_returned,omitempty"`
+	RuntimeCached            *profileCacheSummary `json:"runtime_cached,omitempty"`
+}
+
+// Counts of whole observed plan-node projections, keyed by their digest.
+type profilePlanVariants struct {
+	Counts  map[string]int `json:"counts"`
+	Missing int            `json:"missing"`
+}
+
+type profileCacheSummary struct {
+	True    int `json:"true"`
+	False   int `json:"false"`
+	Missing int `json:"missing"`
 }
 
 // profileStatSummary counts each sample once: valid, missing (null in the
 // raw sample) or invalid (present but not in the accepted syntax). Missing
 // and invalid samples are never read as zero. min, median and max are exact
 // decimals over the valid samples and null when there are none; the median of
-// an even count is the mean of the two middle values.
+// an even count is the mean of the two middle values. P95 is descriptive,
+// using the nearest rank over the valid samples, and needs at least 20.
 type profileStatSummary struct {
 	Valid   int          `json:"valid"`
 	Missing int          `json:"missing"`
@@ -78,6 +113,7 @@ type profileStatSummary struct {
 	Min     *json.Number `json:"min"`
 	Median  *json.Number `json:"median"`
 	Max     *json.Number `json:"max"`
+	P95     *json.Number `json:"p95,omitempty"`
 }
 
 // Spanner reports query timings as decimal strings with a unit, for example
@@ -159,6 +195,10 @@ func summarizeProfileStat(samples []profileSample, value func(profileSample) *st
 		median.Add(median, values[n/2-1]).Quo(median, big.NewRat(2, 1))
 	}
 	s.Min, s.Median, s.Max = profileDecimal(values[0]), profileDecimal(median), profileDecimal(values[n-1])
+	if n >= 20 {
+		// ceil(0.95 * n) is n - floor(n / 20).
+		s.P95 = profileDecimal(values[n-n/20-1])
+	}
 	return s, profileStatRange{min: values[0], max: values[n-1], complete: s.Missing+s.Invalid == 0}
 }
 
@@ -190,6 +230,18 @@ func summarizeProfileSamples(samples []profileSample) *profileSampleSummary {
 	type sideRanges struct{ elapsed, cpu profileStatRange }
 	side := func(pick func(profileSample) profileMetrics) (profileSideSummary, sideRanges) {
 		var out profileSideSummary
+		v := &profilePlanVariants{Counts: map[string]int{}}
+		for _, s := range samples {
+			if id := pick(s).PlanNodesSHA256; id != "" {
+				v.Counts[id]++
+			} else {
+				v.Missing++
+			}
+		}
+		if len(v.Counts) > 0 {
+			out.PlanNodeVariants = v
+		}
+		out.QueryPlanCached = summarizeProfileCache(samples, func(s profileSample) *structpb.Value { return pick(s).QueryPlanCached })
 		var ranges sideRanges
 		var rows profileStatRange
 		out.ElapsedTimeMS, ranges.elapsed = summarizeProfileStat(samples, func(s profileSample) *structpb.Value { return pick(s).ElapsedTime }, profileDurationMS)
@@ -197,6 +249,32 @@ func summarizeProfileSamples(samples []profileSample) *profileSampleSummary {
 		out.RowsScanned, rows = summarizeProfileStat(samples, func(s profileSample) *structpb.Value { return pick(s).RowsScanned }, profileCount)
 		out.RowsScannedStability = profileRowsScannedStability(out.RowsScanned, rows)
 		out.DeletedRowsScanned, _ = summarizeProfileStat(samples, func(s profileSample) *structpb.Value { return pick(s).DeletedRowsScanned }, profileCount)
+		summarizeOptional := func(value func(profileMetrics) *structpb.Value, parse func(*structpb.Value) (*big.Rat, bool)) *profileStatSummary {
+			s, _ := summarizeProfileStat(samples, func(s profileSample) *structpb.Value { return value(pick(s)) }, parse)
+			if s.Missing == len(samples) {
+				return nil
+			}
+			return &s
+		}
+		out.ClientFirstRowTimeMS = summarizeOptional(func(m profileMetrics) *structpb.Value { return m.ClientFirstRowTime }, profileDurationMS)
+		out.ClientDrainTimeMS = summarizeOptional(func(m profileMetrics) *structpb.Value { return m.ClientDrainTime }, profileDurationMS)
+		query := profileQueryMetricsSummary{
+			TimeToFirstRowMS:         summarizeOptional(func(m profileMetrics) *structpb.Value { return m.TimeToFirstRow }, profileDurationMS),
+			ServerQueueDelayMS:       summarizeOptional(func(m profileMetrics) *structpb.Value { return m.ServerQueueDelay }, profileDurationMS),
+			LockingDelayMS:           summarizeOptional(func(m profileMetrics) *structpb.Value { return m.LockingDelay }, profileDurationMS),
+			ClientWaitTimeMS:         summarizeOptional(func(m profileMetrics) *structpb.Value { return m.ClientWaitTime }, profileDurationMS),
+			FilesystemDelayMS:        summarizeOptional(func(m profileMetrics) *structpb.Value { return m.FilesystemDelaySeconds }, profileDurationMS),
+			RuntimeCreationTimeMS:    summarizeOptional(func(m profileMetrics) *structpb.Value { return m.RuntimeCreationTime }, profileDurationMS),
+			QueryPlanCreationTimeMS:  summarizeOptional(func(m profileMetrics) *structpb.Value { return m.QueryPlanCreationTime }, profileDurationMS),
+			MemoryPeakUsageBytes:     summarizeOptional(func(m profileMetrics) *structpb.Value { return m.MemoryPeakUsageBytes }, profileCount),
+			TotalMemoryPeakUsageByte: summarizeOptional(func(m profileMetrics) *structpb.Value { return m.TotalMemoryPeakUsageByte }, profileCount),
+			DataBytesRead:            summarizeOptional(func(m profileMetrics) *structpb.Value { return m.DataBytesRead }, profileCount),
+			BytesReturned:            summarizeOptional(func(m profileMetrics) *structpb.Value { return m.BytesReturned }, profileCount),
+			RuntimeCached:            summarizeProfileCache(samples, func(s profileSample) *structpb.Value { return pick(s).RuntimeCached }),
+		}
+		if query != (profileQueryMetricsSummary{}) {
+			out.QueryMetrics = &query
+		}
 		return out, ranges
 	}
 	baseline, baselineRanges := side(func(s profileSample) profileMetrics { return s.Baseline })
@@ -211,6 +289,26 @@ func summarizeProfileSamples(samples []profileSample) *profileSampleSummary {
 			CPUTimeMS:     profileRangesOverlap(baselineRanges.cpu, candidateRanges.cpu),
 		},
 	}
+}
+
+func summarizeProfileCache(samples []profileSample, pick func(profileSample) *structpb.Value) *profileCacheSummary {
+	var out profileCacheSummary
+	for _, sample := range samples {
+		cache := pick(sample)
+		switch {
+		case cache.GetBoolValue() || cache.GetStringValue() == "true":
+			out.True++
+		case cache.GetKind() != nil:
+			// Raw summaries retain only boolean cache flags and their string equivalents.
+			out.False++
+		default:
+			out.Missing++
+		}
+	}
+	if out.Missing == len(samples) {
+		return nil
+	}
+	return &out
 }
 
 // profileDecimal renders a terminating decimal exactly, without an exponent.

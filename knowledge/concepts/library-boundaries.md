@@ -26,7 +26,7 @@ sources:
 
 Make query analysis, verification and code generation independently usable.
 Retire each original command once its replacement works for its callers.
-This local preview includes the Go operations below, a unified command, and six
+This local preview includes the Go operations below, a unified command, and eight
 independent skills. The original commands and root Go API remain available
 during migration, while workload expansion, runtime ownership, and command
 configuration remain private. See the [current architecture](analyzer-framework.md) and
@@ -64,6 +64,7 @@ test it without recreating CLI policy. Import paths below are relative to
 | --- | --- | --- |
 | `plancontract/plan` | Normalize operators, links, and access paths from `*spannerpb.QueryPlan` and optional scan targets, preserving unresolved references. | No CEL, SQL parser, renderer, or runtime. |
 | `profile` | Summarize `*spannerpb.ResultSetStats`, keeping query totals, per-node counters, units, and missing values distinct. | No SQL, CEL, or connection. No claim of comparable workloads. |
+| [`txn`](../../txn/doc.go) | Inspect saved order/limit contests or compare rounds by layout, case, SQL and holder PROFILE mode. | Standard library only. No live transactions. |
 | `gocode` | Render a Go row declaration from `*spannerpb.StructType` and explicit options, returning source bytes. | No analyzer or file writes. Generated applications may use the Spanner client. |
 | `plancontract`, `plancontract/planvocab` | Evaluate structural contracts with optional write-count evidence. Inspect vocabulary independently. | Only evaluation needs CEL. Keep the existing module independent of root. |
 | `schema`, `ddl` | Query schema facts or construct them from Spanner GoogleSQL DDL, separating declared and observed views. | Keep memefish in the DDL adapter. |
@@ -187,7 +188,8 @@ flags and resolve relative paths from the same locations.
 | `spanner-query-gen config-schema`, `plan-report-schema`, `plan-contract-schema` | `spanalyzer schema config`, `spanalyzer schema plan-report`, `spanalyzer schema plan-contract` |
 
 An unknown flag exits with status 2 for `analyze`, `functions`,
-`schema inspect`, `plan inspect`, and `profile inspect`. Commands migrated from
+`schema inspect`, `plan inspect`, `profile inspect`, `txn inspect`, and
+`txn compare`, `txn measure` and `profile assess`. Commands migrated from
 `spanner-query-gen` keep exit status 1 for an unknown flag, so scripts should
 check for a nonzero status.
 
@@ -204,6 +206,23 @@ complete `v1alpha1` `PROFILE` capture as JSON without running SQL.
 measurements even when given a raw `QueryPlan`. A single capture cannot
 establish workload equivalence.
 
+To replay the saved [managed](https://github.com/apstndb/spanalyzer-research/blob/6c0d7f4fadb8f10486889ddc021eb231be31e0d8/knowledge/research/runtime-verification/evidence/managed-order-limit-20261206/observations.json)
+and [Omni](https://github.com/apstndb/spanalyzer-research/blob/6c0d7f4fadb8f10486889ddc021eb231be31e0d8/knowledge/research/runtime-verification/evidence/omni-order-limit-replay-20261206/observations.json)
+exports, save them as `managed.json` and `omni.json`.
+
+```sh
+spanalyzer txn inspect --input managed.json
+spanalyzer txn compare --baseline managed.json --candidate omni.json --check
+```
+
+Missing DML observations stay unknown. The comparison reports matching outcomes independently of the control checks. A reported control failure makes `--check` fail even if both inputs match. Older exports leave the control failure count null. Run `txn measure --rounds 3` only with permission for a disposable local Omni runtime and the two built-in synthetic layouts. Inspect `control_failures` and the exit code even when output was written. Transaction isolation and machine exclusivity are independent.
+
+See the [measurement guide](../../cmd/spanner-query-gen/README.md#assess-the-measurement-window) for the offline `spanalyzer profile assess` check.
+
+`--check` exits with status 1 for a missing round or a difference in comparable
+outcomes. A pending Commit records the probe's observation at the 550 ms checkpoint.
+Elapsed time alone cannot identify a lock holder.
+
 Keep the existing configuration filename, schema IDs, report versions,
 diagnostic IDs and target IDs independent of executable names. Leave survey,
 vocabulary and maintenance commands on their existing paths.
@@ -211,7 +230,7 @@ vocabulary and maintenance commands on their existing paths.
 ### One implementation during the transition
 
 The `cmd` module replaces the `cmd/spanner-query-gen` module, keeping the
-workspace at five modules. Keep `profile`, `gocode`, `schema`, `ddl`,
+workspace at five modules. Keep `profile`, `txn`, `gocode`, `schema`, `ddl`,
 `analyze` and `mutationcount` as packages in the root module. Keep
 `plancontract/plan` in the existing `plancontract` module. A package boundary
 controls compiled imports. A new module is justified by an independent

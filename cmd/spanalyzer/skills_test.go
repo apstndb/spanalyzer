@@ -90,3 +90,40 @@ func TestOfflineSkillExamples(t *testing.T) {
 		})
 	}
 }
+
+// The live steps need Docker. Supply saved inputs for the offline steps
+// and keep the test independent of an installed skill or agent session.
+func TestOfflineMeasurementSkills(t *testing.T) {
+	dir := t.TempDir()
+	save := func(name, contents string) string {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(contents), 0600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	export := save("capture.json", contest)
+	receipt := save("run.json", `{"status":"completed","started_at":"2026-01-01T00:00:00Z","wall_us":1000,
+		"environment":{"owned_runtime":true,"peak_fixtures":1},"fixture_jobs":1,
+		"runtime_startup_us":100,"runtime_close_us":50,"runtime_closed":true,
+		"fixtures":[{"ordinal":1,"status":"completed","start_us":100,"wall_us":800,
+		"databases":[{"role":"capture","open_and_seed_us":10,"opened":true,"close_us":20,"closed":true}]}]}`)
+	for _, tc := range []struct {
+		skill, example string
+		args           []string
+		want           string
+	}{
+		{"spanalyzer-txn", `txn inspect --input "$baseline"`, []string{"txn", "inspect", "--input", export}, `"rounds":1`},
+		{"spanalyzer-txn", `txn compare --baseline "$baseline" --candidate "$candidate" --check`, []string{"txn", "compare", "--baseline", export, "--candidate", export, "--check"}, `"match":true`},
+		{"spanalyzer-experiment", `profile assess --measurement "$out/run.json"`, []string{"profile", "assess", "--measurement", receipt}, `"isolation":"runtime_only"`},
+	} {
+		content, err := os.ReadFile(filepath.Join("../..", "skills", tc.skill, "SKILL.md"))
+		if err != nil || !strings.Contains(string(content), "go run ./cmd/spanalyzer "+tc.example) {
+			t.Fatalf("check %s: %s (%v)", tc.skill, tc.example, err)
+		}
+		code, out, diag := invoke("", tc.args...)
+		if code != 0 || diag != "" || !json.Valid([]byte(out)) || !strings.Contains(out, tc.want) {
+			t.Fatalf("%s: %d %s %s", tc.example, code, out, diag)
+		}
+	}
+}

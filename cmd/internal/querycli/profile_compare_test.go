@@ -236,3 +236,49 @@ func TestProfileCompareCacheIsNotExecutionEvidence(t *testing.T) {
 		t.Fatalf("PLAN with cache metadata was accepted: %v", err)
 	}
 }
+
+func TestProfileMetricsFromOmniFixtures(t *testing.T) {
+	path := profileFixture("select_base")
+	var inspected, stderr bytes.Buffer
+	if code := Inspect("profile", []string{"--input", path}, bytes.NewReader(nil), &inspected, &stderr); code != 0 {
+		t.Fatalf("inspect exited %d: %s", code, &stderr)
+	}
+	compared, err := runProfileCompareJSON(t, path, profileFixture("select_renamed"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	comparedMetrics, err := json.Marshal(compared.Baseline)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, output := range [][]byte{inspected.Bytes(), comparedMetrics} {
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal(output, &fields); err != nil {
+			t.Fatal(err)
+		}
+		for k, want := range map[string]string{
+			"time_to_first_row": `"1.65 msecs"`, "server_queue_delay": `"0 msecs"`,
+			"locking_delay": `"0 msecs"`, "filesystem_delay_seconds": `"0 msecs"`,
+			"runtime_creation_time": `"0.12 msecs"`, "query_plan_creation_time": `"1.37 msecs"`,
+			"memory_peak_usage_bytes": `"27"`, "total_memory_peak_usage_byte": `"27"`,
+			"data_bytes_read": `"0"`, "bytes_returned": `"30"`, "remote_server_calls": `"0/0"`,
+		} {
+			if got := string(fields[k]); got != want {
+				t.Errorf("%s: got %q, want %q", k, got, want)
+			}
+		}
+		for _, k := range []string{"runtime_cached", "client_wait_time", "batch_counts", "query_text", "sql", "bindings"} {
+			if _, ok := fields[k]; ok {
+				t.Errorf("unexpected %s in metrics: %s", k, output)
+			}
+		}
+	}
+	zero, err := runProfileCompareJSON(t, profileFixture("update_zero_base"), profileFixture("update_zero_index"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := zero.Baseline; m.RuntimeCached.GetStringValue() != "true" || m.BytesReturned.GetStringValue() != "0" ||
+		m.TimeToFirstRow != nil {
+		t.Fatalf("zero-row fixture metrics: %+v", m)
+	}
+}

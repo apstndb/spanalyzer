@@ -457,6 +457,7 @@ func executeProfileWorkload(ctx context.Context, targets [2]profileCaptureTarget
 			// runs, so their ranges are not compared.
 			if comparison.SampleSummary != nil {
 				comparison.SampleSummary.TimingOverlap = profileTimingOverlap{}
+				comparison.SampleSummary.TimingOverlapOmitted = "reused_baseline"
 			}
 		}
 		report.Comparisons = append(report.Comparisons, comparison)
@@ -607,6 +608,8 @@ func captureReadProfile(ctx context.Context, tx *spanner.ReadOnlyTransaction, pa
 		executed = execution
 	}
 	mode := spannerpb.ExecuteSqlRequest_PROFILE
+	start := time.Now()
+	var first *structpb.Value
 	iter := tx.QueryWithOptions(ctx, spanner.Statement{SQL: executed, Params: pair.params}, spanner.QueryOptions{Mode: &mode, Options: options})
 	defer iter.Stop()
 	var rows []*structpb.ListValue
@@ -618,17 +621,21 @@ func captureReadProfile(ctx context.Context, tx *spanner.ReadOnlyTransaction, pa
 		if err != nil {
 			return nil, err
 		}
+		if first == nil {
+			first = clientDuration(time.Since(start))
+		}
 		values := make([]*structpb.Value, row.Size())
 		for i := range values {
 			values[i] = row.ColumnValue(i)
 		}
 		rows = append(rows, &structpb.ListValue{Values: values})
 	}
+	drain := clientDuration(time.Since(start))
 	stats, err := structpb.NewStruct(iter.QueryStats)
 	if err != nil {
 		return nil, fmt.Errorf("encode PROFILE statistics: %w", err)
 	}
-	return loaded(profilecheck.Validate(&profilecheck.Decoded{
+	p, err := loaded(profilecheck.Validate(&profilecheck.Decoded{
 		Capture: profilecheck.Capture{
 			Version: "v1alpha1", CaseID: pair.CaseID, SQL: sql, ExecutionSQL: execution, Mode: "PROFILE",
 			Complete: true, Bindings: pair.Bindings,
@@ -639,4 +646,9 @@ func captureReadProfile(ctx context.Context, tx *spanner.ReadOnlyTransaction, pa
 			Stats:    &spannerpb.ResultSetStats{QueryPlan: iter.QueryPlan, QueryStats: stats},
 		},
 	}))
+	if err == nil {
+		p.clientFirst = first
+		p.clientDrain = drain
+	}
+	return p, err
 }

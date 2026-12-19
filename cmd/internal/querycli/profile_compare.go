@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
 
@@ -43,6 +44,7 @@ type profileScanAccess struct {
 }
 
 type profileMetrics struct {
+	PlanNodesSHA256    string          `json:"plan_nodes_sha256,omitempty"`
 	SQLSHA256          string          `json:"sql_sha256"`
 	ExecutionSQLSHA256 string          `json:"execution_sql_sha256,omitempty"`
 	RowsScanned        *structpb.Value `json:"rows_scanned"`
@@ -57,6 +59,10 @@ type profileMetrics struct {
 	// the package, empty.
 	OptimizerVersion           *structpb.Value `json:"optimizer_version"`
 	OptimizerStatisticsPackage *structpb.Value `json:"optimizer_statistics_package"`
+	profile.QueryMetrics
+	ClientFirstRowTime *structpb.Value      `json:"client_first_row_time,omitempty"`
+	ClientDrainTime    *structpb.Value      `json:"client_drain_time,omitempty"`
+	BatchCounts        []profile.BatchCount `json:"batch_counts,omitempty"`
 	// RowsReturnedReceipt is set for returning DML: "consistent" when
 	// queryStats.rows_returned equals the returned rows, "reported_zero" when
 	// it is 0 although rows were returned, and "absent" without the field.
@@ -115,6 +121,7 @@ func (c profileComparison) MarshalJSON() ([]byte, error) {
 
 type loadedProfile struct {
 	*profilecheck.Decoded
+	clientFirst, clientDrain *structpb.Value
 	// scanTargets supplies schema facts for access paths on a live capture.
 	scanTargets []plancontract.ScanTarget
 }
@@ -159,6 +166,8 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 	runtimeTargets := fs.String("runtime-targets", "", "with --fixture, runtime target registry file for the cold-started Omni; default uses pins bundled with this binary")
 	warmup := fs.Int("warmup", 0, "unreported warmup rounds per --capture pair")
 	repeat := fs.Int("repeat", 1, "measured rounds per --capture pair; even rounds run the candidate first")
+	var measurement measurementFlags
+	measurement.bind(fs)
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
@@ -167,6 +176,9 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 	}
 	if fs.NArg() > 0 {
 		return fmt.Errorf("unexpected positional arguments: %v", fs.Args())
+	}
+	if err := measurement.validate(fs, len(fixtures), len(candidateDDLs), *database != "" && *capture != ""); err != nil {
+		return err
 	}
 	// The flag checks below only need whether a fixture was given.
 	fixture := ""
@@ -235,7 +247,6 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 		if *warmup != 0 || *repeat != 1 {
 			schedule = &profileSchedule{Warmup: *warmup, Repeat: *repeat, Order: profileAlternatingOrder}
 		}
-		var report profileBatchComparison
 		var err error
 		var optimizer profileOptimizerRequest
 		if fixture != "" || strings.TrimSpace(*database) != "" {
@@ -267,31 +278,22 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 		}
 		deps := defaultProfileSeededDeps()
 		deps.OmniTag = *omniTag
-		if len(fixtures) > 1 {
-			prepare := prepareSeededFixtureRun(seededOptions, deps)
-			if *baselineDDL != "" {
-				prepare = prepareSchemaFixtureRun(pairOptions, candidateDDLs, deps)
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+		defer stop()
+		m := newProfileMeasurement(measurement, len(fixtures))
+		deps.measurement = m
+		report, err := m.capture(measurement.out, func() (any, error) {
+			if len(fixtures) > 0 {
+				prepare := prepareSeededFixtureRun(seededOptions, deps)
+				if *baselineDDL != "" {
+					prepare = prepareSchemaFixtureRun(pairOptions, candidateDDLs, deps)
+				}
+				return captureProfileFixtureMatrix(ctx, deps, *runtimeTargets, fixtures, prepare)
 			}
-			matrix, err := captureProfileFixtureMatrix(context.Background(), deps, *runtimeTargets, fixtures, prepare)
-			if err != nil {
-				return err
-			}
-			return enc.Encode(matrix)
-		}
-		switch {
-		case *baselineDDL != "":
-			pairReport, err := captureSchemaProfileComparisons(context.Background(), pairOptions, candidateDDLs, deps)
-			if err != nil {
-				return err
-			}
-			return enc.Encode(pairReport)
-		case fixture != "":
-			report, err = captureSeededProfiles(context.Background(), seededOptions, deps)
-		default:
-			report, err = captureAndCompareProfiles(context.Background(), profileDatabaseOptions{
+			return captureAndCompareProfiles(ctx, profileDatabaseOptions{
 				Database: *database, WorkloadPath: *capture, Extraction: extraction, Schedule: schedule, Optimizer: optimizer, RollbackDML: *rollbackDML, ScanDDLPath: *scanDDL,
 			}, defaultProfileDatabaseDeps())
-		}
+		})
 		if err != nil {
 			return err
 		}
@@ -369,6 +371,9 @@ func compareProfiles(a, b *loadedProfile) (profileComparison, error) {
 func (p *loadedProfile) metrics() profileMetrics {
 	summary := profile.Summarize(p.Result.GetStats())
 	m := profileMetrics{
+		PlanNodesSHA256:            summary.PlanNodesSHA256,
+		ClientFirstRowTime:         p.clientFirst,
+		ClientDrainTime:            p.clientDrain,
 		SQLSHA256:                  planReportDigest(p.Capture.SQL),
 		RowsScanned:                summary.RowsScanned,
 		QueryPlanCached:            summary.QueryPlanCached,
@@ -377,6 +382,8 @@ func (p *loadedProfile) metrics() profileMetrics {
 		ElapsedTime:                summary.ElapsedTime,
 		OptimizerVersion:           summary.OptimizerVersion,
 		OptimizerStatisticsPackage: summary.OptimizerStatisticsPackage,
+		QueryMetrics:               summary.QueryMetrics,
+		BatchCounts:                summary.BatchCounts,
 		RowsReturnedReceipt:        p.RowsReturned,
 		Scans:                      make([]profileScanMetrics, len(summary.Scans)),
 		HashJoins:                  summary.HashJoins,

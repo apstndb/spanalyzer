@@ -1,0 +1,11 @@
+{
+  "version": "v1alpha1",
+  "pairs": [
+    {
+      "case_id": "range",
+      "bindings": {},
+      "baseline_sql": "SELECT Id, Seq, Payload FROM Samples@{FORCE_INDEX=_BASE_TABLE} WHERE Seq>990 ORDER BY Id",
+      "candidate_sql": "SELECT Id, Seq, Payload FROM Samples@{FORCE_INDEX=SamplesBySeq} WHERE Seq>990 ORDER BY Id"
+    }
+  ]
+}

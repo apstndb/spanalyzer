@@ -44,3 +44,7 @@ run it only with authorization for those writes. Match the operation, schema, in
 and initial row state when comparing with CommitStats, and preserve any disagreement
 between measured and modeled counts. See the [mutation-count
 workflow](https://github.com/apstndb/spanalyzer/blob/main/cmd/spanner-query-gen/README.md#runnable-mutation-count-workflow).
+
+Keep the cost of maintaining an index separate from a writer waiting to commit. Switch to
+`spanalyzer-txn` for the controlled contention fixture. Report committed mutation units
+separately from latency, CPU, memory, and rolled-back DML observations.
