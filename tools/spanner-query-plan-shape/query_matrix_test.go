@@ -2227,6 +2227,42 @@ func TestExpandOptimizerVersionMatrixUsesStatementHints(t *testing.T) {
 	}
 }
 
+func TestLoadQueriesScanAndIndexHintMatrix(t *testing.T) {
+	queries, err := loadQueries("hint_matrix", nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byLabel := make(map[string]string, len(queries))
+	for _, q := range queries {
+		if _, exists := byLabel[q.Label]; exists {
+			t.Fatalf("duplicate label %s", q.Label)
+		}
+		byLabel[q.Label] = q.SQL
+	}
+	const method = "@{SCAN_METHOD=BATCH_NO_COLUMNAR}"
+	if sql := byLabel["hint-matrix/statement/scan_method_batch_no_columnar"]; !strings.HasPrefix(sql, method+"\nSELECT") {
+		t.Errorf("statement scan method: %q", sql)
+	}
+	if sql := byLabel["hint-matrix/table/scan_method_batch_no_columnar"]; !strings.Contains(sql, "FROM Singers"+method+" AS s") {
+		t.Errorf("table scan method: %q", sql)
+	}
+
+	const index = "@{FORCE_INDEX=SingersByLastName}"
+	for _, stmt := range []string{"default", "base_table"} {
+		for _, left := range []string{"default", "index"} {
+			for _, right := range []string{"default", "index"} {
+				key := "hint-matrix/force_index/" + stmt + "/left_" + left + "/right_" + right
+				sql := byLabel[key]
+				if sql == "" || strings.HasPrefix(sql, "@{FORCE_INDEX=_BASE_TABLE}") != (stmt == "base_table") ||
+					strings.Contains(sql, "FROM Singers"+index+" AS a") != (left == "index") ||
+					strings.Contains(sql, "JOIN Singers"+index+" AS b") != (right == "index") {
+					t.Errorf("%s: unexpected hint placement in %q", key, sql)
+				}
+			}
+		}
+	}
+}
+
 func TestLoadQueriesStatementHintQueryMatrix(t *testing.T) {
 	queries, err := loadQueries("statement_hint_query_matrix", nil, nil)
 	if err != nil {
@@ -2236,10 +2272,13 @@ func TestLoadQueriesStatementHintQueryMatrix(t *testing.T) {
 	if gotLen := len(queries); gotLen != wantLen {
 		t.Fatalf("len(loadQueries(\"statement_hint_query_matrix\")) = %d, want %d", gotLen, wantLen)
 	}
+	var sawBatchNoColumnar bool
 	var sawMultiAssignment bool
 	var sawOptimizerReplacement bool
 	for _, query := range queries {
 		switch query.Label {
+		case "statement-hint-query-matrix/scan_method_batch_no_columnar/execution-plans/join":
+			sawBatchNoColumnar = strings.HasPrefix(query.SQL, "@{SCAN_METHOD=BATCH_NO_COLUMNAR}\n")
 		case "statement-hint-query-matrix/hash_join_build_left/execution-plans/join":
 			sawMultiAssignment = true
 			if !strings.HasPrefix(query.SQL, "@{JOIN_METHOD=HASH_JOIN, HASH_JOIN_BUILD_SIDE=BUILD_LEFT}\n") {
@@ -2254,6 +2293,9 @@ func TestLoadQueriesStatementHintQueryMatrix(t *testing.T) {
 				t.Fatalf("optimizer replacement query retained old optimizer version: %q", query.SQL)
 			}
 		}
+	}
+	if !sawBatchNoColumnar {
+		t.Fatal("statement hint query matrix missing BATCH_NO_COLUMNAR")
 	}
 	if !sawMultiAssignment {
 		t.Fatal("statement hint query matrix missing hash_join_build_left/execution-plans/join")

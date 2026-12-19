@@ -41,6 +41,7 @@
       "tools/spanner-query-plan-shape/gql_set_propagation_test.go",
       "tools/spanner-query-plan-shape/gql_surface_cases.go",
       "tools/spanner-query-plan-shape/gql_surface_omni_test.go",
+      "tools/spanner-query-plan-shape/hint_matrix_omni_test.go",
       "tools/spanner-query-plan-shape/hint_position_cases.go",
       "tools/spanner-query-plan-shape/hint_position_combination_cases.go",
       "tools/spanner-query-plan-shape/hint_position_integration_test.go",
@@ -173,7 +174,7 @@
       },
       {
         "path": "plancontract/planvocab/catalog_source.json",
-        "sha256": "76f179e698e359a152015094e68bf4801fde914849419e606fec7453e1b49ca9"
+        "sha256": "4a979655f524bc73f05cf6fff2b90ae57380bc4b135c462e806e4d4a6bc1f2fe"
       },
       {
         "path": "plancontract/planvocab/research_sources.json",
@@ -245,7 +246,7 @@
       },
       {
         "path": "tools/spanner-query-plan-shape/docs_cases.go",
-        "sha256": "1b7e6509ba06ff763464f8e858e78c33e445a83ee201362f3c8cf74cab0a2125"
+        "sha256": "4113b2d299e847d200ff919bfb1efbc372112ce699fd71603521abb14cfaa59f"
       },
       {
         "path": "tools/spanner-query-plan-shape/expectation_manifest_contract_test.go",
@@ -314,6 +315,10 @@
       {
         "path": "tools/spanner-query-plan-shape/gql_surface_omni_test.go",
         "sha256": "a32b9a78a27e790e62e70ab0dad7011fa4af54eddedcb898732bfe7079274bb7"
+      },
+      {
+        "path": "tools/spanner-query-plan-shape/hint_matrix_omni_test.go",
+        "sha256": "0ac0192aaf1f0dc701579e70d01b2b86c245754b9e533671f56992974b3fb4f1"
       },
       {
         "path": "tools/spanner-query-plan-shape/hint_position_cases.go",

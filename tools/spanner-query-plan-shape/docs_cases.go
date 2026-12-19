@@ -695,6 +695,8 @@ func documentedStatementHintVariants() []statementHintVariant {
 		{Label: "scan_method_row", Assignments: []string{"SCAN_METHOD=ROW"}},
 		{Label: "scan_method_columnar", Assignments: []string{"SCAN_METHOD=COLUMNAR"}},
 		{Label: "scan_method_no_columnar", Assignments: []string{"SCAN_METHOD=NO_COLUMNAR"}},
+		// Also try this documented table hint in statement position.
+		{Label: "scan_method_batch_no_columnar", Assignments: []string{"SCAN_METHOD=BATCH_NO_COLUMNAR"}},
 		{Label: "execution_method_batch", Assignments: []string{"EXECUTION_METHOD=BATCH"}},
 		{Label: "execution_method_row", Assignments: []string{"EXECUTION_METHOD=ROW"}},
 		{Label: "use_unenforced_foreign_key_true", Assignments: []string{"USE_UNENFORCED_FOREIGN_KEY=TRUE"}},
@@ -947,6 +949,7 @@ func buildHintMatrixQueries() []queryCase {
 	var out []queryCase
 	out = append(out, buildStatementHintMatrixQueries()...)
 	out = append(out, buildTableHintMatrixQueries()...)
+	out = append(out, buildForceIndexAliasQueries()...)
 	out = append(out, buildGroupHintMatrixQueries()...)
 	out = append(out, buildGraphHintMatrixQueries()...)
 	return out
@@ -969,6 +972,7 @@ func buildStatementHintMatrixQueries() []queryCase {
 			{Label: "scan_method_row", Fields: map[string]string{"SQL": "SCAN_METHOD=ROW", "Query": "scan"}},
 			{Label: "scan_method_columnar", Fields: map[string]string{"SQL": "SCAN_METHOD=COLUMNAR", "Query": "scan"}},
 			{Label: "scan_method_no_columnar", Fields: map[string]string{"SQL": "SCAN_METHOD=NO_COLUMNAR", "Query": "scan"}},
+			{Label: "scan_method_batch_no_columnar", Fields: map[string]string{"SQL": "SCAN_METHOD=BATCH_NO_COLUMNAR", "Query": "scan"}},
 			{Label: "execution_method_batch", Fields: map[string]string{"SQL": "EXECUTION_METHOD=BATCH", "Query": "scan"}},
 			{Label: "execution_method_row", Fields: map[string]string{"SQL": "EXECUTION_METHOD=ROW", "Query": "scan"}},
 			{Label: "use_unenforced_foreign_key_true", Fields: map[string]string{"SQL": "USE_UNENFORCED_FOREIGN_KEY=TRUE", "Query": "join"}},
@@ -1003,6 +1007,7 @@ func buildTableHintMatrixQueries() []queryCase {
 			{Label: "scan_method_row", Fields: map[string]string{"Table": "Singers", "Hint": "SCAN_METHOD=ROW", "Query": "last_name"}},
 			{Label: "scan_method_columnar", Fields: map[string]string{"Table": "Singers", "Hint": "SCAN_METHOD=COLUMNAR", "Query": "last_name"}},
 			{Label: "scan_method_no_columnar", Fields: map[string]string{"Table": "Singers", "Hint": "SCAN_METHOD=NO_COLUMNAR", "Query": "last_name"}},
+			{Label: "scan_method_batch_no_columnar", Fields: map[string]string{"Table": "Singers", "Hint": "SCAN_METHOD=BATCH_NO_COLUMNAR", "Query": "last_name"}},
 			{Label: "index_strategy_force_index_union", Fields: map[string]string{"Table": "Singers", "Hint": "INDEX_STRATEGY=FORCE_INDEX_UNION", "Query": "index_union"}},
 			{Label: "seekable_key_size_zero", Fields: map[string]string{"Table": "Albums", "Hint": "SEEKABLE_KEY_SIZE=0, FORCE_INDEX=_BASE_TABLE", "Query": "album_pk"}},
 			{Label: "seekable_key_size_one", Fields: map[string]string{"Table": "Albums", "Hint": "SEEKABLE_KEY_SIZE=1, FORCE_INDEX=_BASE_TABLE", "Query": "album_pk"}},
@@ -1028,6 +1033,33 @@ FROM {{.Hint.Table}}@{ {{- .Hint.Hint -}} } AS s
 WHERE s.SingerId = 1 AND s.AlbumId = 1
 {{- end }}
 `, hintAxis)
+}
+
+// Join on a non-unique column so both table references matter even when
+// their predicates are equal. Each override applies to just one reference.
+func buildForceIndexAliasQueries() []queryCase {
+	statement := queryMatrixAxis{
+		Name: "Statement",
+		Values: []queryMatrixAxisValue{
+			{Label: "default", Fields: map[string]string{"SQL": ""}},
+			{Label: "base_table", Fields: map[string]string{"SQL": "@{FORCE_INDEX=_BASE_TABLE}"}},
+		},
+	}
+	table := func(alias string) queryMatrixAxis {
+		return queryMatrixAxis{
+			Name: alias,
+			Values: []queryMatrixAxisValue{
+				{Label: strings.ToLower(alias) + "_default", Fields: map[string]string{"SQL": ""}},
+				{Label: strings.ToLower(alias) + "_index", Fields: map[string]string{"SQL": "@{FORCE_INDEX=SingersByLastName}"}},
+			},
+		}
+	}
+	return buildQueryMatrixCases("hint-matrix/force_index", `{{.Statement.SQL}}
+SELECT a.SingerId AS LeftId, b.SingerId AS RightId, a.FirstName
+FROM Singers{{.Left.SQL}} AS a
+JOIN Singers{{.Right.SQL}} AS b ON a.LastName = b.LastName
+WHERE a.LastName = 'Smith'
+`, statement, table("Left"), table("Right"))
 }
 
 func buildGroupHintMatrixQueries() []queryCase {
