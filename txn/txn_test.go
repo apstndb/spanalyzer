@@ -60,7 +60,16 @@ func TestControlReports(t *testing.T) {
 	if err != nil || c.Baseline.ControlFailures != nil || c.Candidate.ControlFailures == nil || *c.Candidate.ControlFailures != 0 {
 		t.Fatal(c, err)
 	}
-	for _, invalid := range []string{fixture, fixture + `,"control_failures":null`, fixture + failure + failure, fixture + `,"CONTROL_FAILURES":[]`, fixture + `,"control_failures":[null]`} {
+	for _, invalid := range []string{
+		fixture,
+		`"fixture":"songs-order-limit-v2"`,
+		`"fixture":"other"`,
+		`"fixture":"  ","control_failures":[]`,
+		fixture + `,"control_failures":null`,
+		fixture + failure + failure,
+		fixture + `,"CONTROL_FAILURES":[]`,
+		fixture + `,"control_failures":[null]`,
+	} {
 		if _, err := txn.Inspect(attach(invalid)); err == nil {
 			t.Fatalf("accepted %s", invalid)
 		}

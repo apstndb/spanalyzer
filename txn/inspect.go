@@ -15,6 +15,7 @@ import (
 
 // Inspect parses an order/limit observation export with a top-level contests
 // object. It reads the original rounds, ignoring prior aggregate counts.
+// Exports naming a measurement fixture must include its control_failures list.
 func Inspect(data []byte) (Report, error) {
 	var envelope, contests object
 	if !utf8.Valid(data) || json.Unmarshal(data, &envelope) != nil {
@@ -34,15 +35,19 @@ func Inspect(data []byte) (Report, error) {
 		return Report{}, err
 	}
 	var fixture string
-	if err := measurement.optional("fixture", &fixture); err != nil {
-		return Report{}, err
+	_, hasFixture := measurement["fixture"]
+	if hasFixture {
+		if err := measurement.read(field{"fixture", &fixture}); err != nil || strings.TrimSpace(fixture) == "" {
+			return Report{}, errors.New("invalid fixture")
+		}
 	}
 	for k := range measurement {
 		if strings.EqualFold(k, "fixture") || (k != "control_failures" && strings.EqualFold(k, "control_failures")) {
 			return Report{}, errors.New("ambiguous fixture or control failures field")
 		}
 	}
-	if _, present := measurement["control_failures"]; present || fixture == "songs-order-limit-v1alpha" {
+	// A new fixture name must not silently opt into legacy behavior.
+	if _, present := measurement["control_failures"]; present || hasFixture {
 		var failures []object
 		if err := measurement.read(field{"control_failures", &failures}); err != nil {
 			return Report{}, err

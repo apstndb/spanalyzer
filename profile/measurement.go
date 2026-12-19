@@ -47,8 +47,10 @@ type Environment struct {
 	CPUQuotaMilli    *int64 `json:"cpu_quota_milli"`
 	MemoryLimitBytes *int64 `json:"memory_limit_bytes"`
 	// Deltas or maxima within this window. A missing counter is not zero.
-	ThrottledUS      *int64 `json:"throttled_us"`
-	OOMKills         *int64 `json:"oom_kills"`
+	ThrottledUS *int64 `json:"throttled_us"`
+	OOMKills    *int64 `json:"oom_kills"`
+	// PeakSwapBytes includes pages already swapped out at window start.
+	// A positive peak is a signal even if no new pages were swapped out.
 	PeakSwapBytes    *int64 `json:"peak_swap_bytes"`
 	MemoryHighEvents *int64 `json:"memory_high_events"`
 	MemoryMaxEvents  *int64 `json:"memory_max_events"`
@@ -57,8 +59,9 @@ type Environment struct {
 	MemorySomeUS *int64 `json:"memory_some_us,omitempty"`
 }
 
-// Assessment keeps fixture sharing, machine exclusivity and pressure
-// independent. An isolated machine can still throttle its only workload.
+// Assessment reports isolation and pressure separately. Isolation requires
+// known budgets and complete core counters. Their values can still show
+// pressure on a machine dedicated to a single workload.
 type Assessment struct {
 	Isolation string   `json:"isolation"`
 	Pressure  string   `json:"pressure"`

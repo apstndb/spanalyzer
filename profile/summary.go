@@ -13,6 +13,7 @@ import (
 // Summary keeps query-level statistics separate from individual operators.
 // Each metric preserves its reported scalar type and units. A nil value means
 // that no usable measurement was supplied. Zero is a measurement.
+// JSON omits absent QueryMetrics fields and empty BatchCounts.
 type Summary struct {
 	PlanNodesSHA256 string          `json:"plan_nodes_sha256,omitempty"`
 	RowsScanned     *structpb.Value `json:"rows_scanned"`
