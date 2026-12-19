@@ -52,7 +52,7 @@ reject_deps() {
 denied='^(github.com/(goccy/(go-googlesql|googlesqlwasm2go)|google/cel-go|apstndb/(spanemuboost|spannerplan)|testcontainers|moby|docker)(/|$)|cloud.google.com/go/spanner$)'
 reject_deps ./ddl ./mutationcount ./profile/compare
 denied="$denied|^github.com/cloudspannerecosystem/memefish(/|$)"
-reject_deps ./schema ./internal/workload ./gocode ./profile ./plancontract/plan ./plancontract/planvocab
+reject_deps ./schema ./internal/workload ./gocode ./profile ./txn ./plancontract/plan ./plancontract/planvocab
 survey_deps=$(cd survey && GOWORK=off go list -deps ./infoschem)
 if printf '%s\n' "$survey_deps" | grep -E '^github.com/cloudspannerecosystem/memefish(/|$)'; then
   echo "Import survey/canonicalddl for DDL classification" >&2
