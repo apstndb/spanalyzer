@@ -1281,7 +1281,11 @@ metrics and all measured rounds as the basis for the summary. [Spanner ResultSet
 A backend-omitted `seek_count` remains `null` in the raw scan metrics.
 Only `rows_scanned` has a stability field.
 
-Keep client timings separate from server statistics. For a `SELECT`, record time to first row (when present) and time through row consumption, including materialization. For DML, measure `ExecuteSql` separately from `Commit` and rollback. Optional summaries include nearest-rank `p95` at `20` valid samples as a display threshold. Check `plan_nodes_sha256`, effective optimizer settings, and cache states on each sample. That digest covers ordered plan nodes including scalar text with execution statistics removed and plan-level advice excluded, yet identical digests can still hide different runtime work.
+Keep client timings separate from server statistics. For a `SELECT`, the client clock starts just before `QueryWithOptions` and records time to first row (when present) and time through row consumption, including materialization. Both client timings can include read-only transaction setup on the first read. Setup can be part of the query or use a separate `BeginTransaction` RPC. When both sides share a transaction, the default `--warmup 0` can charge setup to the first side alone. Use `--warmup 1` or more to exclude initial setup from warm-read measurements. Warmup does not guarantee a particular cache state.
+
+For DML, measure `ExecuteSql` separately from `Commit` and rollback.
+
+Optional summaries show nearest-rank `p95` with at least `20` valid samples. Check `plan_nodes_sha256`, effective optimizer settings, and cache states on each sample. That digest covers ordered plan nodes including scalar text with execution statistics removed and plan-level advice excluded, and identical digests can still hide different runtime work.
 
 ### Capture a seeded workload on Omni
 
@@ -1713,7 +1717,7 @@ A standalone `schema_matrix` reports `work.runtimes: 1`.
 
 #### Choose how to run the fixtures
 
-Use `--measurement-purpose` with `work` (default), `correctness`, `performance`, or `contention` to record intent. Only live captures accept it. A live measurement records elapsed time, status, and environment. On an owned runtime, `runtime_startup_us` and `runtime_close_us` bound setup and teardown. Per-fixture `open_and_seed_us` combines opening the database with seeding, and `close_us` covers client and database cleanup. Because these durations can overlap, do not add them to estimate total wall time.
+Use `--measurement-purpose` with `work` (default), `correctness`, `performance`, or `contention` to record intent. Only live captures accept it. The recorded purpose is `work` both when the flag is omitted and when `work` is selected explicitly. A live measurement records elapsed time, status, and environment. On an owned runtime, `runtime_startup_us` and `runtime_close_us` bound setup and teardown. Per-fixture `open_and_seed_us` combines opening the database with seeding, and `close_us` covers client and database cleanup. Because these durations can overlap, do not add them to estimate total wall time.
 
 Start at `--fixture-jobs 1`, scaling up to `8` workers for multiple fixtures. Workers share one runtime, each fixture gets fresh databases, statements and candidates stay serial inside a fixture, and output stays in argument order. `performance` requires one worker and at most one candidate DDL. Runs with overlapping fixtures omit `timing_overlap` values and report `timing_overlap_omitted` as `concurrent_fixtures`. A reused baseline reports `reused_baseline`, and each distribution retains its own measurements.
 

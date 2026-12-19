@@ -116,6 +116,26 @@ func TestProfileFixtureParallelFailure(t *testing.T) {
 	})
 }
 
+func TestProfileRejectsUnrecognizedReportBeforeRecordingSuccess(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "status.json")
+	m := newProfileMeasurement(measurementFlags{purpose: "work"}, 0)
+	result, err := m.capture(path, func() (any, error) { return struct{}{}, nil })
+	if err == nil || result != nil {
+		t.Fatalf("unexpected result %v, error %v", result, err)
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var recorded profileMeasurement
+	if err := json.Unmarshal(b, &recorded); err != nil {
+		t.Fatal(err)
+	}
+	if recorded.Status != "failed" || recorded.TimingUse != "incomplete" {
+		t.Fatalf("unexpected measurement: %s", b)
+	}
+}
+
 func TestProfileFixtureTimeoutAndReceipt(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "status.json")

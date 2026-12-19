@@ -40,9 +40,11 @@ Use a fresh output path and local Docker. `txn measure` owns a pinned Omni conta
 two built-in synthetic layouts only (ascending indexing alone, or ascending and
 descending). It does not support arbitrary schemas.
 
-Each run requests `SERIALIZABLE` and `PESSIMISTIC`, executes `15` cases per layout, and
-accepts `1` through `3` rounds via `--rounds`. A control failure can still produce JSON
-and exit nonzero, so check the exit status, control failures, holder release, and commit
-offsets. A `Commit` still pending at the `550 ms` checkpoint does not prove which lock
-caused the delay. Keep DML timing, `Commit` timing, returned rows, and readback evidence
-separate. Never reinterpret a missing counter as zero.
+Each run requests `SERIALIZABLE` and `PESSIMISTIC`, executes `15` cases per layout,
+and accepts `1` through `3` rounds via `--rounds`. In `txn measure`, an RPC
+error, including an aborted `Commit`, stops the run without writing a partial capture.
+A completed run with a failed control writes JSON and exits nonzero. Check
+the exit status, control failures, holder release, and commit offsets. A `Commit` still
+pending at the `550 ms` checkpoint does not prove which lock caused the delay. Keep DML
+timing, `Commit` timing, returned rows, and readback evidence separate. Never
+reinterpret a missing counter as zero.

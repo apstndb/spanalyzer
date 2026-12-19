@@ -54,10 +54,17 @@ inspect `sample_summary`. Report the observed optimizer version, statistics pack
 backend, and bindings without disclosing sensitive values. See the [capture
 format](https://github.com/apstndb/spanalyzer/blob/main/cmd/spanner-query-gen/README.md#compare-captured-profile-results).
 
-Use `spanalyzer-experiment` to choose a live run and interpret its measurement scope, or
-switch to `spanalyzer-txn` when investigating lock contention. A constant `rows_scanned`
-total does not imply constant latency, CPU, or memory. Inspect plan node fingerprints
-across rounds, and distinguish plan cache from runtime cache. Client drain time runs from
-query submission through iterator completion, including row materialization, and empty
-results omit first-row timing. A DML sample records the `ExecuteSql` call separately from
-rollback and `Commit`.
+Use `spanalyzer-experiment` to choose a live run and interpret its measurement scope,
+or switch to `spanalyzer-txn` when investigating lock contention. A constant
+`rows_scanned` total does not imply constant latency, CPU, or memory. Inspect plan
+node fingerprints across rounds, and distinguish plan cache from runtime cache.
+
+For a `SELECT`, the client clock starts just before `QueryWithOptions`. Drain time
+includes row materialization through iterator completion. Empty results omit
+first-row timing. Both client timings can include read-only transaction setup on
+first use. With a shared transaction and the default `--warmup 0`, this can affect
+the first side alone. For warm reads, use `--warmup 1` or more and check cache state
+separately.
+
+Keep client timing separate from server timing. A DML sample records `ExecuteSql`
+separately from rollback and `Commit`.

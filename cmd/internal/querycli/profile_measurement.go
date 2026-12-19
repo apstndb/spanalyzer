@@ -153,6 +153,10 @@ func (m *profileMeasurement) capture(path string, run func() (any, error)) (any,
 	}
 	report, err := run()
 	m.WallUS = time.Since(m.start).Microseconds()
+	if err == nil {
+		// Accept the report shape before persisting a completed measurement.
+		report, err = m.attach(report)
+	}
 	m.Status = runStatus(err)
 	// A sibling can return context.Canceled before the failing fixture exits.
 	// Keep the primary failure visible regardless of argument order.
@@ -177,6 +181,10 @@ func (m *profileMeasurement) capture(path string, run func() (any, error)) (any,
 	if err != nil {
 		return nil, err
 	}
+	return report, nil
+}
+
+func (m *profileMeasurement) attach(report any) (any, error) {
 	switch r := report.(type) {
 	case profileBatchComparison:
 		r.Measurement = m
