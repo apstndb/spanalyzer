@@ -81,7 +81,11 @@ func inspect(kind, path string, stdin io.Reader, stdout io.Writer) error {
 	// operators available through the Go API and show the edges and scans here.
 	nodes := make([]operatorSummary, 0, len(ops))
 	for _, op := range ops {
-		nodes = append(nodes, operatorSummary{Index: op.Index, Name: op.DisplayName, Family: op.Family, Target: op.ScanTarget, SeekableKeySize: op.SeekableKeySize})
+		nodes = append(nodes, operatorSummary{
+			Index: op.Index, Name: op.DisplayName, Family: op.Family,
+			Target: op.ScanTarget, SeekableKeySize: op.SeekableKeySize,
+			ScanMethod: op.ScanMethod, ScanFormat: op.ScanFormat,
+		})
 	}
 	return encoder.Encode(struct {
 		Digest    string              `json:"operator_tree_digest"`
@@ -98,6 +102,8 @@ type operatorSummary struct {
 	Family          string `json:"family"`
 	Target          string `json:"scan_target,omitempty"`
 	SeekableKeySize string `json:"seekable_key_size,omitempty"`
+	ScanMethod      string `json:"scan_method,omitempty"`
+	ScanFormat      string `json:"scan_format,omitempty"`
 }
 
 // Use strict protobuf JSON decoding after identifying the envelope. A malformed
