@@ -3,7 +3,6 @@ package mutationcount
 import (
 	"fmt"
 	"math"
-	"reflect"
 	"slices"
 	"strings"
 )
@@ -196,6 +195,9 @@ func estimateMutationCount(s *mutationCountSchemaModel, op mutationCountOperatio
 	case "bounds", "row-image":
 		if strategy == "row-image" {
 			r.Assumptions = append(r.Assumptions, "supplied old-row assertions; experimental index-delta model, not a database read")
+			if (op.Kind == "update" || op.Kind == "upsert") && len(s.Indexes[strings.ToLower(op.Table)]) > 0 {
+				r.Assumptions = append(r.Assumptions, "When applicable, UNIQUE index and floating-point comparison rules come from Spanner Omni only and are unverified on managed Spanner.")
+			}
 		}
 		if op.Kind == "delete" || op.Kind == "delete_range" {
 			if op.Channel == "dml" {
@@ -330,8 +332,9 @@ func estimateMutationCount(s *mutationCountSchemaModel, op mutationCountOperatio
 						}
 					}
 				}
+				write := indexWrite{table: t, old: old, after: after, touched: touched, replace: op.Kind == "replace"}
 				for _, i := range s.Indexes[strings.ToLower(op.Table)] {
-					effect := mutationIndexWriteCost(i, present, old, after, touched, strategy)
+					effect := write.cost(i, present, strategy, s.DeclaredIndexUnique)
 					if present && (op.Kind == "update" || op.Kind == "upsert") {
 						for _, col := range i.Stored {
 							key := strings.ToLower(col)
@@ -527,26 +530,33 @@ func mutationBaseWriteCost(t *mutationCountTableModel, op mutationCountOperation
 	return mutationUncertain(base, &hi)
 }
 
-func mutationIndexWriteCost(i Index, present bool, old, after map[string]interface{}, touched map[string]bool, strategy string) Interval {
+type indexWrite struct {
+	table      *mutationCountTableModel
+	old, after map[string]interface{}
+	touched    map[string]bool
+	replace    bool
+}
+
+func (w indexWrite) cost(i Index, present bool, strategy string, declarations map[string]bool) Interval {
 	insert := int64(1 + len(i.Stored))
-	newPresence := mutationIndexMembership(i, after)
+	newPresence := mutationIndexMembership(i, w.after)
 	if !present {
 		return mutationMultiply(newPresence, mutationFixed(insert))
 	}
 	keyTouched := i.PredicateUnknown
 	storedTouched := int64(0)
 	for _, k := range i.Keys {
-		keyTouched = keyTouched || touched[strings.ToLower(k)]
+		keyTouched = keyTouched || w.touched[strings.ToLower(k)]
 	}
 	for _, k := range i.Stored {
-		if touched[strings.ToLower(k)] {
+		if w.touched[strings.ToLower(k)] {
 			storedTouched++
 		}
 	}
 	if !keyTouched && storedTouched == 0 {
 		return mutationFixed(0)
 	}
-	if strategy != "row-image" {
+	if strategy != "row-image" || i.PredicateUnknown {
 		if !keyTouched {
 			if !i.NullFiltered && !i.PredicateUnknown {
 				return mutationFixed(1 + storedTouched)
@@ -557,57 +567,97 @@ func mutationIndexWriteCost(i Index, present bool, old, after map[string]interfa
 		hi := int64(1) + insert
 		return mutationUncertain(0, &hi)
 	}
-	oldPresence := mutationIndexMembership(i, old)
-	keySame := !keyTouched
-	keyKnown := !keyTouched
-	if keyTouched {
-		keySame = true
-		keyKnown = true
-		for _, k := range i.Keys {
-			a, oa := old[strings.ToLower(k)]
-			b, ob := after[strings.ToLower(k)]
-			if !oa || !ob {
-				keyKnown = false
-				continue
-			}
-			if !reflect.DeepEqual(a, b) {
-				keySame = false
-				keyKnown = true
-				break
-			}
-		}
+	oldPresence := mutationIndexMembership(i, w.old)
+	if !keyTouched {
+		// Stored-only updates charge the touched cells even when their values
+		// are unchanged. Index membership stays fixed for these writes.
+		return mutationMultiply(oldPresence, mutationFixed(1+storedTouched))
 	}
-	var outcomes []int64
+	// REPLACE deletes the old entry and inserts the new one even when
+	// the replacement supplies identical values.
+	if w.replace {
+		return mutationAdd(oldPresence, mutationMultiply(newPresence, mutationFixed(insert)))
+	}
+	unique, known := declarations[i.Name]
+	if i.ObservedUnique != nil {
+		unique, known = *i.ObservedUnique, true
+	}
+	existing := w.existingEntry(i, unique)
+	if !known {
+		// An ambiguous DDL name leaves both maintenance rules possible.
+		existing = mutationUnion(existing, w.existingEntry(i, true))
+	}
+	var costs []Interval
 	for before := oldPresence.Lower; before <= mutationValueOr(oldPresence.Upper, 1); before++ {
 		for next := newPresence.Lower; next <= mutationValueOr(newPresence.Upper, 1); next++ {
-			switch {
-			case before == 0 && next == 0:
-				outcomes = append(outcomes, 0)
-			case before == 0:
-				outcomes = append(outcomes, insert)
-			case next == 0:
-				outcomes = append(outcomes, 1)
-			default:
-				if !keyKnown || keySame {
-					v := int64(0)
-					if storedTouched > 0 {
-						v = 1 + storedTouched
-					}
-					outcomes = append(outcomes, v)
-				}
-				if !keyKnown || !keySame {
-					outcomes = append(outcomes, 1+insert)
-				}
+			if before == 1 && next == 1 {
+				costs = append(costs, existing)
+			} else {
+				costs = append(costs, mutationFixed(before+next*insert))
 			}
 		}
 	}
-	lo, hi := outcomes[0], outcomes[0]
-	for _, v := range outcomes {
-		lo = min(lo, v)
-		hi = max(hi, v)
+	result := costs[0]
+	for _, cost := range costs[1:] {
+		result = mutationUnion(result, cost)
+	}
+	return result
+}
+
+// When the write names a key, compare both keys and stored values. With
+// unchanged keys, a non-unique index replaces a changed entry in full.
+// UNIQUE controls on Omni instead charged one plus the changed stored cells.
+func (w indexWrite) existingEntry(i Index, unique bool) Interval {
+	rewrite := int64(2 + len(i.Stored))
+	keyChanges := w.changes(i.Keys)
+	if keyChanges.Lower > 0 {
+		return mutationFixed(rewrite)
+	}
+	stored := w.changes(i.Stored)
+	cost := func(n int64) int64 {
+		switch {
+		case n == 0:
+			return 0
+		case unique:
+			return 1 + n
+		default:
+			return rewrite
+		}
+	}
+	hi := rewrite
+	if keyChanges.exact() {
+		hi = cost(*stored.Upper)
+	}
+	return mutationUncertain(cost(stored.Lower), &hi)
+}
+
+// Untouched columns retain their old values. Every touched column with a
+// missing value can change independently of the known changes.
+func (w indexWrite) changes(columns []string) Interval {
+	var lo, hi int64
+	for _, name := range columns {
+		key := strings.ToLower(name)
+		if !w.touched[key] {
+			continue
+		}
+		a, beforeOK := w.old[key]
+		b, afterOK := w.after[key]
+		column, _ := w.table.Table.Column(name)
+		if !beforeOK || !afterOK || column == nil || column.Type == nil {
+			hi++
+			continue
+		}
+		same, known := equalIndexValue(column.Type, a, b, false)
+		if !known {
+			hi++
+		} else if !same {
+			lo++
+			hi++
+		}
 	}
 	return mutationUncertain(lo, &hi)
 }
+
 func mutationIndexMembership(i Index, values map[string]interface{}) Interval {
 	if i.PredicateUnknown {
 		hi := int64(1)

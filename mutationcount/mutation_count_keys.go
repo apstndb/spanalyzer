@@ -43,11 +43,7 @@ func mutationDMLPredicateKey(where *ast.Where) map[string]interface{} {
 	return key
 }
 
-// mutationStageKeysDisjoint proves nonoverlap of the base-row keys across
-// stages. FK/interleave effects, queues, and schema history remain
-// outside this proof, even when the explicitly written row keys differ. The
-// second result marks repeated DML keys on tables shared by the two stages.
-func mutationStageKeysDisjoint(s *mutationCountSchemaModel, dml, buffered []mutationCountOperation, related map[string]bool) (disjoint, repeatedDML bool) {
+func mutationIsolatedTables(s *mutationCountSchemaModel) map[string]bool {
 	isolated := map[string]bool{}
 	for name, table := range s.Tables {
 		isolated[name] = !table.Queue && table.Parent == "" && len(table.Unknown) == 0
@@ -61,6 +57,14 @@ func mutationStageKeysDisjoint(s *mutationCountSchemaModel, dml, buffered []muta
 		isolated[strings.ToLower(fk.Table)] = false
 		isolated[strings.ToLower(fk.Referenced)] = false
 	}
+	return isolated
+}
+
+// mutationStageKeysDisjoint proves nonoverlap of the base-row keys across
+// stages. FK/interleave effects, queues, and schema history remain
+// outside this proof, even when the explicitly written row keys differ. The
+// second result marks repeated DML keys on tables shared by the two stages.
+func mutationStageKeysDisjoint(s *mutationCountSchemaModel, dml, buffered []mutationCountOperation, related, isolated map[string]bool) (disjoint, repeatedDML bool) {
 	keys := map[string]map[string]bool{}
 	for _, op := range buffered {
 		name := strings.ToLower(op.Table)
@@ -131,4 +135,86 @@ func mutationStagePrimaryKey(s *mutationCountSchemaModel, op mutationCountOperat
 	}
 	encoded, err := json.Marshal(key)
 	return string(encoded), err == nil
+}
+
+// mutationSameRowUpdates checks the narrower case in which every statement
+// and buffered write updates one existing row. Verify the primary key from
+// the operations themselves, independently of the supplied old images.
+func mutationSameRowUpdates(s *mutationCountSchemaModel, dml, buffered []mutationCountOperation, isolated map[string]bool) bool {
+	name := strings.ToLower(dml[0].Table)
+	t := s.Tables[name]
+	if !isolated[name] || s.IndexSource != "ddl_declared_only" || len(t.Expressions) != 0 || len(t.OnUpdate) != 0 {
+		return false
+	}
+	for _, index := range s.Indexes[name] {
+		unique, known := s.DeclaredIndexUnique[index.Name]
+		if !known || unique || index.Managed || index.PredicateUnknown || index.Origin != "ddl" {
+			return false
+		}
+	}
+	key, ok := mutationStagePrimaryKey(s, dml[0])
+	if !ok {
+		return false
+	}
+	// Limit this refinement to literal assignments with comparable wire
+	// values. A missing old column differs from an explicitly supplied NULL.
+	image := mutationLowerMap(dml[0].Facts.Old)
+	for _, c := range t.Table.Columns {
+		k := strings.ToLower(c.Name)
+		if c.PrimaryKey {
+			// PredicateKey comes from "=". A NULL operand cannot prove
+			// that a DML statement matched a particular row.
+			value, known := buffered[0].Values[k]
+			if !known || value == nil {
+				return false
+			}
+			image[k] = value
+			continue
+		}
+		if c.Type == nil {
+			return false
+		}
+		switch c.Type.Code {
+		case spannerpb.TypeCode_INT64, spannerpb.TypeCode_STRING, spannerpb.TypeCode_BOOL:
+		default:
+			return false
+		}
+	}
+	for _, stage := range [][]mutationCountOperation{dml, buffered} {
+		for _, op := range stage {
+			if op.Kind != "update" || strings.ToLower(op.Table) != name || op.Facts.Exists == nil || !*op.Facts.Exists {
+				return false
+			}
+			if id, known := mutationStagePrimaryKey(s, op); !known || id != key {
+				return false
+			}
+			for _, c := range t.Table.Columns {
+				k := strings.ToLower(c.Name)
+				v, exists := op.Facts.Old[k]
+				if (!exists && !c.PrimaryKey) || (exists && v != image[k]) {
+					return false
+				}
+			}
+			// The old image advances after each DML statement. Every
+			// buffered fact describes the same post-DML, pre-commit row.
+			if op.Channel != "dml" {
+				if _, ok := mutationRowIdentity(s, op); !ok {
+					return false
+				}
+				continue
+			}
+			if op.Facts.Rows == nil || *op.Facts.Rows != 1 {
+				return false
+			}
+			for _, col := range op.Columns {
+				k := strings.ToLower(col)
+				v, known := op.Values[k]
+				if !known {
+					return false
+				}
+				image[k] = v
+			}
+		}
+	}
+	return true
 }

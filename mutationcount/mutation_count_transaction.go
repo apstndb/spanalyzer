@@ -26,6 +26,8 @@ type Transaction struct {
 // That rule requires DDL-declared global indexes without filtering or stored
 // columns, exact index effects, and no repeated DML keys on shared tables.
 // Other disjoint cases retain a zero lower bound.
+// Single-row UPDATEs can refine the total when the DML and buffered keys
+// provably match, both stages are exact and the asserted old images agree.
 // Related writes without a key proof keep an unknown combined interval. A
 // matching whole-transaction observation can refine the total,
 // never its individual parts. UPDATE/DELETE cardinality remains caller-supplied.
@@ -91,7 +93,8 @@ func analyzeMixedMutationCount(s *mutationCountSchemaModel, dml, buffered []muta
 		if !related[strings.ToLower(op.Table)] {
 			continue
 		}
-		disjoint, repeatedDML := mutationStageKeysDisjoint(s, dml, buffered, related)
+		isolated := mutationIsolatedTables(s)
+		disjoint, repeatedDML := mutationStageKeysDisjoint(s, dml, buffered, related, isolated)
 		if disjoint {
 			if a.Count.exact() && mutationMixedIndexEffectsAdditive(s, buffered, related, a.Results, repeatedDML) {
 				a.Reasons = append(a.Reasons, "mixed_stage_disjoint_primary_keys_exact_sum")
@@ -99,6 +102,10 @@ func analyzeMixedMutationCount(s *mutationCountSchemaModel, dml, buffered []muta
 				a.Count.Lower = 0
 				a.Reasons = append(a.Reasons, "mixed_stage_disjoint_primary_keys_upper_bound")
 			}
+		} else if strategy == "row-image" && a.Count.exact() && mutationSameRowUpdates(s, dml, buffered, isolated) {
+			// The buffered component already combines repeated updates by key.
+			// Never merge it with the last DML statement or add raw writes.
+			a.Reasons = append(a.Reasons, "mixed_stage_same_row_update_sum")
 		} else {
 			a.Count = mutationUncertain(0, nil)
 			a.BufferedCommit.Count = mutationUncertain(0, nil)
