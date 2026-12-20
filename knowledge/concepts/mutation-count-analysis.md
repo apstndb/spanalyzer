@@ -79,6 +79,29 @@ The table's total index count is therefore not a fixed coefficient for every
 update. DML additionally needs affected-row information; an old image alone
 does not supply an explicit cardinality assertion in the current API.
 
+When an update names a non-primary index key column, compare keys and stored
+values. On a non-unique index, a change replaces the entire entry. In the Omni
+`UNIQUE` controls, keeping the key unchanged charged 1 plus the number of
+changed stored columns, or 0 when none changed. Omitting every index key
+charges only when an existing entry has a stored column in the write,
+including writes of unchanged values. A Mutation API `REPLACE` counts removal
+of an old entry and insertion of a new one separately, even when their values
+match. For JSON values with different spellings, the estimate allows either
+outcome. These controls measure mutation counts.
+
+The `row-image` model treats `UNIQUE` index and floating-point comparison
+rules as experimental because they come from Spanner Omni alone. Managed
+Spanner matched the 1,024-update non-unique matrix without verifying those
+controls. Any exact count under those assumptions is conditional, and the
+broader schema bounds remain available. Absolute timestamps with recognized
+offsets compare by instant, while unknown zones keep both outcomes possible.
+
+For a mixed transaction, the model can sum exact component counts for point
+updates to the same isolated row with consistent old images. Supply the state immediately before each DML
+statement, then the same post-DML state for all buffered updates. Missing
+or inconsistent facts leave the combined upper bound open for overlapping
+writes. The DML and buffered quota checks remain separate.
+
 `IndexCatalog()` exposes the same validated index facts used by accounting.
 Observed physical names and managed flags remain distinct from inferred
 constraint selectors. Offline snapshots assert completeness and freshness for
