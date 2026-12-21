@@ -81,7 +81,15 @@ func TestIntegrationMutationCountFeedbackOnOmni(t *testing.T) {
 		t.Fatal(err)
 	}
 	runtime := querygenOmniRuntime(t)
-	report, err := buildPlanReportWithRuntime(t.Context(), config, plan, dir, planReportOptions{Backend: "omni", Format: reference.FormatCurrent, RenderMode: reference.RenderModePlan, Summary: true, MeasureMutationCounts: true, MutationInputs: inputs}, runtime)
+	report, err := buildPlanReportWithRuntime(t.Context(), config, plan, dir, planReportOptions{
+		Backend:               "omni",
+		DropCreatedDatabases:  querygenOmniAttached(),
+		Format:                reference.FormatCurrent,
+		RenderMode:            reference.RenderModePlan,
+		Summary:               true,
+		MeasureMutationCounts: true,
+		MutationInputs:        inputs,
+	}, runtime)
 	if err != nil {
 		t.Fatal(err)
 	}

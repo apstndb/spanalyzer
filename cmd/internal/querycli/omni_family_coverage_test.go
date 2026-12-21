@@ -174,9 +174,10 @@ func TestIntegrationPlanReportOperatorFamilyCoverageOnOmni(t *testing.T) {
 
 	runtime := querygenOmniRuntime(t)
 	report, err := buildPlanReportWithRuntime(t.Context(), config, plan, dir, planReportOptions{
-		Backend:    "omni",
-		Format:     reference.FormatCurrent,
-		RenderMode: reference.RenderModePlan,
+		Backend:              "omni",
+		DropCreatedDatabases: querygenOmniAttached(),
+		Format:               reference.FormatCurrent,
+		RenderMode:           reference.RenderModePlan,
 	}, runtime)
 	if err != nil {
 		t.Fatalf("buildPlanReportWithRuntime() error = %v", err)

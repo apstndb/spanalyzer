@@ -12,11 +12,15 @@ import (
 
 const querygenOmniImageEnv = "SPANALYZER_OMNI_IMAGE"
 
+func querygenOmniAttached() bool {
+	return spanemuboost.EndpointConfiguredForBackend(spanemuboost.BackendOmni)
+}
+
 // querygenOmniIntegrationRequireRuntime skips the Docker health check when
 // Omni integration tests attach to a long-lived spanemuboost serve endpoint.
 func querygenOmniIntegrationRequireRuntime(tb testing.TB) {
 	tb.Helper()
-	if spanemuboost.EndpointConfiguredForBackend(spanemuboost.BackendOmni) {
+	if querygenOmniAttached() {
 		return
 	}
 	querygenIntegrationRequireContainerRuntime(tb)
@@ -39,6 +43,12 @@ func querygenOmniRuntime(tb testing.TB) *spanemuboost.LazyRuntime {
 		}
 	}
 	options = append(options, spanemuboost.WithContainerImage(image))
+	if querygenOmniAttached() {
+		// SetupClients inherits forced teardown. Always use WithRandomDatabaseID
+		// with this helper so a fixed, shared database cannot be dropped.
+		// Plan reports override the policy per call via DropCreatedDatabases.
+		options = append(options, spanemuboost.ForceSchemaTeardown())
+	}
 	runtime, err := spanemuboost.NewLazyRuntimeFromEnvOrStart(spanemuboost.BackendOmni, options...)
 	if err != nil {
 		tb.Fatalf("NewLazyRuntimeFromEnvOrStart: %v", err)
