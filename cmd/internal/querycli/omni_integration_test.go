@@ -248,10 +248,11 @@ func TestIntegrationQueryCodegenGeneratedSpannerQueriesRunOnOmni(t *testing.T) {
 	})
 	t.Run("PlanReportUsesSharedOmniRuntime", func(t *testing.T) {
 		report, err := buildPlanReportWithRuntime(t.Context(), config, plan, baseDir, planReportOptions{
-			Backend:    "omni",
-			Format:     reference.FormatCurrent,
-			RenderMode: reference.RenderModePlan,
-			WrapWidth:  100,
+			Backend:              "omni",
+			DropCreatedDatabases: querygenOmniAttached(),
+			Format:               reference.FormatCurrent,
+			RenderMode:           reference.RenderModePlan,
+			WrapWidth:            100,
 		}, runtime)
 		if err != nil {
 			t.Fatalf("buildPlanReportWithRuntime() error = %v", err)

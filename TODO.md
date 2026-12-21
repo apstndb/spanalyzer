@@ -291,15 +291,12 @@ are out of scope.
 
 ## Dependencies And Infrastructure
 
-- [ ] **Decide how attached Omni integration tests should clean up their
-  random databases.** [Issue #30](https://github.com/apstndb/spanalyzer/issues/30)
-  also covered `plan-report`, which already retains databases by default and
-  supports [opt-in cleanup](cmd/spanner-query-gen/README.md#usage). The
-  generated-query, operator-family, scan-relationship, and plan-report
-  feedback tests still request random databases on a shared endpoint. The
-  [Omni SQL-choice test](cmd/internal/querycli/sql_choice_omni_test.go)
-  does so through its shared helper. Verify the chosen test policy after
-  success and failure, including continued access to a pre-existing database.
+- [x] **Clean up random databases created by attached Omni integration tests.** The
+  [regression](cmd/internal/querycli/omni_cleanup_test.go) checks cleanup after a
+  successful query and a query error while preserving the seed database.
+  [Issue #30](https://github.com/apstndb/spanalyzer/issues/30) also covers `plan-report`.
+  The CLI retains databases by default and supports
+  [opt-in cleanup](cmd/spanner-query-gen/README.md#usage).
 - [ ] **Consider surfacing testcontainers Docker-host discovery failures as
   errors instead of panics** (spanemuboost propagates the
   `rootless Docker not found` panic from `MustExtractDockerHost`; a wrapped
