@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/apstndb/spanalyzer/internal/catalogmodel"
-	"github.com/cloudspannerecosystem/memefish"
 	"github.com/cloudspannerecosystem/memefish/ast"
 	"github.com/cloudspannerecosystem/memefish/token"
 )
@@ -94,7 +93,7 @@ func modelFromCatalog(c *catalogmodel.Catalog, ddl, adapted string, queues map[t
 			}
 		}
 	}
-	ddls, err := memefish.ParseDDLs("schema.sql", adapted)
+	ddls, err := catalogmodel.ParseScript("schema.sql", adapted)
 	if err != nil {
 		return nil, err
 	}
@@ -145,10 +144,6 @@ func modelFromCatalog(c *catalogmodel.Catalog, ddl, adapted string, queues map[t
 					m.Unknown = append(m.Unknown, "identity_generation")
 				}
 			}
-			if n.Cluster != nil {
-				m.Parent = mutationPathName(n.Cluster.TableName)
-				m.Cascade = n.Cluster.Enforced && strings.Contains(string(n.Cluster.OnDelete), "CASCADE")
-			}
 			s.Tables[key] = m
 		case *ast.DropTable:
 			// A later CREATE can reuse this name with different defaults.
@@ -157,9 +152,12 @@ func modelFromCatalog(c *catalogmodel.Catalog, ddl, adapted string, queues map[t
 			// Applied below after all table declarations are available.
 		case *ast.CreateVectorIndex:
 		case *ast.AlterTable:
-			// The catalog has already applied FK additions and drops.
+			// Placement and FK facts come from the final catalog. TTL
+			// does not add a synchronous write to this commit.
 			switch n.TableAlteration.(type) {
-			case *ast.AddTableConstraint, *ast.DropConstraint:
+			case *ast.AddTableConstraint, *ast.DropConstraint,
+				*ast.AddRowDeletionPolicy, *ast.ReplaceRowDeletionPolicy, *ast.DropRowDeletionPolicy,
+				*ast.SetOnDelete, *ast.SetInterleaveIn:
 				continue
 			}
 			// A general ALTER history needs a full supplemental schema state
@@ -180,6 +178,10 @@ func modelFromCatalog(c *catalogmodel.Catalog, ddl, adapted string, queues map[t
 			s.Tables[key] = &mutationCountTableModel{Table: t, Unknown: []string{"alter_history_not_modeled"}}
 		} else if m.Table != t {
 			return nil, fmt.Errorf("ambiguous table spelling %q", name)
+		}
+		if placement := t.Interleave; placement != nil {
+			s.Tables[key].Parent = placement.Parent
+			s.Tables[key].Cascade = placement.Enforced && placement.DeleteAction == string(ast.OnDeleteCascade)
 		}
 		for _, fk := range t.ForeignKeys {
 			if fk.Name == "" {

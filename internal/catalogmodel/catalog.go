@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"cloud.google.com/go/spanner/apiv1/spannerpb"
-	"github.com/cloudspannerecosystem/memefish"
+	"github.com/apstndb/spanalyzer/schema"
 	"github.com/cloudspannerecosystem/memefish/ast"
 )
 
@@ -33,11 +33,13 @@ func (n ObjectName) String() string {
 }
 
 type Table struct {
-	Name        ObjectName
-	Columns     []*Column
-	PrimaryKey  []*KeyPart
-	ForeignKeys []ForeignKey
-	Synonyms    []string
+	Name              ObjectName
+	Columns           []*Column
+	PrimaryKey        []*KeyPart
+	ForeignKeys       []ForeignKey
+	Interleave        *schema.Interleave
+	RowDeletionPolicy *schema.RowDeletionPolicy
+	Synonyms          []string
 }
 
 type Index struct {
@@ -45,6 +47,7 @@ type Index struct {
 	TableName     ObjectName
 	Keys          []*KeyPart
 	StoredColumns []string
+	InterleaveIn  string
 	NullFiltered  bool
 	Unique        bool
 	PredicateSQL  string
@@ -204,7 +207,7 @@ func BuildForAnalysis(path, ddlSQL string) (*Catalog, error) {
 }
 
 func build(path, ddlSQL string, expressions bool) (*Catalog, error) {
-	ddls, err := memefish.ParseDDLs(path, ddlSQL)
+	ddls, err := ParseScript(path, ddlSQL)
 	if err != nil {
 		return nil, err
 	}
@@ -328,6 +331,12 @@ func (c *Catalog) applyCreateIndex(ddl *ast.CreateIndex, expressions bool) error
 		TableName:    ObjectNameFromPath(ddl.TableName),
 		Keys:         make([]*KeyPart, 0, len(ddl.Keys)),
 		NullFiltered: ddl.NullFiltered, Unique: ddl.Unique,
+	}
+	if ddl.InterleaveIn != nil {
+		index.InterleaveIn = ddl.InterleaveIn.TableName.Name
+		if err := checkParentSchema(index.TableName, index.InterleaveIn); err != nil {
+			return err
+		}
 	}
 	if ddl.Where != nil {
 		index.PredicateSQL = ddl.Where.Expr.SQL()
@@ -612,6 +621,20 @@ func (c *Catalog) applyCreateTable(ddl *ast.CreateTable) error {
 			}
 		}
 	}
+	if cluster := ddl.Cluster; cluster != nil {
+		parent := ObjectNameFromPath(cluster.TableName).String()
+		if err := checkParentSchema(name, parent); err != nil {
+			return err
+		}
+		table.Interleave = &schema.Interleave{
+			Parent: parent, Enforced: cluster.Enforced, DeleteAction: string(cluster.OnDelete),
+		}
+	}
+	if policy := ddl.RowDeletionPolicy; policy != nil {
+		if err := table.setRowDeletionPolicy(policy.RowDeletionPolicy, false); err != nil {
+			return err
+		}
+	}
 	c.Tables[name.String()] = table
 	return nil
 }
@@ -700,6 +723,24 @@ func (c *Catalog) applyAlterTable(ddl *ast.AlterTable) error {
 		return fmt.Errorf("table %s does not exist", name)
 	}
 	switch alt := ddl.TableAlteration.(type) {
+	case *ast.AddRowDeletionPolicy:
+		return table.setRowDeletionPolicy(alt.RowDeletionPolicy, false)
+	case *ast.ReplaceRowDeletionPolicy:
+		return table.setRowDeletionPolicy(alt.RowDeletionPolicy, true)
+	case *ast.DropRowDeletionPolicy:
+		if table.RowDeletionPolicy == nil {
+			return fmt.Errorf("table %s has no row deletion policy to drop", name)
+		}
+		table.RowDeletionPolicy = nil
+		return nil
+	case *ast.SetInterleaveIn:
+		return table.setInterleave(alt)
+	case *ast.SetOnDelete:
+		if table.Interleave == nil || !table.Interleave.Enforced {
+			return fmt.Errorf("table %s: SET ON DELETE requires INTERLEAVE IN PARENT", name)
+		}
+		table.Interleave.DeleteAction = string(alt.OnDelete)
+		return nil
 	case *ast.AddTableConstraint:
 		if fk, ok := alt.TableConstraint.Constraint.(*ast.ForeignKey); ok {
 			return table.addForeignKey(alt.TableConstraint, fk)
@@ -731,12 +772,28 @@ func (c *Catalog) applyAlterTable(ddl *ast.AlterTable) error {
 		if col.PrimaryKey {
 			return fmt.Errorf("cannot drop PRIMARY KEY column %s.%s", name, col.Name)
 		}
+		if policy := table.RowDeletionPolicy; policy != nil && strings.EqualFold(col.Name, policy.Column) {
+			return fmt.Errorf("cannot drop row deletion policy column %s.%s", name, col.Name)
+		}
 		table.Columns = append(table.Columns[:idx], table.Columns[idx+1:]...)
 		return nil
 	case *ast.AlterColumn:
 		col, _ := table.Column(alt.Name.Name)
 		if col == nil {
 			return fmt.Errorf("column %s.%s does not exist", name, alt.Name.Name)
+		}
+		if policy := table.RowDeletionPolicy; policy != nil && col.Name == policy.Column {
+			// Apply the alteration to a copy so a rejected type change
+			// also leaves a directly edited Catalog intact.
+			next := *col
+			if err := applyColumnAlteration(&next, alt.Alteration); err != nil {
+				return err
+			}
+			if next.Type.Code != spannerpb.TypeCode_TIMESTAMP {
+				return fmt.Errorf("table %s: row deletion policy requires %s to remain TIMESTAMP", name, col.Name)
+			}
+			*col = next
+			return nil
 		}
 		return applyColumnAlteration(col, alt.Alteration)
 	case *ast.AddSynonym:
@@ -774,6 +831,9 @@ func (c *Catalog) renameTable(oldKey string, newName ObjectName, addSynonym *ast
 		table.Name = newName
 		c.Tables[newKey] = table
 		for _, t := range c.Tables {
+			if t.Interleave != nil && strings.EqualFold(t.Interleave.Parent, oldKey) {
+				t.Interleave.Parent = newKey
+			}
 			for i, fk := range t.ForeignKeys {
 				if strings.EqualFold(fk.Referenced, oldKey) {
 					t.ForeignKeys[i].Referenced = newKey
@@ -781,6 +841,9 @@ func (c *Catalog) renameTable(oldKey string, newName ObjectName, addSynonym *ast
 			}
 		}
 		for _, index := range c.Indexes {
+			if strings.EqualFold(index.InterleaveIn, oldKey) {
+				index.InterleaveIn = newKey
+			}
 			if strings.EqualFold(index.TableName.String(), oldName.String()) {
 				index.TableName = newName
 			}

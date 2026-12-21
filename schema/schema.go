@@ -24,9 +24,36 @@ type Snapshot interface {
 
 // Table contains columns in declaration order and the declared key order.
 type Table struct {
-	Name       string
-	Columns    []Column
-	PrimaryKey []Key
+	Name              string
+	Columns           []Column
+	PrimaryKey        []Key
+	Interleave        *Interleave
+	RowDeletionPolicy *RowDeletionPolicy
+	ForeignKeys       []ForeignKey
+}
+
+// Interleave records placement and whether the PARENT keyword requires
+// parent rows. DeleteAction holds the explicit ON DELETE clause, if any.
+type Interleave struct {
+	Parent       string
+	Enforced     bool
+	DeleteAction string
+}
+
+// RowDeletionPolicy describes OLDER_THAN(Column, INTERVAL Days DAY).
+type RowDeletionPolicy struct {
+	Column string
+	Days   int64
+}
+
+// ForeignKey pairs Columns[i] with ReferenceColumns[i] on Referenced.
+// Name is empty for an unnamed constraint. DeleteAction is the explicit
+// ON DELETE clause, if present. A constraint does not identify an index.
+type ForeignKey struct {
+	Name, Referenced          string
+	Columns, ReferenceColumns []string
+	Enforced                  bool
+	DeleteAction              string
 }
 
 // Column describes the declared column. TOKENLIST has no Spanner wire type,
@@ -58,6 +85,7 @@ type Index struct {
 	Keys                 []Key
 	Implicit             []Key
 	StoredColumns        []string
+	InterleaveIn         string // Empty for a global index.
 }
 
 // ContainsColumns reports whether each named column occurs in the index,

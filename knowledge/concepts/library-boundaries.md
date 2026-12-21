@@ -78,6 +78,17 @@ snapshot from DDL, comparing captures, and modeling writes may parse SQL,
 without needing the GoogleSQL frontend or a running database. Among these APIs,
 only the statement analyzer needs that frontend.
 
+The detached `ddl.Parse` snapshot exposes `Interleave` (`Parent`, `Enforced`
+distinguishing `INTERLEAVE IN PARENT` from loose `INTERLEAVE IN`, and the
+explicit `DeleteAction` clause), `RowDeletionPolicy` (`Column` and `Days`), and
+`ForeignKeys` (ordered column pairs, enforcement, and an empty name when
+unnamed) on `schema.Table`. On `schema.Index`, `InterleaveIn` stays empty for a
+global regular index even on an interleaved child. Ordered DDL scripts reflect
+inline, `ADD`, `REPLACE`, and `DROP` row deletion policies alongside supported
+placement, foreign-key, and rename changes. A snapshot never proves data
+validity, transition enforceability, chosen access paths, physical index names,
+or actual background deletion times.
+
 For mutation estimates, call `AnalyzeMutations` with typed mutations or
 `AnalyzeDML` with ordered statements. Call `AnalyzeTransaction` for DML followed
 by buffered writes, and `NewFromDDL` for a schema with queues. Expression keys
