@@ -19,6 +19,7 @@ const profileFixtureMatrixBoundary = "Each fixture runs the workload in its own 
 // profileFixtureMatrixReport is the output of a repeated --fixture: one
 // report per fixture, in flag order, all captured on one owned runtime.
 type profileFixtureMatrixReport struct {
+	Extraction  *extractionEvidence `json:"extraction,omitempty"`
 	Measurement *profileMeasurement `json:"measurement,omitempty"`
 	Version     string              `json:"version"`
 	Mode        string              `json:"mode"`
@@ -108,7 +109,39 @@ func captureProfileFixtureMatrix(ctx context.Context, deps profileSeededDeps, ru
 			}
 		}
 	}
-	return profileFixtureMatrixReport{Version: "v1alpha1", Mode: profileFixtureMatrixMode, Runtime: &selected.Identity, RuntimeStarts: 1, ComparisonBoundary: profileFixtureMatrixBoundary, Fixtures: entries}, nil
+	matrix := profileFixtureMatrixReport{Version: "v1alpha1", Mode: profileFixtureMatrixMode, Runtime: &selected.Identity, RuntimeStarts: 1, ComparisonBoundary: profileFixtureMatrixBoundary, Fixtures: entries}
+	matrix.collectExtraction()
+	return matrix, nil
+}
+
+// Nested schema matrices already own their shared manifest. Wait for all
+// fixtures before moving it to the outermost envelope.
+func (m *profileFixtureMatrixReport) collectExtraction() {
+	var shared *extractionEvidence
+	for _, f := range m.Fixtures {
+		var current *extractionEvidence
+		switch r := f.Report.(type) {
+		case profileBatchComparison:
+			current = r.Extraction
+		case profileSchemaMatrixReport:
+			current = r.Extraction
+		}
+		if current == nil || (shared != nil && current != shared) {
+			return
+		}
+		shared = current
+	}
+	m.Extraction = shared
+	for i, f := range m.Fixtures {
+		switch r := f.Report.(type) {
+		case profileBatchComparison:
+			r.Extraction = nil
+			m.Fixtures[i].Report = r
+		case profileSchemaMatrixReport:
+			r.Extraction = nil
+			m.Fixtures[i].Report = r
+		}
+	}
 }
 
 func (m *profileMeasurement) runFixtures(parent context.Context, selected planReportRuntimeSelection, runs []profileFixtureRun) ([]profileFixtureMatrixEntry, error) {

@@ -206,6 +206,13 @@ complete `v1alpha1` `PROFILE` capture as JSON without running SQL.
 measurements even when given a raw `QueryPlan`. A single capture cannot
 establish workload equivalence.
 
+`spanalyzer plan inspect --input plan.json --ddl schema.sql` accepts one local
+GoogleSQL DDL file, and omitting `--ddl` leaves behavior unchanged. Known matching
+targets gain declared keys, stored columns, zero-based seek key positions, and the
+leading equality prefix. Unknown targets stay unknown, and the plan digest stays
+unchanged. The `scan_schema` field records `ddl_sha256` and `source:
+local_ddl_unverified`. No SQL executes, and no physical snapshot is read.
+
 To replay the saved [managed](https://github.com/apstndb/spanalyzer-research/blob/6c0d7f4fadb8f10486889ddc021eb231be31e0d8/knowledge/research/runtime-verification/evidence/managed-order-limit-20261206/observations.json)
 and [Omni](https://github.com/apstndb/spanalyzer-research/blob/6c0d7f4fadb8f10486889ddc021eb231be31e0d8/knowledge/research/runtime-verification/evidence/omni-order-limit-replay-20261206/observations.json)
 exports, save them as `managed.json` and `omni.json`.
