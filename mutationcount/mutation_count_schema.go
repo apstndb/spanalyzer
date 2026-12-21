@@ -38,7 +38,7 @@ type mutationCountTableModel struct {
 }
 
 // Index preserves declared or observed index facts and their origin.
-// Constraints are inferred unique-prefix aliases, not observed associations.
+// Constraints are aliases inferred from the key layout and FK column pairs.
 type Index struct {
 	Name             string   `json:"name" yaml:"name"`
 	Table            string   `json:"table" yaml:"table"`
@@ -286,33 +286,8 @@ func (s *mutationCountSchemaModel) withObservedIndexes(indexes []IndexObservatio
 			}
 		}
 	}
-	// Constraint selectors are semantic aliases, never guesses of the
-	// generated hexadecimal suffix. Both FK sides and sharing are retained.
 	for _, fk := range s.ForeignKeys {
-		if fk.Name == "<unnamed>" {
-			continue
-		}
-		for _, role := range []struct {
-			table   string
-			keys    []string
-			name    string
-			enabled bool
-		}{{fk.Table, fk.Columns, "referencing", fk.Enforced}, {fk.Referenced, fk.ReferenceColumns, "referenced", true}} {
-			if !role.enabled {
-				continue
-			}
-			key := strings.ToLower(role.table)
-			var candidates []int
-			for n, i := range clone.Indexes[key] {
-				if i.Managed && mutationPrefixEqual(i.Keys, role.keys) && (role.name != "referenced" || i.ObservedUnique != nil && *i.ObservedUnique) {
-					candidates = append(candidates, n)
-				}
-			}
-			if len(candidates) == 1 {
-				n := candidates[0]
-				clone.Indexes[key][n].Constraints = append(clone.Indexes[key][n].Constraints, fk.Name+":"+role.name)
-			}
-		}
+		clone.inferFKSelectors(fk)
 	}
 	return &clone, nil
 }

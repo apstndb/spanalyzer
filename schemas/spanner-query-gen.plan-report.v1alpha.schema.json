@@ -75,7 +75,7 @@
           ]
         },
         "inferred_constraint_selectors": {
-          "description": "Unique managed-index prefix associations, explicitly inferred rather than observed constraint bindings.",
+          "description": "FK selectors inferred from an unambiguous match between the managed index key and the paired FK columns.",
           "items": {
             "minLength": 1,
             "type": "string"

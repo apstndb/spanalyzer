@@ -29,7 +29,7 @@ var observedIndexDDL = []string{
 
 func observedBackingSnapshot() []spanalyzer.MutationCountIndexObservation {
 	return []spanalyzer.MutationCountIndexObservation{{
-		Table: "Records", Name: observedBackingIndex, Type: "INDEX", State: "READ_WRITE", Managed: true, Columns: []string{"Tag"},
+		Table: "Records", Name: observedBackingIndex, Type: "INDEX", State: "READ_WRITE", Managed: true, NullFiltered: true, Columns: []string{"Tag"},
 	}}
 }
 
