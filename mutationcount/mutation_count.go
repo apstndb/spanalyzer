@@ -345,8 +345,8 @@ func (a *Analyzer) analyze(ops []mutationCountOperation, inputSHA, scope string,
 
 // IndexCatalog returns independent copies of the reconciled regular-index
 // facts, ordered by table and index name. Generated names come only from an
-// observed snapshot; constraint selectors remain explicitly inferred from a
-// unique matching managed-index prefix, not from generated-name patterns.
+// observed snapshot. Constraint selectors require an unambiguous managed
+// key matching the FK pairs in the order of the referenced key.
 // The same facts can enrich query-plan scans without executing a write.
 func (a *Analyzer) IndexCatalog() []Index {
 	var indexes []Index

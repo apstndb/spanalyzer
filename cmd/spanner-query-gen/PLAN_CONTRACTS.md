@@ -901,10 +901,12 @@ tables and regular secondary indexes. The legacy key-count field also accepts
 observed regular-index keys. Supplemental fields `catalog_index_name`,
 `index_origin`, `managed` and `inferred_constraint_selectors` distinguish physical
 metadata from DDL declarations and inferred FK associations. The same reconciled
-index catalog feeds mutation accounting. Generated index names come from metadata;
-constraint selectors require a unique managed-key prefix and retain their inferred
-status. Ambiguous target aliases keep unknown facts. Missing facts are empty or
-null.
+index catalog feeds mutation accounting. Generated index names come from metadata.
+For composite foreign keys, the referenced primary key or observed unique
+managed index determines the column order. The analyzer maps that order to
+the child through the declared column pairs. A selector requires an
+unambiguous match on the complete key, uniqueness and NULL filtering.
+Ambiguous target aliases keep unknown facts. Missing facts are empty or null.
 
 The JSON and YAML report fields `effective_key_columns` and
 `effective_key_count` describe the scan key derived from the schema. For a

@@ -72,7 +72,7 @@ func planAccessPathJSONSchema() map[string]interface{} {
 	properties["catalog_index_name"] = stringSchema("Resolved physical index name; scan_target retains the backend spelling.")
 	properties["index_origin"] = enumSchema([]interface{}{"ddl", "observed_snapshot"}, "Source of regular-index catalog facts.")
 	properties["managed"] = boolSchema("Whether the observed regular index is managed by the backend.")
-	properties["inferred_constraint_selectors"] = stringListSchema("Unique managed-index prefix associations, explicitly inferred rather than observed constraint bindings.")
+	properties["inferred_constraint_selectors"] = stringListSchema("FK selectors inferred from an unambiguous match between the managed index key and the paired FK columns.")
 	return objectSchema(required, properties)
 }
 
