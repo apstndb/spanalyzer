@@ -28,7 +28,6 @@ import (
 	"github.com/apstndb/spanalyzer/plancontract"
 	"github.com/apstndb/spanemuboost"
 	"github.com/apstndb/spannerplan/plantree/reference"
-	"github.com/cloudspannerecosystem/memefish"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 )
@@ -1064,15 +1063,7 @@ func planReportDDLs(schema querygen.QueryCodegenSchema, baseDir string) ([]strin
 	if err != nil {
 		return nil, err
 	}
-	ddls, err := memefish.ParseDDLs(path, string(data))
-	if err != nil {
-		return nil, err
-	}
-	out := make([]string, 0, len(ddls))
-	for _, ddl := range ddls {
-		out = append(out, ddl.SQL())
-	}
-	return out, nil
+	return schemaStatements(path, string(data))
 }
 
 func planReportDDLDigest(schema querygen.QueryCodegenSchema, baseDir string) (string, error) {
