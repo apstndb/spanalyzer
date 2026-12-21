@@ -5,17 +5,13 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/apstndb/spanalyzer/schema"
 	"github.com/cloudspannerecosystem/memefish/ast"
 )
 
 // ForeignKey preserves the declared positional mapping. Name is empty for
 // an unnamed constraint. No generated constraint or index name is inferred.
-type ForeignKey struct {
-	Name, Referenced          string
-	Columns, ReferenceColumns []string
-	Enforced                  bool
-	DeleteAction              string
-}
+type ForeignKey = schema.ForeignKey
 
 func (t *Table) addForeignKey(tc *ast.TableConstraint, fk *ast.ForeignKey) error {
 	key := ForeignKey{

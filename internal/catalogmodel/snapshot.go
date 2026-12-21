@@ -113,6 +113,18 @@ func (d *snapshot) Table(name string) (schema.Table, bool) {
 		return schema.Table{}, false
 	}
 	table := schema.Table{Name: t.Name.String(), PrimaryKey: keys(t.PrimaryKey), Columns: make([]schema.Column, len(t.Columns))}
+	if t.Interleave != nil {
+		table.Interleave = new(*t.Interleave)
+	}
+	if t.RowDeletionPolicy != nil {
+		table.RowDeletionPolicy = new(*t.RowDeletionPolicy)
+	}
+	table.ForeignKeys = slices.Clone(t.ForeignKeys)
+	for i := range table.ForeignKeys {
+		fk := &table.ForeignKeys[i]
+		fk.Columns = slices.Clone(fk.Columns)
+		fk.ReferenceColumns = slices.Clone(fk.ReferenceColumns)
+	}
 	for i, c := range t.Columns {
 		col := schema.Column{Name: c.Name, NotNull: c.NotNull, Hidden: c.Hidden,
 			Tokenlist: c.Type.Tokenlist, Max: c.Type.Max,
@@ -138,7 +150,7 @@ func (d *snapshot) Index(name string) (schema.Index, bool) {
 		return schema.Index{}, false
 	}
 	t := findTable(d.catalog, x.TableName.String())
-	out := schema.Index{Name: x.Name.String(), Table: t.Name.String(), Unique: x.Unique, NullFiltered: x.NullFiltered, PredicateSQL: x.PredicateSQL,
+	out := schema.Index{Name: x.Name.String(), Table: t.Name.String(), Unique: x.Unique, NullFiltered: x.NullFiltered, PredicateSQL: x.PredicateSQL, InterleaveIn: x.InterleaveIn,
 		Keys: keys(x.Keys), StoredColumns: slices.Clone(x.StoredColumns)}
 	for _, pk := range keys(t.PrimaryKey) {
 		if !slices.ContainsFunc(out.Keys, func(k schema.Key) bool { return k.Name != "" && strings.EqualFold(k.Name, pk.Name) }) {
