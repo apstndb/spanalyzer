@@ -266,6 +266,47 @@ func (l sourceLocation) String() string {
 	return fmt.Sprintf("%q lines %d–%d", l.Source, l.Lines.Start, l.Lines.End)
 }
 
+// Use a delimiter longer than any run in the caller's text. Inline
+// labels and SQL blocks must not introduce Markdown from source files.
+func extractionTicks(s string, minimum int) string {
+	run := 0
+	for _, c := range s {
+		if c == '`' {
+			run++
+			minimum = max(minimum, run+1)
+		} else {
+			run = 0
+		}
+	}
+	return strings.Repeat("`", minimum)
+}
+
+func extractionCode(s string) string {
+	s = strings.NewReplacer("\r", `\r`, "\n", `\n`).Replace(s)
+	ticks := extractionTicks(s, 1)
+	// CommonMark removes one surrounding space when both ends have a
+	// space and at least one character is not a space.
+	padded := strings.HasPrefix(s, " ") && strings.HasSuffix(s, " ") && strings.Trim(s, " ") != ""
+	if padded || strings.HasPrefix(s, "`") || strings.HasSuffix(s, "`") {
+		s = " " + s + " "
+	}
+	return ticks + s + ticks
+}
+
+func (o sqlOrigin) markdownSource() string {
+	label := extractionCode(o.String())
+	if o.Symbol != "" {
+		label += " · " + extractionCode(o.Symbol)
+	}
+	if o.Permalink != "" {
+		// Validation pins HTTPS to a commit but a URL fragment can
+		// still contain Markdown delimiters.
+		dest := strings.NewReplacer("<", "%3C", ">", "%3E", "&", "&amp;").Replace(o.Permalink)
+		label += " · [source](<" + dest + ">)"
+	}
+	return label
+}
+
 func (m extractionEvidence) markdown(b *strings.Builder) {
 	b.WriteString("## Caller-declared SQL extraction\n\n")
 	fmt.Fprintf(b, "Manifest SHA-256: `%s`\n\n", m.ManifestSHA256)
@@ -274,26 +315,21 @@ func (m extractionEvidence) markdown(b *strings.Builder) {
 		if o.TemplateSHA256 != "" {
 			scope = " (SQL template)"
 		}
-		fmt.Fprintf(b, "    %q%s: %s, %s", o.TargetID, scope, o.Fidelity, o.sourceLocation)
-		if o.Symbol != "" {
-			fmt.Fprintf(b, " symbol=%q", o.Symbol)
-		}
+		fmt.Fprintf(b, "- %s%s (%s) · %s\n", extractionCode(o.TargetID), scope, o.Fidelity, o.markdownSource())
 		if o.Commit != "" {
-			fmt.Fprintf(b, " commit=%q", o.Commit)
-		}
-		if o.Permalink != "" {
-			fmt.Fprintf(b, " permalink=%q", o.Permalink)
-		}
-		if o.OriginalSQL != "" {
-			fmt.Fprintf(b, " original_sql=%q", o.OriginalSQL)
+			fmt.Fprintf(b, "  - Commit: %s\n", extractionCode(o.Commit))
 		}
 		if o.Reason != "" {
-			fmt.Fprintf(b, " (%q)", o.Reason)
+			fmt.Fprintf(b, "  - Reason: %s\n", extractionCode(o.Reason))
 		}
-		b.WriteByte('\n')
+		if o.OriginalSQL != "" {
+			sql := strings.ReplaceAll(strings.ReplaceAll(o.OriginalSQL, "\r\n", "\n"), "\r", "\n")
+			ticks := extractionTicks(sql, 3)
+			fmt.Fprintf(b, "  - Original SQL\n\n    %ssql\n    %s\n    %s\n", ticks, strings.ReplaceAll(sql, "\n", "\n    "), ticks)
+		}
 	}
 	for _, g := range m.Unanalysed {
-		fmt.Fprintf(b, "    Unanalysed: %s (%q)\n", g.sourceLocation, g.Reason)
+		fmt.Fprintf(b, "- Unanalysed: %s (%s)\n", extractionCode(g.String()), extractionCode(g.Reason))
 	}
 	b.WriteByte('\n')
 }

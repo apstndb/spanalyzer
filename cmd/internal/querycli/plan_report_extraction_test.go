@@ -55,6 +55,13 @@ queries:
 		if !strings.Contains(out.String(), planReportDigest(manifest)) {
 			t.Fatal("missing manifest digest")
 		}
+		if opts[len(opts)-1] == "markdown" {
+			const link = "[source](<https://example.org/repo/blob/0123456789abcdef0123456789abcdef01234567/pkg/store.go#L3>)"
+			start, target, ok := strings.Cut(out.String(), "## Q\n")
+			if !ok || !strings.Contains(start, link) || !strings.Contains(target, link) || !strings.Contains(target, "Repo.Select") || !strings.Contains(target, "pkg/store.go") || !strings.Contains(start, "```sql\n    SELECT dynamicProjection\n    ```") || strings.Contains(target, "dynamicProjection") {
+				t.Errorf("incorrect SQL source placement:\n%s", out.String())
+			}
+		}
 		if opts[len(opts)-1] == "json" {
 			var a, b map[string]json.RawMessage
 			if err := json.Unmarshal(bare.Bytes(), &a); err != nil {
@@ -209,7 +216,7 @@ queries:
 			if tt.ok {
 				var b strings.Builder
 				evidence.markdown(&b)
-				if !strings.Contains(b.String(), `"query/List" (SQL template)`) || evidence.Origins[0].SQLSHA256 != "" {
+				if !strings.Contains(b.String(), "`query/List` (SQL template)") || evidence.Origins[0].SQLSHA256 != "" {
 					t.Fatalf("expected template-scoped evidence, got %s", b.String())
 				}
 			}
@@ -233,5 +240,48 @@ queries:
 				t.Fatalf("expected the template and distinct variant to coexist: %v", err)
 			}
 		})
+	}
+}
+
+func TestExtractionMarkdownDelimiters(t *testing.T) {
+	const commit = "0123456789abcdef0123456789abcdef01234567"
+	o := sqlOrigin{
+		sourceLocation: sourceLocation{Source: "dir/a`.go"},
+		Symbol:         "`symbol`", TargetID: "query/Q", Commit: commit, Fidelity: "substituted",
+		Reason: "reason\n# fake", OriginalSQL: "SELECT 'x';\r\n```\r# fake",
+		Permalink: "https://example.org/" + commit + "/q#L4>)[more](<https://example.net",
+	}
+	bad := o
+	bad.Permalink += "\\"
+	if err := bad.validate(); err == nil {
+		t.Fatal("trailing backslash would escape the Markdown link terminator")
+	}
+	if err := o.validate(); err != nil {
+		t.Fatal(err)
+	}
+	e := extractionEvidence{extractionManifest: extractionManifest{Origins: []sqlOrigin{o}}}
+	var b strings.Builder
+	e.markdown(&b)
+	got := b.String()
+	for _, s := range []string{"`` `symbol` ``", "````sql\n    SELECT 'x';\n    ```\n    # fake\n    ````", "%3E)[more](%3C", "reason\\n# fake"} {
+		if !strings.Contains(got, s) {
+			t.Errorf("missing %q in %s", s, got)
+		}
+	}
+	if strings.Contains(got, "\n# fake") || strings.Contains(got, ">)[more](<") {
+		t.Error("unsafe Markdown from caller")
+	}
+}
+
+func TestExtractionMarkdownWhitespace(t *testing.T) {
+	for value, want := range map[string]string{
+		" padded ": "`  padded  `",
+		" one":     "` one`",
+		"  ":       "`  `",
+		"a`b":      "``a`b``",
+	} {
+		if got := extractionCode(value); got != want {
+			t.Errorf("code for %q = %q, want %q", value, got, want)
+		}
 	}
 }

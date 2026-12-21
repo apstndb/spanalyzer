@@ -209,3 +209,70 @@ func TestProfileReplayedTimingOverlapIsNull(t *testing.T) {
 		t.Fatalf("matrix_candidate = %s", receipt)
 	}
 }
+
+func TestProfileMatrixSharedExtraction(t *testing.T) {
+	evidence := &extractionEvidence{Attestation: "caller", ManifestSHA256: planReportDigest("workload"),
+		extractionManifest: extractionManifest{Version: "v1alpha1",
+			Origins:    []sqlOrigin{{TargetID: "query/Q", OriginalSQL: "SELECT 42"}},
+			Unanalysed: []sourceGap{{Reason: "unknown paths"}},
+		}}
+	check := func(t *testing.T, v any, count int, top bool) {
+		t.Helper()
+		b, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var outer struct {
+			Extraction *extractionEvidence `json:"extraction"`
+		}
+		if err := json.Unmarshal(b, &outer); err != nil {
+			t.Fatal(err)
+		}
+		if (outer.Extraction != nil) != top {
+			t.Errorf("outer extraction %v, want %t", outer.Extraction, top)
+		}
+		for _, token := range []string{`"extraction":`, `"original_sql":"SELECT 42"`, "unknown paths", evidence.ManifestSHA256} {
+			if n := bytes.Count(b, []byte(token)); n != count {
+				t.Errorf("%q occurs %d times, want %d", token, n, count)
+			}
+		}
+	}
+	batch := profileBatchComparison{Extraction: evidence}
+	check(t, batch, 1, true)
+	for _, nested := range []bool{false, true} {
+		var opens, closes int
+		deps := fakeFixtureMatrixDeps(t, &opens, &closes, nil)
+		rep, err := captureProfileFixtureMatrix(t.Context(), deps, "", []string{"low", "high"}, func(name string) (profileFixtureRun, error) {
+			return profileFixtureRun{digest: planReportDigest(name), run: func(context.Context, planReportRuntimeSelection, *profileFixtureTrial) (any, error) {
+				if !nested {
+					return batch, nil
+				}
+				matrix := profileSchemaMatrixReport{Candidates: []profileBatchComparison{batch, batch}}
+				matrix.collectExtraction()
+				return matrix, nil
+			}}, nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		check(t, rep, 1, true)
+	}
+	m := profileSchemaMatrixReport{Candidates: []profileBatchComparison{batch, batch}}
+	m.collectExtraction()
+	check(t, m, 1, true)
+	// A partially populated or mixed report must never make a shared attestation.
+	for _, other := range []*extractionEvidence{nil, {Attestation: "different"}} {
+		mixed := profileSchemaMatrixReport{Candidates: []profileBatchComparison{batch, {Extraction: other}}}
+		mixed.collectExtraction()
+		if mixed.Extraction != nil || mixed.Candidates[0].Extraction != evidence || mixed.Candidates[1].Extraction != other {
+			t.Error("changed mixed schema evidence")
+		}
+		fixtures := profileFixtureMatrixReport{Fixtures: []profileFixtureMatrixEntry{{Report: batch}, {Report: profileBatchComparison{Extraction: other}}}}
+		fixtures.collectExtraction()
+		if fixtures.Extraction != nil || fixtures.Fixtures[0].Report.(profileBatchComparison).Extraction != evidence {
+			t.Error("changed mixed fixture evidence")
+		}
+	}
+	check(t, batch, 1, true)
+	check(t, profileSchemaMatrixReport{}, 0, false)
+}

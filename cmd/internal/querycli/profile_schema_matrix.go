@@ -24,6 +24,7 @@ const (
 )
 
 type profileSchemaMatrixReport struct {
+	Extraction  *extractionEvidence `json:"extraction,omitempty"`
 	Measurement *profileMeasurement `json:"measurement,omitempty"`
 	Version     string              `json:"version"`
 	Mode        string              `json:"mode"`
@@ -275,7 +276,26 @@ func runSchemaProfileComparisons(ctx context.Context, pairs []preparedProfileSch
 	if report.Work != plan.work {
 		return nil, fmt.Errorf("schema matrix executed %+v, planned %+v", report.Work, plan.work)
 	}
+	report.collectExtraction()
 	return report, nil
+}
+
+// Every candidate is validated against the same manifest before capture.
+// Only move the shared object. A partial or mixed matrix keeps its inputs.
+func (m *profileSchemaMatrixReport) collectExtraction() {
+	if len(m.Candidates) == 0 || m.Candidates[0].Extraction == nil {
+		return
+	}
+	shared := m.Candidates[0].Extraction
+	for _, c := range m.Candidates {
+		if c.Extraction != shared {
+			return
+		}
+	}
+	m.Extraction = shared
+	for i := range m.Candidates {
+		m.Candidates[i].Extraction = nil
+	}
 }
 
 // profileBaselineReuse hands each matrix candidate its shared baseline. A

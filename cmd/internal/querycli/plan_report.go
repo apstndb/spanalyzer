@@ -1678,8 +1678,13 @@ func writePlanReportMarkdown(w io.Writer, report planReport) error {
 	fmt.Fprintf(&b, "- Render mode: `%s`\n", strings.ToLower(report.RenderMode))
 	fmt.Fprintf(&b, "- Contract evaluation mode: `%s`\n", report.ContractEvalMode)
 	fmt.Fprintf(&b, "- Included targets: `%d`\n\n", report.TargetSummary.IncludedCount)
+	var origins map[string]sqlOrigin
 	if report.Extraction != nil {
 		report.Extraction.markdown(&b)
+		origins = make(map[string]sqlOrigin, len(report.Extraction.Origins))
+		for _, origin := range report.Extraction.Origins {
+			origins[origin.TargetID] = origin
+		}
 	}
 	if len(report.Warnings) > 0 {
 		fmt.Fprintf(&b, "## Warnings\n\n")
@@ -1707,7 +1712,13 @@ func writePlanReportMarkdown(w io.Writer, report planReport) error {
 			title += " (" + query.Variant.Label + ")"
 		}
 		fmt.Fprintf(&b, "## %s\n\n", title)
-		fmt.Fprintf(&b, "- Target ID: `%s`\n", planReportQueryTargetID(query))
+		id := planReportQueryTargetID(query)
+		fmt.Fprintf(&b, "- Target ID: `%s`\n", id)
+		if origin, ok := origins[id]; ok {
+			fmt.Fprintf(&b, "- SQL source: %s\n", origin.markdownSource())
+		} else if family, ok := origins[planReportTargetID(query.Name, query.Scope)]; ok && family.TemplateSHA256 != "" {
+			fmt.Fprintf(&b, "- SQL template source: %s\n", family.markdownSource())
+		}
 		fmt.Fprintf(&b, "- Catalog: `%s`\n", query.Catalog)
 		if query.Scope != "" {
 			fmt.Fprintf(&b, "- Scope: `%s`\n", query.Scope)

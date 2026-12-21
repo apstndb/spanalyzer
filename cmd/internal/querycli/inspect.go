@@ -9,9 +9,11 @@ import (
 	"os"
 
 	"cloud.google.com/go/spanner/apiv1/spannerpb"
+	"github.com/apstndb/spanalyzer/ddl"
 	"github.com/apstndb/spanalyzer/internal/profilecheck"
 	"github.com/apstndb/spanalyzer/plancontract/plan"
 	"github.com/apstndb/spanalyzer/profile"
+	"github.com/apstndb/spanalyzer/schema"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
@@ -20,8 +22,15 @@ import (
 func Inspect(kind string, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("spanalyzer "+kind+" inspect", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	var help string
+	var help, ddlPath string
 	if kind == "plan" {
+		fs.Func("ddl", "optional local GoogleSQL DDL file providing declared scan keys and stored columns", func(path string) error {
+			if path == "" || path == "-" || ddlPath != "" {
+				return errors.New("expected one DDL file path")
+			}
+			ddlPath = path
+			return nil
+		})
 		help = "path to a QueryPlan, ResultSet, ResultSetStats or v1alpha1 PROFILE capture in JSON, or - for stdin"
 	} else {
 		help = "path to JSON with execution statistics (QueryPlan, ResultSet, ResultSetStats or v1alpha1 PROFILE), or - for stdin"
@@ -37,14 +46,14 @@ func Inspect(kind string, args []string, stdin io.Reader, stdout, stderr io.Writ
 		fs.Usage()
 		return 2
 	}
-	if err := inspect(kind, *path, stdin, stdout); err != nil {
+	if err := inspect(kind, *path, ddlPath, stdin, stdout); err != nil {
 		_, _ = fmt.Fprintln(stderr, "error:", err)
 		return 1
 	}
 	return 0
 }
 
-func inspect(kind, path string, stdin io.Reader, stdout io.Writer) error {
+func inspect(kind, path, ddlPath string, stdin io.Reader, stdout io.Writer) error {
 	var data []byte
 	var err error
 	if path == "-" {
@@ -76,6 +85,14 @@ func inspect(kind, path string, stdin io.Reader, stdout io.Writer) error {
 	if len(qp.GetPlanNodes()) == 0 {
 		return errors.New("no plan nodes in input")
 	}
+	var targets []plan.ScanTarget
+	var scanSchema *profileScanSchemaReceipt
+	if ddlPath != "" {
+		targets, scanSchema, err = inspectScanSchema(ddlPath)
+		if err != nil {
+			return fmt.Errorf("--ddl: %w", err)
+		}
+	}
 	ops := plan.NormalizeOperators(qp)
 	// Per-operator subtree counts can dominate a capture. Keep full normalized
 	// operators available through the Go API and show the edges and scans here.
@@ -88,12 +105,56 @@ func inspect(kind, path string, stdin io.Reader, stdout io.Writer) error {
 		})
 	}
 	return encoder.Encode(struct {
-		Digest    string              `json:"operator_tree_digest"`
-		Operators []operatorSummary   `json:"operators"`
-		Edges     []plan.OperatorEdge `json:"edges"`
-		Access    []plan.AccessPath   `json:"access_paths"`
-		Warnings  []plan.Diagnostic   `json:"warnings,omitempty"`
-	}{plan.OperatorTreeDigest(qp), nodes, plan.NormalizeOperatorEdges(qp), plan.NormalizeAccessPaths(qp, nil), plan.ClassificationWarnings(ops)})
+		Schema    *profileScanSchemaReceipt `json:"scan_schema,omitempty"`
+		Digest    string                    `json:"operator_tree_digest"`
+		Operators []operatorSummary         `json:"operators"`
+		Edges     []plan.OperatorEdge       `json:"edges"`
+		Access    []plan.AccessPath         `json:"access_paths"`
+		Warnings  []plan.Diagnostic         `json:"warnings,omitempty"`
+	}{
+		Schema: scanSchema, Digest: plan.OperatorTreeDigest(qp), Operators: nodes,
+		Edges: plan.NormalizeOperatorEdges(qp), Access: plan.NormalizeAccessPaths(qp, targets),
+		Warnings: plan.ClassificationWarnings(ops),
+	})
+}
+
+// Use application declarations only. Do not add system tables or
+// synthesize managed indexes while matching an unverified local file.
+func inspectScanSchema(path string) ([]plan.ScanTarget, *profileScanSchemaReceipt, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	snap, err := ddl.Parse(path, string(data))
+	if err != nil {
+		return nil, nil, err
+	}
+	tables := snap.TableNames()
+	if len(tables) == 0 {
+		return nil, nil, errors.New("no tables declared")
+	}
+	columnNames := func(keys []schema.Key) []string {
+		names := make([]string, len(keys))
+		for i, k := range keys {
+			// An expression cannot be bound to its input column. Keep
+			// the key order unknown instead of shifting later ordinals.
+			if k.Expression != "" {
+				return nil
+			}
+			names[i] = k.Name
+		}
+		return names
+	}
+	var targets []plan.ScanTarget
+	for _, name := range tables {
+		t, _ := snap.Table(name)
+		targets = append(targets, plan.ScanTarget{Name: name, Kind: "table", BaseTable: name, KeyColumns: columnNames(t.PrimaryKey)})
+	}
+	for _, name := range snap.IndexNames() {
+		idx, _ := snap.Index(name)
+		targets = append(targets, plan.ScanTarget{Name: name, Kind: "secondary_index", BaseTable: idx.Table, KeyColumns: columnNames(idx.Keys), StoredColumns: idx.StoredColumns, NullFiltered: idx.NullFiltered})
+	}
+	return targets, &profileScanSchemaReceipt{DDLSHA256: snap.SHA256(), Source: "local_ddl_unverified"}, nil
 }
 
 type operatorSummary struct {

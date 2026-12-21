@@ -453,6 +453,8 @@ Usage of spanner-query-gen plan-contract-schema:
 
 ### SQL extraction provenance
 
+To admit fixed SQL, enumerate allowlisted `ORDER BY` branches and use named binds for values while retaining unanalysed gaps and distinguishing substituted SQL.
+
 Pass a config-relative `--extraction-manifest FILE` to display caller-supplied SQL origins and unanalysed source ranges in Markdown, full JSON/YAML, and summary reports. Obtain each expanded `target_id` and `sql_sha256` from a report for the same configuration and comparison options. Origins may reference any expanded report target that carries concrete SQL, including `external_query` inner targets (`query/<Name>#inner`) and DML write targets (`write/<Name>`). Mutation-only writes have no SQL. For example, this manifest declares a replacement in the query `SELECT 1 AS value`:
 
 ```json
@@ -473,6 +475,8 @@ Pass a config-relative `--extraction-manifest FILE` to display caller-supplied S
   }]
 }
 ```
+
+`plan report --output markdown` renders origin bullets with clickable HTTPS commit permalinks when supplied. Caller-declared `original_sql` appears in a code block, and summaries still omit it. Individual targets show source locations and optional symbols, linking when available.
 
 Caller-declared `v1alpha1` extraction origins retain the required `target_id`, `source`, `fidelity`, and one digest. Optional fields add `symbol`, `commit` (40 or 64 lowercase hexadecimal characters), `permalink` (HTTPS with the full commit as a path segment, consistent with `commit` when both are supplied), and `original_sql` (explicit source text before expansion or substitution, which must match the registered template when supplied with `template_sha256`). `original_sql` is never executed and appears in full reports, including PROFILE captures. PLAN summaries omit this field. For `verbatim` origins with `sql_sha256`, supplied `original_sql` must hash to that same digest. Omit sensitive text. Origin metadata is never fetched or verified remotely.
 
@@ -1401,7 +1405,7 @@ together fails with an uncommitted commit timestamp, whereas splitting them in
 
 #### SQL origins in PROFILE captures
 
-`profile-compare --extraction-manifest FILE` accepts caller-declared provenance for live SQL workloads. Offline comparisons and mutation-only runs reject the flag. With `--capture` on a fixture or database, entries use `baseline/<case_id>` and `candidate/<case_id>` as `target_id` with unique case IDs, `sql_sha256` of the identifying SQL before execution overrides, and at most one origin per side. With `--config --cases`, entries use the selected plan target IDs and `sql_sha256`, or their registered template IDs and `template_sha256`. Manifest paths resolve relative to the config file in `--config` mode and relative to the working directory with `--capture`. Output reports extraction per batch alongside the manifest hash, coverage gaps, and caller attestation.
+`profile-compare --extraction-manifest FILE` accepts caller-declared provenance for live SQL workloads. Offline comparisons and mutation-only runs reject the flag. With `--capture` on a fixture or database, entries use `baseline/<case_id>` and `candidate/<case_id>` as `target_id` with unique case IDs, `sql_sha256` of the identifying SQL before execution overrides, and at most one origin per side. With `--config --cases`, entries use the selected plan target IDs and `sql_sha256`, or their registered template IDs and `template_sha256`. Manifest paths resolve relative to the config file in `--config` mode and relative to the working directory with `--capture`. The command-wide validated `extraction` appears once with all contents retained at the outermost `fixture_matrix` or `schema_matrix` object in JSON. Read it from the top-level envelope, including for nested fixture and schema matrices. Standalone `schema_pair` and single-batch runs keep their ordinary `extraction` field, and omitting the manifest omits the field.
 
 For a baseline query `SELECT 1 AS value`, put this entry in the manifest’s `origins` array.
 
