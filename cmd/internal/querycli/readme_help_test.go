@@ -12,7 +12,7 @@ import (
 // schemas are pinned, so flag changes cannot silently drift from the
 // documentation.
 func TestREADMEHelpOutputsAreCurrent(t *testing.T) {
-	readme, err := os.ReadFile("../../spanner-query-gen/README.md")
+	readme, err := os.ReadFile("../../spanalyzer/README.md")
 	if err != nil {
 		t.Fatalf("os.ReadFile(README.md) error = %v", err)
 	}

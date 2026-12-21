@@ -51,7 +51,7 @@ var (
 // optimizer 9, using chainedLookupDDL and TestIntegrationPlanReportChainedLookupsOnOmni.
 func loadChainedLookupFixture(t *testing.T, name string) *spannerpb.QueryPlan {
 	t.Helper()
-	data, err := os.ReadFile("../../spanner-query-gen/testdata/scan_relationships/omni_" + name + "_r4lts3.json")
+	data, err := os.ReadFile("../../spanalyzer/testdata/scan_relationships/omni_" + name + "_r4lts3.json")
 	if err != nil {
 		t.Fatal(err)
 	}

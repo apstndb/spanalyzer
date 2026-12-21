@@ -2,12 +2,12 @@
 type: Architecture
 title: Query Generation
 description: The spanner-query-gen product boundary and its canonical documentation surfaces.
-resource: ../../cmd/spanner-query-gen/README.md
+resource: ../../cmd/spanalyzer/README.md
 tags: [spanner, bigquery, query-generation, plan-contracts]
 status: draft
 sources:
   - id: querygen-readme
-    resource: ../../cmd/spanner-query-gen/README.md
+    resource: ../../cmd/spanalyzer/README.md
     title: spanner-query-gen README
   - id: querygen-design
     resource: ../../cmd/spanner-query-gen/DESIGN.md
@@ -16,7 +16,7 @@ sources:
     resource: ../../cmd/spanner-query-gen/IMPLEMENTATION_STATUS.md
     title: spanner-query-gen implementation status
   - id: plan-contracts
-    resource: ../../cmd/spanner-query-gen/PLAN_CONTRACTS.md
+    resource: ../../cmd/spanalyzer/PLAN_CONTRACTS.md
     title: spanner-query-gen plan contracts
   - id: config-schema
     resource: ../../schemas/spanner-query-gen.v1alpha.schema.json
@@ -38,13 +38,13 @@ builder.
 
 Use the canonical documents according to the question being asked:
 
-- [README](../../cmd/spanner-query-gen/README.md) for current command UX and
+- [README](../../cmd/spanalyzer/README.md) for current command UX and
   supported configuration.
 - [DESIGN](../../cmd/spanner-query-gen/DESIGN.md) for intended architecture,
   including future work.
 - [IMPLEMENTATION_STATUS](../../cmd/spanner-query-gen/IMPLEMENTATION_STATUS.md)
   for explicit drift between the mutable `v1alpha` implementation and design.
-- [PLAN_CONTRACTS](../../cmd/spanner-query-gen/PLAN_CONTRACTS.md) for the
+- [PLAN_CONTRACTS](../../cmd/spanalyzer/PLAN_CONTRACTS.md) for the
   external plan-contract format and evaluation semantics.
 - [Query-generator research](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/research/spanner-query-gen/README.md) for
   non-normative design background and verification sessions.

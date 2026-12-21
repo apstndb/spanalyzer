@@ -72,7 +72,7 @@ func TestProfileScanAccessFromPlan(t *testing.T) {
 
 // A captured PROFILE fixture gains the reading without changing its counters.
 func TestProfileScanAccessOnCapturedProfile(t *testing.T) {
-	p, err := loadProfile("../../spanner-query-gen/testdata/profile_compare/omni_select_base_r4lts3.json")
+	p, err := loadProfile("../../spanalyzer/testdata/profile_compare/omni_select_base_r4lts3.json")
 	if err != nil {
 		t.Fatal(err)
 	}

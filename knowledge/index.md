@@ -17,8 +17,8 @@ Each concept has one writable body. Repository indexes may link to a concept,
 but must not maintain a second copy of its findings.
 
 For day-to-day use, start with the [library documentation](../doc.go),
-[analyzer command guide](../cmd/spanner-analyzer/README.md),
-[query-generator guide](../cmd/spanner-query-gen/README.md), or
+[analyzer command guide](../cmd/spanalyzer/ANALYZE.md),
+[query-generator guide](../cmd/spanalyzer/README.md), or
 [development guide](../DEVELOPMENT.md). For measured engine behavior, use the
 [runtime histories](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/index.md). These remain
 separate from the current implementation contract.

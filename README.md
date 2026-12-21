@@ -26,6 +26,16 @@ Install the public preview from outside a checkout with
 `go install github.com/apstndb/spanalyzer/cmd/spanalyzer@main`. For a
 reproducible build, use `@<commit>` in place of `@main`.
 
+Verify the executable with `command -v spanalyzer` and `spanalyzer version` (or
+`--version`). That command emits `spanalyzer.version/v0alpha1` JSON with
+`module_version`, `root_module_version`, optional `root_replaced`, `vcs.revision`,
+and `vcs.modified` (`null` when unknown), though some fields may be absent. Record
+available fields alongside CLI flags and source hashes, or use
+`go run ./cmd/spanalyzer` from a verified matching checkout when the binary is
+missing or stale.
+A Go build stamp of `(devel)`, such as from a local workspace, does not identify a
+pinned module revision.
+
 Infer result types from a schema and a compiled descriptor set.
 
 ```sh
@@ -44,7 +54,7 @@ fields:
     code: STRING
 ```
 
-See the [analyzer command guide](cmd/spanner-analyzer/README.md) for query
+See the [analyzer command guide](cmd/spanalyzer/ANALYZE.md) for query
 parameters, standalone expressions, output formats, metadata catalogs, and
 BigQuery federation.
 
@@ -140,9 +150,9 @@ mutation-count preview API. The Go `Example` tests provide runnable API examples
 | --- | --- |
 | Choose a CLI workflow with a coding agent | [Experimental agent skills](#agent-skill-experimental) |
 | Call the Go library and browse runnable examples | [Package documentation](https://pkg.go.dev/github.com/apstndb/spanalyzer) |
-| Analyze SQL types or mutation counts from the CLI | [Analyzer command guide](cmd/spanner-analyzer/README.md) |
-| Generate Go query code or collect plan reports | [spanner-query-gen guide](cmd/spanner-query-gen/README.md) |
-| Author or evaluate structural plan contracts | [Plan contracts](cmd/spanner-query-gen/PLAN_CONTRACTS.md) and [planvocab](plancontract/planvocab/README.md) |
+| Analyze SQL types or mutation counts from the CLI | [Analyzer command guide](cmd/spanalyzer/ANALYZE.md) |
+| Generate Go query code or collect plan reports | [Query generation, PLAN and PROFILE](cmd/spanalyzer/README.md) |
+| Author or evaluate structural plan contracts | [Plan contracts](cmd/spanalyzer/PLAN_CONTRACTS.md) and [planvocab](plancontract/planvocab/README.md) |
 | Build, test, or work with pinned runtimes | [Development guide](DEVELOPMENT.md) |
 | Read architecture notes and observations | [Knowledge bundle](knowledge/index.md) |
 | Track engine behavior across versions | [Verification register](https://github.com/apstndb/spanalyzer-research/blob/main/knowledge/references/verification-register.md) and [engine histories](https://github.com/apstndb/spanalyzer-research/blob/main/knowledge/research/runtime-verification/index.md) |
@@ -185,7 +195,7 @@ generator is a separate workflow. Protocol Buffer bundles require compiled
 descriptor sets, Spanner Graph metadata support is partial, and dialect-specific
 features have explicit support boundaries documented in the
 [package documentation](https://pkg.go.dev/github.com/apstndb/spanalyzer) and
-[analyzer command guide](cmd/spanner-analyzer/README.md).
+[analyzer command guide](cmd/spanalyzer/ANALYZE.md).
 
 ## Repository verification
 

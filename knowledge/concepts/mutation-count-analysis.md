@@ -15,7 +15,7 @@ sources:
     resource: ../../cmd/internal/analyze/mutation_count.go
     title: Standalone write-accounting CLI
   - id: generator
-    resource: ../../cmd/spanner-query-gen/README.md
+    resource: ../../cmd/spanalyzer/README.md
     title: Configured writes, scenarios, runtime reports and contracts
   - id: local
     resource: https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/mutation-count-20261110.md
@@ -59,7 +59,7 @@ surfaces to the verification record without duplicating their instructions.
 | Explicit `--measure-mutation-counts` | Selected one-row Mutation/DML commits, separate fixture seeds, transactional old-row reads and CommitStats | Writes only to command-created fixture databases on Omni |
 | Count contracts | `mutation_counts.<api>.effective`, basis and disagreement inputs | Independent of whether a Mutation-only target has a SQL PLAN |
 
-The [command documentation](../../cmd/spanner-query-gen/README.md#runnable-mutation-count-workflow)
+The [command documentation](../../cmd/spanalyzer/README.md#runnable-mutation-count-workflow)
 contains a checked-in configuration, scenario file and contracts that exercise
 the feature from CLI input through explicit measurement and CEL evaluation.
 The preview channels remain mutable; this is not a stable quota-gate promise.

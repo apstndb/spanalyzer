@@ -12,10 +12,10 @@ sources:
     resource: ../../doc.go
     title: Current Go API
   - id: generator
-    resource: ../../cmd/spanner-query-gen/README.md
+    resource: ../../cmd/spanalyzer/README.md
     title: Query generation and verification
   - id: contracts
-    resource: ../../cmd/spanner-query-gen/PLAN_CONTRACTS.md
+    resource: ../../cmd/spanalyzer/PLAN_CONTRACTS.md
     title: Structural plan contracts
   - id: discovery
     resource: ../../survey/AGENTS.md
@@ -30,7 +30,7 @@ This local preview includes the Go operations below, a unified command, and eigh
 independent skills. The original commands and root Go API remain available
 during migration, while workload expansion, runtime ownership, and command
 configuration remain private. See the [current architecture](analyzer-framework.md) and
-[command guide](../../cmd/spanner-query-gen/README.md) for shipped behavior.
+[command guide](../../cmd/spanalyzer/README.md) for shipped behavior.
 
 ## Start with a caller that already has a result
 
@@ -262,7 +262,7 @@ spanalyzer txn compare --baseline managed.json --candidate omni.json --check
 
 Missing DML observations stay unknown. The comparison reports matching outcomes independently of the control checks. A reported control failure makes `--check` fail even if both inputs match. Older exports leave the control failure count null. Run `txn measure --rounds 3` only with permission for a disposable local Omni runtime and the two built-in synthetic layouts. Inspect `control_failures` and the exit code even when output was written. Transaction isolation and machine exclusivity are independent.
 
-See the [measurement guide](../../cmd/spanner-query-gen/README.md#assess-the-measurement-window) for the offline `spanalyzer profile assess` check.
+See the [measurement guide](../../cmd/spanalyzer/README.md#assess-the-measurement-window) for the offline `spanalyzer profile assess` check.
 
 `--check` exits with status 1 for a missing round or a difference in comparable
 outcomes. A pending Commit records the probe's observation at the 550 ms checkpoint.

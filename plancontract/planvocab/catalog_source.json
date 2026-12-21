@@ -6,7 +6,7 @@
     "path": "content/ja/operators.md",
     "blob": "270939a859cc32ad4cfa76bed002dec9181ef6f7",
     "local_evidence": [
-      "cmd/spanner-query-gen/testdata/observed_operator_families.json",
+      "cmd/spanalyzer/testdata/observed_operator_families.json",
       "plancontract/plan/families.go",
       "plancontract/plan/normalize.go",
       "plancontract/planvocab/research_sources.json",

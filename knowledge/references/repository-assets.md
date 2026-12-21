@@ -54,13 +54,13 @@ asset_families:
       - tools/spanner-query-plan-shape/testdata/*_expectations.json
   - id: query-generator-fixtures
     paths:
-      - cmd/spanner-query-gen/testdata/observed_operator_families.json
-      - cmd/spanner-query-gen/testdata/plan_fixtures/*.json
-      - cmd/spanner-query-gen/testdata/profile_compare/*.json
-      - cmd/spanner-query-gen/testdata/profile_measurement/*.json
-      - cmd/spanner-query-gen/testdata/profile_index_lifecycle/*.json
-      - cmd/spanner-query-gen/testdata/profile_index_lifecycle/*.sql
-      - cmd/spanner-query-gen/testdata/scan_relationships/*.json
+      - cmd/spanalyzer/testdata/observed_operator_families.json
+      - cmd/spanalyzer/testdata/plan_fixtures/*.json
+      - cmd/spanalyzer/testdata/profile_compare/*.json
+      - cmd/spanalyzer/testdata/profile_measurement/*.json
+      - cmd/spanalyzer/testdata/profile_index_lifecycle/*.json
+      - cmd/spanalyzer/testdata/profile_index_lifecycle/*.sql
+      - cmd/spanalyzer/testdata/scan_relationships/*.json
       - testdata/querygen.yaml
   - id: write-accounting-fixtures
     paths:
@@ -113,7 +113,7 @@ for hashed catalog provenance; this inventory does not replace it.
 
 [Research source hashes](../../plancontract/planvocab/research_sources.json)
 identify the original studies. The CLI checks the
-[observed operator families](../../cmd/spanner-query-gen/testdata/observed_operator_families.json)
+[observed operator families](../../cmd/spanalyzer/testdata/observed_operator_families.json)
 directly, so tests can run without retrieving historical Markdown.
 
 ## Plan-contract fixtures
@@ -190,11 +190,11 @@ tree.
 ## Query-generator fixtures
 
 The query-generator fixture family includes the representative
-[`plan_fixtures`](../../cmd/spanner-query-gen/testdata/plan_fixtures/) used by
+[`plan_fixtures`](../../cmd/spanalyzer/testdata/plan_fixtures/) used by
 plan-report and classification tests, the raw
-[scan-relationship plan fixtures](../../cmd/spanner-query-gen/testdata/scan_relationships/),
-the captured [PROFILE comparison fixtures](../../cmd/spanner-query-gen/testdata/profile_compare/),
-[seeded workload inputs](../../cmd/spanner-query-gen/testdata/profile_measurement/),
+[scan-relationship plan fixtures](../../cmd/spanalyzer/testdata/scan_relationships/),
+the captured [PROFILE comparison fixtures](../../cmd/spanalyzer/testdata/profile_compare/),
+[seeded workload inputs](../../cmd/spanalyzer/testdata/profile_measurement/),
 and the repository's [`querygen.yaml`](../../testdata/querygen.yaml) example
 configuration.
 
@@ -204,7 +204,7 @@ The [workflow configuration](../../testdata/mutation-count/querygen.yaml),
 [scenario facts](../../testdata/mutation-count/scenarios.json) and
 [count contracts](../../testdata/mutation-count/contracts.yaml) are executable
 examples of the integrated CLI feature. Unit and optional Omni integration
-checks exercise them; their [usage](../../cmd/spanner-query-gen/README.md#runnable-mutation-count-workflow)
+checks exercise them; their [usage](../../cmd/spanalyzer/README.md#runnable-mutation-count-workflow)
 separates offline refinement from explicit fixture commits.
 
 The [mixed-transaction input](../../testdata/mutation-count/transaction.json),

@@ -5,9 +5,20 @@ description: Design and run bounded Spanner Omni experiments with seeded fixture
 
 # Design and measure a Spanner experiment
 
-Plan a Spanner experiment that distinguishes equivalent results, plan changes, scan work,
-and timing. Run from a `spanalyzer` checkout containing `cmd/spanalyzer` and the fixture
-inputs below.
+Examples assume `spanalyzer` on `PATH`. Run `command -v spanalyzer` and
+`spanalyzer version` (or `--version`) for `spanalyzer.version/v0alpha1` JSON
+(version fields may be absent, and `vcs.modified` is `null` when unknown) and
+record metadata. Verify `--help` and output format. If missing, stale, or lacking
+flags, replace `spanalyzer` with `go run ./cmd/spanalyzer` from a matching
+checkout. Paths inside configuration files resolve relative to the config file,
+and some companion flags resolve relative to it as well. Use absolute paths for
+external files, and run relative sample paths from the repository root.
+
+Compare results, plan changes, scan work and timing separately. Pass an explicit
+`--omni-tag` when choosing a registered cold-start image. Repeated `--fixture`
+arguments produce a `fixture_matrix` (carrying a common `extraction` manifest once
+at the top level when supplied), and `--mutation-scenarios` adds write checks for
+schema comparisons.
 
 Before starting, verify the checkout revision, CLI `--help`, existing evidence, and
 authorization. Prefer saved data when possible. A live run starts a pinned disposable Omni
@@ -21,8 +32,8 @@ for lock contention.
 ## Compare work on independent fixtures
 
 ```sh
-d=cmd/spanner-query-gen/testdata/profile_measurement
-go run ./cmd/spanalyzer profile compare --capture "$d/read.json" \
+d=cmd/spanalyzer/testdata/profile_measurement
+spanalyzer profile compare --capture "$d/read.json" \
   --fixture "$d/sparse.json" --fixture "$d/dense.json" \
   --fixture-jobs 2 --measurement-purpose work --optimizer-version 9 \
   --warmup 1 --repeat 3
@@ -41,12 +52,12 @@ seeded workloads. Empty databases do not establish usable capacity.
 
 ```sh
 out=$(mktemp -d)
-d=cmd/spanner-query-gen/testdata/profile_measurement
-go run ./cmd/spanalyzer profile compare --capture "$d/read.json" \
+d=cmd/spanalyzer/testdata/profile_measurement
+spanalyzer profile compare --capture "$d/read.json" \
   --fixture "$d/sparse.json" --measurement-purpose performance \
   --optimizer-version 9 --warmup 2 --repeat 20 \
   --measurement-out "$out/run.json" > "$out/report.json"
-go run ./cmd/spanalyzer profile assess --measurement "$out/run.json"
+spanalyzer profile assess --measurement "$out/run.json"
 ```
 
 Use `--fixture-jobs 1` and at most one candidate DDL to preserve a fresh paired baseline.
@@ -71,7 +82,7 @@ fixture, and pass `--measurement-out` with a new file path to retain live status
 failure suppresses comparison output. Report skipped or cancelled fixtures separately.
 
 For a machine-level assessment, add `--observations FILE` to `profile assess`. The
-observation fields in `cmd/spanner-query-gen/README.md` (Assess the measurement window)
+observation fields in `cmd/spanalyzer/README.md` (Assess the measurement window)
 bind the observer's interval and the exact measurement digest. Do not fill gaps with
 zeros. `--require-isolated` checks the isolation claim. Inspect `assessment.pressure`
 independently. A quiet snapshot at the start and end cannot certify the interval.

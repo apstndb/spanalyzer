@@ -6,7 +6,7 @@
     "path": "content/ja/operators.md",
     "blob": "270939a859cc32ad4cfa76bed002dec9181ef6f7",
     "local_evidence": [
-      "cmd/spanner-query-gen/testdata/observed_operator_families.json",
+      "cmd/spanalyzer/testdata/observed_operator_families.json",
       "plancontract/plan/families.go",
       "plancontract/plan/normalize.go",
       "plancontract/planvocab/research_sources.json",
@@ -97,71 +97,71 @@
     "generated_by": "go run ./planvocab-gen",
     "inputs": [
       {
-        "path": "cmd/spanner-query-gen/testdata/observed_operator_families.json",
+        "path": "cmd/spanalyzer/testdata/observed_operator_families.json",
         "sha256": "02b62c754cea4c11eb8df79a6bfdf6ed3db0ef6e4976cea8de695c9e1d02a1d6"
       },
       {
-        "path": "cmd/spanner-query-gen/testdata/plan_fixtures/distributed_anti_semi_apply_internal.json",
+        "path": "cmd/spanalyzer/testdata/plan_fixtures/distributed_anti_semi_apply_internal.json",
         "sha256": "7e16a88f9d5ed3ae99f2651aa7b6ae40f96223daf6d3a274361af35b1a5e7ab7"
       },
       {
-        "path": "cmd/spanner-query-gen/testdata/plan_fixtures/distributed_semi_apply_internal.json",
+        "path": "cmd/spanalyzer/testdata/plan_fixtures/distributed_semi_apply_internal.json",
         "sha256": "b68041d51d9de14e736edeab9faad0b96743535efd9dc0cdcbbeb65b33ed3fa7"
       },
       {
-        "path": "cmd/spanner-query-gen/testdata/plan_fixtures/managed_ai_classify_case_control.json",
+        "path": "cmd/spanalyzer/testdata/plan_fixtures/managed_ai_classify_case_control.json",
         "sha256": "0d1c491e5962fe87a5ba8ac55c8226d69f90b8f0d7362a5dbfa60b98d9ac4088"
       },
       {
-        "path": "cmd/spanner-query-gen/testdata/plan_fixtures/managed_ai_classify_projection.json",
+        "path": "cmd/spanalyzer/testdata/plan_fixtures/managed_ai_classify_projection.json",
         "sha256": "f14b40adf7e2b435d7741f9d2da749b50e93a67d8195df3fcc2810bfff472a6e"
       },
       {
-        "path": "cmd/spanner-query-gen/testdata/plan_fixtures/managed_ai_if_filter.json",
+        "path": "cmd/spanalyzer/testdata/plan_fixtures/managed_ai_if_filter.json",
         "sha256": "b72301a18641a3820fcfdea8cdbe1fc0f0a157c354557a3bfb8cfea06e7bbf58"
       },
       {
-        "path": "cmd/spanner-query-gen/testdata/plan_fixtures/managed_ai_if_scalar_filter_control.json",
+        "path": "cmd/spanalyzer/testdata/plan_fixtures/managed_ai_if_scalar_filter_control.json",
         "sha256": "f4b6bc65141e877a96ae71722e087622d5302f87783897289d15bef1878b0b9e"
       },
       {
-        "path": "cmd/spanner-query-gen/testdata/plan_fixtures/managed_ai_score_order_limit.json",
+        "path": "cmd/spanalyzer/testdata/plan_fixtures/managed_ai_score_order_limit.json",
         "sha256": "67c5fa7df158e23791e6f934a2b7bdc26a98ad1d85a1ad8cd6958f323433b7f9"
       },
       {
-        "path": "cmd/spanner-query-gen/testdata/plan_fixtures/managed_ai_score_scalar_order_limit_control.json",
+        "path": "cmd/spanalyzer/testdata/plan_fixtures/managed_ai_score_scalar_order_limit_control.json",
         "sha256": "e90937e0babc94a2e28c08220856985536933a378d9946c23ab9528d256fb572"
       },
       {
-        "path": "cmd/spanner-query-gen/testdata/plan_fixtures/managed_dca_limit_v8.json",
+        "path": "cmd/spanalyzer/testdata/plan_fixtures/managed_dca_limit_v8.json",
         "sha256": "e81dce2168ba1375be01807616de615d885889844a245484d5652ba822fe85f0"
       },
       {
-        "path": "cmd/spanner-query-gen/testdata/plan_fixtures/managed_dca_limit_v9.json",
+        "path": "cmd/spanalyzer/testdata/plan_fixtures/managed_dca_limit_v9.json",
         "sha256": "5d24759a81fef10cda351105515490bb195de5008b9eb5a6eb9473c4ab8e6985"
       },
       {
-        "path": "cmd/spanner-query-gen/testdata/plan_fixtures/managed_dca_v8.json",
+        "path": "cmd/spanalyzer/testdata/plan_fixtures/managed_dca_v8.json",
         "sha256": "0a4cfa959413c4ada4bff64f6198508fee173ebb98ed7131809f4bb555770465"
       },
       {
-        "path": "cmd/spanner-query-gen/testdata/plan_fixtures/managed_dca_v9.json",
+        "path": "cmd/spanalyzer/testdata/plan_fixtures/managed_dca_v9.json",
         "sha256": "f36c2b0b7d39402c731a27dd59a671fa10e639f3f37038833b38111aa82f58ed"
       },
       {
-        "path": "cmd/spanner-query-gen/testdata/plan_fixtures/push_broadcast_branched_regular_hash_join.json",
+        "path": "cmd/spanalyzer/testdata/plan_fixtures/push_broadcast_branched_regular_hash_join.json",
         "sha256": "001c65faafd212909fac4d0c8ec4d5cdbafffc4d55b522f65653eb834ed72891"
       },
       {
-        "path": "cmd/spanner-query-gen/testdata/plan_fixtures/push_broadcast_internal_hash_join.json",
+        "path": "cmd/spanalyzer/testdata/plan_fixtures/push_broadcast_internal_hash_join.json",
         "sha256": "4960c4c1c3ee46392b17ed51c81b9a0042e063c46d2c3e1c25c38fcdbd904162"
       },
       {
-        "path": "cmd/spanner-query-gen/testdata/plan_fixtures/standalone_hash_join.json",
+        "path": "cmd/spanalyzer/testdata/plan_fixtures/standalone_hash_join.json",
         "sha256": "1a0656f3fe9b234f40bfa05e997897fe07131cbc39d0e5bdae6c3167a362597a"
       },
       {
-        "path": "cmd/spanner-query-gen/testdata/plan_fixtures/standalone_semi_apply.json",
+        "path": "cmd/spanalyzer/testdata/plan_fixtures/standalone_semi_apply.json",
         "sha256": "ce700bd46823f00eab0b8b47ce8edbe4780985a94d37e19b80b91c61c4948590"
       },
       {
@@ -174,7 +174,7 @@
       },
       {
         "path": "plancontract/planvocab/catalog_source.json",
-        "sha256": "4a979655f524bc73f05cf6fff2b90ae57380bc4b135c462e806e4d4a6bc1f2fe"
+        "sha256": "b9ba5b94d16e92760b51de60433bcded21bb8e8df1b2119ded8521e3775e148d"
       },
       {
         "path": "plancontract/planvocab/research_sources.json",
@@ -210,7 +210,7 @@
       },
       {
         "path": "tools/planvocab-gen/main.go",
-        "sha256": "e1d977db904b81167e763c1c4acfb95da99c5faef0d8b7f592eccd5b873bef13"
+        "sha256": "64b48708bcd55d96bad5351f79d98622221dca93b2467da2fae17779d8d1de17"
       },
       {
         "path": "tools/spanner-query-plan-shape/aggregate_function_cases.go",

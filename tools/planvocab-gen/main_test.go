@@ -59,7 +59,7 @@ func TestCatalogInputPathsIncludesEveryDeclaredLocalEvidence(t *testing.T) {
 func TestHistoricalEvidence(t *testing.T) {
 	const base = "../.."
 	const sources = "plancontract/planvocab/research_sources.json"
-	const families = "cmd/spanner-query-gen/testdata/observed_operator_families.json"
+	const families = "cmd/spanalyzer/testdata/observed_operator_families.json"
 	doc, err := readSource(filepath.Join(base, "plancontract/planvocab/catalog_source.json"))
 	if err != nil {
 		t.Fatal(err)

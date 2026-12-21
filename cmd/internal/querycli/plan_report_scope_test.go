@@ -79,7 +79,7 @@ func scopeRelationships(sql string, plan *spannerpb.QueryPlan) []string {
 func TestPlanReportScope(t *testing.T) {
 	for _, tc := range scopeCases {
 		t.Run(tc.name, func(t *testing.T) {
-			data, err := os.ReadFile("../../spanner-query-gen/testdata/scan_relationships/omni_scope_" + tc.name + "_r4lts3.json")
+			data, err := os.ReadFile("../../spanalyzer/testdata/scan_relationships/omni_scope_" + tc.name + "_r4lts3.json")
 			if err != nil {
 				t.Fatal(err)
 			}

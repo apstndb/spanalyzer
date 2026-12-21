@@ -68,7 +68,7 @@ func TestInspect(t *testing.T) {
 		}
 	}
 	for _, kind := range []string{"plan", "profile"} {
-		code, out, diag := invoke("", kind, "inspect", "--input", "../spanner-query-gen/testdata/profile_compare/omni_select_base_r4lts3.json")
+		code, out, diag := invoke("", kind, "inspect", "--input", "testdata/profile_compare/omni_select_base_r4lts3.json")
 		if code != 0 || diag != "" || !strings.Contains(out, "LogsByNote") || strings.Contains(out, "SELECT ") {
 			t.Fatalf("%s: %d %s %s", kind, code, out, diag)
 		}

@@ -17,7 +17,7 @@ func TestPlanInspectWithDDL(t *testing.T) {
 CREATE INDEX RecordsByTag ON Records(Tag) STORING(Extra);`
 	path := filepath.Join(t.TempDir(), "records.sql")
 	writeTestFile(t, path, ddl)
-	raw, err := os.ReadFile("../../spanner-query-gen/testdata/scan_relationships/omni_index_back_join_r6.json")
+	raw, err := os.ReadFile("../../spanalyzer/testdata/scan_relationships/omni_index_back_join_r6.json")
 	if err != nil {
 		t.Fatal(err)
 	}

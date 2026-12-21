@@ -30,8 +30,8 @@ does not automatically override a canonical behavior surface.
 | --- | --- |
 | Project orientation and a quick start | [Repository README](../../README.md) |
 | Reusable library APIs and analysis boundaries | [Package documentation](../../doc.go), with runnable Go Example tests |
-| Analyzer CLI usage and formats | [Analyzer command guide](../../cmd/spanner-analyzer/README.md) |
-| Generator CLI/configuration | [Query-generator guide](../../cmd/spanner-query-gen/README.md) |
+| Analyzer CLI usage and formats | [Analyzer command guide](../../cmd/spanalyzer/ANALYZE.md) |
+| Generator CLI/configuration | [Query-generator guide](../../cmd/spanalyzer/README.md) |
 | Repository checks and runtime selection | [Development guide](../../DEVELOPMENT.md) |
 | Dated engine behavior and changes | [Runtime verification and engine histories](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/index.md) |
 

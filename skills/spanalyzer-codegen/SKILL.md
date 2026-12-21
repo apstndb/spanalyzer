@@ -5,17 +5,25 @@ description: Validate a spanalyzer v1alpha query configuration, inspect its offl
 
 # Validate and preview generated Go
 
-Run from a spanalyzer checkout containing `cmd/spanalyzer`. Pass an absolute
-`--config` path for another project, since configured inputs resolve relative to the
-config directory.
+Examples assume `spanalyzer` on `PATH`. Run `command -v spanalyzer` and
+`spanalyzer version` (or `--version`) for `spanalyzer.version/v0alpha1` JSON
+(version fields may be absent, and `vcs.modified` is `null` when unknown) and
+record metadata. Verify `--help` and output format. If missing, stale, or lacking
+flags, replace `spanalyzer` with `go run ./cmd/spanalyzer` from a matching
+checkout. Paths inside configuration files resolve relative to the config file,
+and some companion flags resolve relative to it as well. Use absolute paths for
+external files, and run relative sample paths from the repository root.
+
+Preview output with `--out -` before writing files. Pass an absolute `--config` path
+for another project.
 
 Start with diagnostics, then inspect what the generator would emit. Both steps run
 offline.
 
 ```sh
-go run ./cmd/spanalyzer vet --config testdata/querygen.yaml --output json
-go run ./cmd/spanalyzer codegen explain --config testdata/querygen.yaml --output json
-go run ./cmd/spanalyzer codegen generate --config testdata/querygen.yaml --out -
+spanalyzer vet --config testdata/querygen.yaml --output json
+spanalyzer codegen explain --config testdata/querygen.yaml --output json
+spanalyzer codegen generate --config testdata/querygen.yaml --out -
 ```
 
 The preview writes to stdout and preserves the configured file. Look for `LiteralRow`

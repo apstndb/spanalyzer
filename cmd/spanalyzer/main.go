@@ -13,6 +13,7 @@ import (
 
 const usage = `Usage: spanalyzer <command> [action] [flags]
 
+  version              print local Go module and VCS build metadata as JSON
   analyze              infer row types, classify SQL or estimate mutation units
   functions            list registered functions
   codegen generate     generate Go code
@@ -46,6 +47,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	switch args[0] {
 	case "help", "--help", "-h":
 		return writeUsage(stdout)
+	case "version", "--version":
+		return runVersion(args[1:], stdout, stderr)
 	case "analyze":
 		return analyze.Run("spanalyzer analyze", args[1:], stdout, stderr)
 	case "functions":
