@@ -108,13 +108,49 @@ constraint selectors. Offline snapshots assert completeness and freshness for
 the exact DDL bytes; `plan-report` reconciles against the database it creates.
 It does not invent generated index names.
 
+## Foreign key backing indexes
+
+`mutationcount.Analyzer.PredictBackingIndexes()` predicts candidate layouts
+from GoogleSQL DDL. It pairs the parent's ordered key with the corresponding
+child columns, groups constraints that can share an index, and reports
+uncertain layouts separately. Predictions supply no generated index name, do
+not replace a catalog snapshot, and do not turn a mutation count into an
+observed value.
+
+DDL-only mutation reports for schemas with foreign keys include
+`backing_index_prediction`. For example, `FOREIGN KEY (x,y) REFERENCES P(b,a)`
+and a parent key `(a,b)` give a child key `(y,x)`. Check `unresolved` before
+concluding that no index is needed. A three-column cycle can defeat a
+primary-key prefix check. In that case `cyclic_pk_permutation` preserves
+the possibility of an extra index in the upper bound. The predictor covers
+ascending keys. It reports `descending_primary_key` when a candidate layout
+depends on descending primary key metadata.
+
+Spanner can use a foreign key's [backing
+index](https://docs.cloud.google.com/spanner/docs/foreign-keys/overview#backing-indexes)
+as a secondary index for reads. You cannot alter it to add `STORING` columns,
+and its generated name is hard to predict. For
+[`FORCE_INDEX`](https://docs.cloud.google.com/spanner/docs/reference/standard-sql/query-syntax#table_hints),
+look up the physical name in `INFORMATION_SCHEMA`. [Managed Spanner and Omni
+accepted a constraint
+name](https://github.com/apstndb/spanalyzer-research/blob/6da7ab2e39129d4339d2e87b8875ca1b53a877e7/knowledge/research/runtime-verification/fk-backing-index-resolution-20261118.md),
+but this spelling is undocumented. Avoid depending on it. Prefer a
+user-created index when a query requires a stable name or extra stored
+columns. It can coexist with a backing index and increase write costs.
+
+A predicted layout does not guarantee that DDL will succeed. In the
+[managed Spanner and Omni naming tests](https://github.com/apstndb/spanalyzer-research/blob/6da7ab2e39129d4339d2e87b8875ca1b53a877e7/knowledge/research/runtime-verification/fk-full-name-analysis-20261113.md#reproduced-full-name-collision),
+`sales_order(shipping_address_id)` and `sales_order_shipping(address_id)`
+each produced the same physical index name in isolation. Creating both in
+one schema failed on the second table in either order.
+
 ## Verification map
 
 | Concern | Retained evidence and present limitation |
 | --- | --- |
 | Insert, update, insert-or-update, replace, delete; partial updates | [Managed ordinary writes](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/mutation-count-managed-20261110.md), plus [Omni/API integration](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/mutation-count-feedback-20261112.md); observations identify their schema, input and runtime |
 | Index keys, STORING, NULL_FILTERED, FK backing indexes, automatic columns and cascades | [Local comparison](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/mutation-count-20261110.md) and [reference audit](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/write-analysis/mutation-count-reference-audit-20261110.md); unresolved values or fanout preserve intervals/unknown upper bounds |
-| FK nullability, referenced-column order and generated physical names | [November 12 source/runtime investigation](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/fk-backing-index-predictability-20261112.md): nullable PKs and reordered composite keys retain an extra-index upper bound; observed shared physical indexes are counted once |
+| FK nullability, referenced-column order and generated physical names | [November 12 source/runtime investigation](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/fk-backing-index-predictability-20261112.md): the upper bound counts each distinct predicted layout once and allows one extra index per unresolved side. A complete observed snapshot counts each shared physical index once |
 | Queue Send/Ack, missing messages, payload/key variants, same-key composition, DML and limit probes | [Managed queue matrix](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/queue-mutation-count-managed-20261110.md), with the completed 43-attempt follow-up retained separately |
 | Mixed DML and buffered Mutation commits | [Initial integration](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/write-analysis/mixed-transactions-and-evidence-20261112.md) replays both retained managed observations; the [disjoint-key follow-up](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/mixed-disjoint-key-bounds-20261112.md) retains component upper sums for provably disjoint keys on isolated ordinary tables. On unindexed shared tables, two exact component counts now give their exact sum under the same proof. Other related stages remain uncertain. A whole-commit measurement refines only the total |
 | Queue RECEIVE and RENEWLEASE | The queue API and CLI classify these separately; the [managed note](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/queue-mutation-count-managed-20261110.md) explains why their query responses do not provide caller CommitStats |

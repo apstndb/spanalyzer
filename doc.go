@@ -165,9 +165,13 @@
 // facts used by accounting, including physical managed names and explicitly
 // inferred constraint selectors, for plan collectors and other consumers.
 // It never synthesizes generated names or performs metadata RPCs.
-// DDL-only FK bounds retain potential backing indexes for nullable referencing
-// primary keys and composite keys whose referenced order can change. A complete
-// observed snapshot narrows those bounds and counts a shared physical index once.
+// PredictBackingIndexes groups candidate layouts from DDL and lists unresolved
+// FK sides separately. The upper bound allows one index per layout or unresolved
+// side. A complete observed snapshot counts each physical index once.
+// Spanner can read through a backing index, but you cannot add STORING columns.
+// Look up its generated name in INFORMATION_SCHEMA before using FORCE_INDEX.
+// A constraint name as a hint is undocumented. Prefer a user-created index
+// when a query requires a stable name or additional stored columns.
 // Generated-column dependencies propagate to indexes, including virtual columns.
 // Expressions and automatic timestamp values are not evaluated, so old images
 // cannot establish their new values. Unsupported syntax fails explicitly.
