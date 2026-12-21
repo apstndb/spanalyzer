@@ -5,16 +5,26 @@ description: Inspect or compare saved Spanner transaction contests offline, or r
 
 # Compare transaction contention
 
+Examples assume `spanalyzer` on `PATH`. Run `command -v spanalyzer` and
+`spanalyzer version` (or `--version`) for `spanalyzer.version/v0alpha1` JSON
+(version fields may be absent, and `vcs.modified` is `null` when unknown) and
+record metadata. Verify `--help` and output format. If missing, stale, or lacking
+flags, replace `spanalyzer` with `go run ./cmd/spanalyzer` from a matching
+checkout. Paths inside configuration files resolve relative to the config file,
+and some companion flags resolve relative to it as well. Use absolute paths for
+external files, and run relative sample paths from the repository root.
+
 Compare saved Spanner transaction contests and reproduce the controlled `Commit`
 checkpoint on a disposable Omni runtime. Switch to `spanalyzer-experiment` for
 read-workload design, `spanalyzer-profile` for general `PROFILE` counters, or
-`spanalyzer-mutations` for write-unit accounting.
+`spanalyzer-mutations` for write-unit accounting. Confirm saved contest paths and
+`--help` flags match the active binary.
 
 ## Inspect before running anything
 
 ```sh
-go run ./cmd/spanalyzer txn inspect --input "$baseline"
-go run ./cmd/spanalyzer txn compare --baseline "$baseline" --candidate "$candidate" --check
+spanalyzer txn inspect --input "$baseline"
+spanalyzer txn compare --baseline "$baseline" --candidate "$candidate" --check
 ```
 
 Set `baseline` and `candidate` to complete saved contest exports. Match the layout, exact
@@ -32,8 +42,8 @@ format alone cannot establish which backend produced a capture.
 
 ```sh
 out=$(mktemp -d)
-go run ./cmd/spanalyzer txn measure --rounds 3 > "$out/contest.json" &&
-  go run ./cmd/spanalyzer txn inspect --input "$out/contest.json"
+spanalyzer txn measure --rounds 3 > "$out/contest.json" &&
+  spanalyzer txn inspect --input "$out/contest.json"
 ```
 
 Use a fresh output path and local Docker. `txn measure` owns a pinned Omni container and

@@ -38,7 +38,7 @@ func observedBackingSnapshot() []spanalyzer.MutationCountIndexObservation {
 // Spanner answers through a foreign key's backing index.
 func loadObservedBackingPlan(t *testing.T) *spannerpb.QueryPlan {
 	t.Helper()
-	data, err := os.ReadFile("../../spanner-query-gen/testdata/scan_relationships/omni_index_back_join_r6.json")
+	data, err := os.ReadFile("../../spanalyzer/testdata/scan_relationships/omni_index_back_join_r6.json")
 	if err != nil {
 		t.Fatal(err)
 	}

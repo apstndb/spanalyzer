@@ -205,7 +205,7 @@ config/output freeze (v1 freeze is deliberately deferred).
   change; the remaining step is a canonical topology encoding that does not
   make an otherwise equivalent renumbered plan compare different.
 - [ ] **Make repeated read-only PROFILE measurements reproducible.** Build
-  on [offline PROFILE comparison](cmd/spanner-query-gen/README.md#compare-captured-profile-results).
+  on [offline PROFILE comparison](cmd/spanalyzer/README.md#compare-captured-profile-results).
   Record dataset and setup, warm-up, repetitions, and selectivity when capturing
   each pair. Compare hinted and unhinted reads at low and high selectivity
   with identical bindings and result rows. Report index and base-table work
@@ -296,7 +296,7 @@ are out of scope.
   successful query and a query error while preserving the seed database.
   [Issue #30](https://github.com/apstndb/spanalyzer/issues/30) also covers `plan-report`.
   The CLI retains databases by default and supports
-  [opt-in cleanup](cmd/spanner-query-gen/README.md#usage).
+  [opt-in cleanup](cmd/spanalyzer/README.md#usage).
 - [ ] **Consider surfacing testcontainers Docker-host discovery failures as
   errors instead of panics** (spanemuboost propagates the
   `rootless Docker not found` panic from `MustExtractDockerHost`; a wrapped

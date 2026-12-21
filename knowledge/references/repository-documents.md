@@ -33,7 +33,7 @@ the groups below relate when their contents appear to disagree.
 - [Mutation counts](../../skills/spanalyzer-mutations/SKILL.md) - estimate write cost and check observations.
 - [Experiment design](../../skills/spanalyzer-experiment/SKILL.md) - compare seeded workloads and assess measurement isolation.
 - [Transaction tests](../../skills/spanalyzer-txn/SKILL.md) - inspect transaction evidence and controlled contention tests.
-- [Analyzer command guide](../../cmd/spanner-analyzer/README.md) - detailed
+- [Analyzer command guide](../../cmd/spanalyzer/ANALYZE.md) - detailed
   analyzer CLI examples, formats, dialects, and mutation-count inputs.
 - [AGENTS](../../AGENTS.md) - repository rules for coding agents, including
   module boundaries and validation commands.
@@ -41,13 +41,16 @@ the groups below relate when their contents appear to disagree.
 
 ## Query generator
 
-- [README](../../cmd/spanner-query-gen/README.md) - current CLI and
+- [Original analyzer entry point](../../cmd/spanner-analyzer/README.md) - compatibility pointer.
+- [Original generator entry point](../../cmd/spanner-query-gen/README.md) - compatibility pointer.
+- [Original contracts guide](../../cmd/spanner-query-gen/PLAN_CONTRACTS.md) - compatibility pointer.
+- [README](../../cmd/spanalyzer/README.md) - current CLI and
   configuration UX.
 - [DESIGN](../../cmd/spanner-query-gen/DESIGN.md) - intended architecture and
   roadmap, including unimplemented work.
 - [IMPLEMENTATION_STATUS](../../cmd/spanner-query-gen/IMPLEMENTATION_STATUS.md)
   - explicit implementation/design drift and deferrals.
-- [PLAN_CONTRACTS](../../cmd/spanner-query-gen/PLAN_CONTRACTS.md) - plan
+- [PLAN_CONTRACTS](../../cmd/spanalyzer/PLAN_CONTRACTS.md) - plan
   contract format, semantics, and examples.
 
 ## Plan libraries and developer tools

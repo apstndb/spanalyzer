@@ -5,12 +5,24 @@ description: Inspect Spanner GoogleSQL DDL offline for declared regular index ke
 
 # Inspect declared schema facts
 
-Run the CLI from a spanalyzer checkout containing `cmd/spanalyzer`. Pass
-absolute paths for another project's inputs, and record the checkout revision
-for saved findings. This workflow runs offline.
+Examples assume `spanalyzer` on `PATH`. Run `command -v spanalyzer` and
+`spanalyzer version` (or `--version`) for `spanalyzer.version/v0alpha1` JSON
+(version fields may be absent, and `vcs.modified` is `null` when unknown) and
+record metadata. Verify `--help` and output format. If missing, stale, or lacking
+flags, replace `spanalyzer` with `go run ./cmd/spanalyzer` from a matching
+checkout. Paths inside configuration files resolve relative to the config file,
+and some companion flags resolve relative to it as well. Use absolute paths for
+external files, and run relative sample paths from the repository root.
+
+Use `schema inspect --check-overlaps` with its compatibility guards, noting that
+`unique_stricter` or `filter_compatible=false` can block substitution, and never
+infer safe drops from flags alone. Pass `--include-expressions` only when needed
+because normalized defaults, generated SQL, and update expressions can contain
+sensitive literals. Use `--predict-backing-indexes` for inferred foreign-key layouts
+where supported.
 
 ```sh
-go run ./cmd/spanalyzer schema inspect \
+spanalyzer schema inspect \
   --ddl testdata/mutation-count/schema.sql --table Events \
   --column Id --column Note --column Extra
 ```

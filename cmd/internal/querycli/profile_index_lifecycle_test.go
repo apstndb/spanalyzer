@@ -11,7 +11,7 @@ import (
 // split the first fixture into a seed and a baseline for the schema matrix.
 func TestProfileIndexLifecycleExample(t *testing.T) {
 	t.Setenv("SPANNER_EMULATOR_HOST", "")
-	const dir = "../../spanner-query-gen/testdata/profile_index_lifecycle/"
+	const dir = "../../spanalyzer/testdata/profile_index_lifecycle/"
 	controls, err := prepareSeededProfiles(profileSeededOptions{
 		FixturePath: dir + "existing.json", WorkloadPath: dir + "controls.json",
 	})

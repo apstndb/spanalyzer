@@ -16,7 +16,7 @@ import (
 // Note "n". TestIntegrationProfileCompareOnOmni writes them; each DML ran in a
 // read-write transaction that was rolled back.
 func profileFixture(name string) string {
-	return filepath.Join("..", "..", "spanner-query-gen", "testdata", "profile_compare", "omni_"+name+"_r4lts3.json")
+	return filepath.Join("..", "..", "spanalyzer", "testdata", "profile_compare", "omni_"+name+"_r4lts3.json")
 }
 
 // editProfileFixture writes a modified copy of a fixture to dir.

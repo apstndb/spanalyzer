@@ -1325,7 +1325,7 @@ func TestPlanReportSchemaCELInputDefaultsAppliesToExactSet(t *testing.T) {
 }
 
 func TestPlanContractsMinimalReportOutcomeSnippetsStayCurrent(t *testing.T) {
-	data, err := os.ReadFile("../../spanner-query-gen/PLAN_CONTRACTS.md")
+	data, err := os.ReadFile("../../spanalyzer/PLAN_CONTRACTS.md")
 	if err != nil {
 		t.Fatalf("os.ReadFile(PLAN_CONTRACTS.md) error = %v", err)
 	}
@@ -1431,7 +1431,7 @@ func TestPlanContractAndReportSchemaOperatorFamilyEnumsMatch(t *testing.T) {
 }
 
 func TestPlanContractsDocumentEveryOperatorFamily(t *testing.T) {
-	data, err := os.ReadFile("../../spanner-query-gen/PLAN_CONTRACTS.md")
+	data, err := os.ReadFile("../../spanalyzer/PLAN_CONTRACTS.md")
 	if err != nil {
 		t.Fatalf("os.ReadFile(PLAN_CONTRACTS.md) error = %v", err)
 	}
@@ -1490,7 +1490,7 @@ func planContractSummaryStatusForSnippet(evaluationStatus string) string {
 func TestObservedNormalizationImpactFamiliesAreKnown(t *testing.T) {
 	// Keep this regression executable inside the standalone CLI module.
 	// Its fixture records the observed list independently of the current enum.
-	data, err := os.ReadFile("../../spanner-query-gen/testdata/observed_operator_families.json")
+	data, err := os.ReadFile("../../spanalyzer/testdata/observed_operator_families.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -3743,7 +3743,7 @@ func TestManagedDCAOptimizerVersionFixtures(t *testing.T) {
 				t.Errorf("DCA restored batch output = %t, want %t", hasRestoredBatchOutput, tt.wantPruned)
 			}
 
-			path := filepath.Join("..", "..", "spanner-query-gen", "testdata", "plan_fixtures", tt.name+".json")
+			path := filepath.Join("..", "..", "spanalyzer", "testdata", "plan_fixtures", tt.name+".json")
 			data, err := os.ReadFile(path)
 			if err != nil {
 				t.Fatal(err)
@@ -3801,7 +3801,7 @@ func TestManagedAIPlanFixtures(t *testing.T) {
 				t.Error("managed AI fixture lacks a Scan")
 			}
 
-			data, err := os.ReadFile(filepath.Join("..", "..", "spanner-query-gen", "testdata", "plan_fixtures", tt.name+".json"))
+			data, err := os.ReadFile(filepath.Join("..", "..", "spanalyzer", "testdata", "plan_fixtures", tt.name+".json"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -3872,7 +3872,7 @@ func TestPlanReportContractFixtureSemantics(t *testing.T) {
 
 func loadPlanReportOperatorFixture(t testing.TB, name string) (*spannerpb.QueryPlan, []planReportOperator, planReportOperatorFixture) {
 	t.Helper()
-	path := filepath.Join("..", "..", "spanner-query-gen", "testdata", "plan_fixtures", name+".json")
+	path := filepath.Join("..", "..", "spanalyzer", "testdata", "plan_fixtures", name+".json")
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("os.ReadFile(%s) error = %v", path, err)

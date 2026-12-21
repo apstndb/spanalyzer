@@ -5,14 +5,27 @@ description: Read Spanner PROFILE counters and compare actual work across saved 
 
 # Compare Spanner execution evidence
 
-Run from a spanalyzer checkout containing `cmd/spanalyzer`, using absolute paths for
-external captures. Record the revision and backend for saved findings.
+Examples assume `spanalyzer` on `PATH`. Run `command -v spanalyzer` and
+`spanalyzer version` (or `--version`) for `spanalyzer.version/v0alpha1` JSON
+(version fields may be absent, and `vcs.modified` is `null` when unknown) and
+record metadata. Verify `--help` and output format. If missing, stale, or lacking
+flags, replace `spanalyzer` with `go run ./cmd/spanalyzer` from a matching
+checkout. Paths inside configuration files resolve relative to the config file,
+and some companion flags resolve relative to it as well. Use absolute paths for
+external files, and run relative sample paths from the repository root.
+
+`profile compare` results depend on data distribution, selectivity, and tombstones,
+so interpret counters in fixture context and pass an explicit `--omni-tag` when
+selecting an image. Repeated `--fixture` and `--candidate-ddl` flags produce
+`fixture_matrix` and `schema_matrix` envelopes, reporting `extraction` once at the
+top level only when a common manifest is supplied. Use `--mutation-scenarios` to
+compare write effects across schemas.
 
 ## Read a single capture before comparing
 
 ```sh
-go run ./cmd/spanalyzer profile inspect \
-  --input cmd/spanner-query-gen/testdata/profile_compare/omni_select_base_r4lts3.json
+spanalyzer profile inspect \
+  --input cmd/spanalyzer/testdata/profile_compare/omni_select_base_r4lts3.json
 ```
 
 This reads a complete v1alpha1 capture, ResultSet, or ResultSetStats JSON offline.
@@ -23,9 +36,9 @@ and preserve units. Separate query totals from operator counters, and match node
 index only within one capture.
 
 ```sh
-go run ./cmd/spanalyzer profile compare \
-  --baseline cmd/spanner-query-gen/testdata/profile_compare/omni_select_base_r4lts3.json \
-  --candidate cmd/spanner-query-gen/testdata/profile_compare/omni_select_renamed_r4lts3.json
+spanalyzer profile compare \
+  --baseline cmd/spanalyzer/testdata/profile_compare/omni_select_base_r4lts3.json \
+  --candidate cmd/spanalyzer/testdata/profile_compare/omni_select_renamed_r4lts3.json
 ```
 
 Supply one complete pair per parameter set with matching `case_id` and typed bindings.
@@ -52,7 +65,7 @@ relative to the working directory and keys its origins by `baseline/<case_id>` o
 `candidate/<case_id>`. Try `--warmup 1 --repeat 4` to measure alternating order and
 inspect `sample_summary`. Report the observed optimizer version, statistics package,
 backend, and bindings without disclosing sensitive values. See the [capture
-format](https://github.com/apstndb/spanalyzer/blob/main/cmd/spanner-query-gen/README.md#compare-captured-profile-results).
+format](https://github.com/apstndb/spanalyzer/blob/main/cmd/spanalyzer/README.md#compare-captured-profile-results).
 
 Use `spanalyzer-experiment` to choose a live run and interpret its measurement scope,
 or switch to `spanalyzer-txn` when investigating lock contention. A constant

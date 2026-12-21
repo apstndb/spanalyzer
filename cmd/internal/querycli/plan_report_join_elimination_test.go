@@ -71,7 +71,7 @@ func joinEliminationRelationships(sql string, plan *spannerpb.QueryPlan, declare
 func TestPlanReportJoinElimination(t *testing.T) {
 	for _, tc := range joinEliminationCases {
 		t.Run(tc.name, func(t *testing.T) {
-			data, err := os.ReadFile("../../spanner-query-gen/testdata/scan_relationships/omni_join_elim_" + tc.name + "_r4lts3.json")
+			data, err := os.ReadFile("../../spanalyzer/testdata/scan_relationships/omni_join_elim_" + tc.name + "_r4lts3.json")
 			if err != nil {
 				t.Fatal(err)
 			}

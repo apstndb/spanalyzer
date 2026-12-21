@@ -98,8 +98,8 @@ their own authorized lifecycle and are not implied by editing documentation.
 ## Documentation and evidence maintenance
 
 Keep library guidance in [godoc](doc.go) and runnable Go Example tests, analyzer
-command usage in the [command guide](cmd/spanner-analyzer/README.md), and query
-generator UX in [its guide](cmd/spanner-query-gen/README.md). The root README is
+command usage in the [command guide](cmd/spanalyzer/ANALYZE.md), and query
+generator UX in [its guide](cmd/spanalyzer/README.md). The root README is
 the starting point, not a second detailed manual.
 
 Use the [documentation authority guide](knowledge/concepts/documentation-authority.md)

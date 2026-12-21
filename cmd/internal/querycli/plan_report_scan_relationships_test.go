@@ -24,7 +24,7 @@ func loadPlanReportPrimaryKeyFixture(t *testing.T) *spannerpb.QueryPlan {
 	t.Helper()
 	// Spanner Omni 2026.r6, optimizer 9, using scanRelationshipDDL and the
 	// Direct query in TestIntegrationPlanReportScanRelationshipsOnOmni.
-	data, err := os.ReadFile("../../spanner-query-gen/testdata/scan_relationships/omni_index_back_join_r6.json")
+	data, err := os.ReadFile("../../spanalyzer/testdata/scan_relationships/omni_index_back_join_r6.json")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -5,14 +5,24 @@ description: Inspect a saved Spanner QueryPlan, trace seek and residual predicat
 
 # Inspect an access path
 
-Run from a spanalyzer checkout containing `cmd/spanalyzer`. Record the revision for
-saved findings and use absolute paths for another project's files.
+Examples assume `spanalyzer` on `PATH`. Run `command -v spanalyzer` and
+`spanalyzer version` (or `--version`) for `spanalyzer.version/v0alpha1` JSON
+(version fields may be absent, and `vcs.modified` is `null` when unknown) and
+record metadata. Verify `--help` and output format. If missing, stale, or lacking
+flags, replace `spanalyzer` with `go run ./cmd/spanalyzer` from a matching
+checkout. Paths inside configuration files resolve relative to the config file,
+and some companion flags resolve relative to it as well. Use absolute paths for
+external files, and run relative sample paths from the repository root.
+
+Use `plan inspect --ddl` for offline key and stored-column attribution, and pass
+`plan report --extraction-manifest` to attach caller-declared origins and unanalysed
+gaps. Check `ORDER BY` alongside `LIMIT` when reviewing access paths.
 
 ## Start with saved evidence
 
 ```sh
-go run ./cmd/spanalyzer plan inspect \
-  --input cmd/spanner-query-gen/testdata/scan_relationships/omni_index_back_join_r6.json
+spanalyzer plan inspect \
+  --input cmd/spanalyzer/testdata/scan_relationships/omni_index_back_join_r6.json
 ```
 
 This reads a local JSON QueryPlan, ResultSet, ResultSetStats, or complete v1alpha1
@@ -30,8 +40,8 @@ create a database on an attached endpoint (`SPANEMUBOOST_ENDPOINT_FILE` or
 default, so pass `--drop-created-databases` only for authorized cleanup of this run's
 databases. Pass `--omni-tag` for a registered cold-start image.
 
-Paths inside a config and companion inputs such as `--contracts` resolve relative to
-the config directory. Check `target_summary` and each `queries[].status`. A missing
+With `plan report --config`, both `--contracts` and `--extraction-manifest` resolve
+relative to the config directory. Check `target_summary` and each `queries[].status`. A missing
 forced index can produce exit 0 and top-level `status: ok` with zero plans and one
 error. For `plan compare`, check `targets[].status` on every pair.
 

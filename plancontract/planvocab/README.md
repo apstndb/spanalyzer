@@ -13,7 +13,7 @@ into `testdata/fixture_plans.json`, so the lightweight module can run its gate
 without depending on an unpublished sibling-module version.
 The [research ledger](research_sources.json) pins the original paths and
 hashes of 16 studies now held by [spanalyzer-research](https://github.com/apstndb/spanalyzer-research).
-The [CLI fixture](../../cmd/spanner-query-gen/testdata/observed_operator_families.json)
+The [CLI fixture](../../cmd/spanalyzer/testdata/observed_operator_families.json)
 lists the 28 operator families the normalization test exercises. Both
 files are hashed inputs. Regeneration uses this checkout alone.
 
@@ -43,7 +43,7 @@ set -o pipefail
 ```
 
 The checker accepts either the single-envelope files under
-`cmd/spanner-query-gen/testdata/plan_fixtures` or envelope arrays emitted by
+`cmd/spanalyzer/testdata/plan_fixtures` or envelope arrays emitted by
 `spanner-query-plan-shape`. Query-analysis errors are counted separately from
 vocabulary findings, and their backend error text is not copied into the
 report. When multiple input files are passed, expectation labels share one

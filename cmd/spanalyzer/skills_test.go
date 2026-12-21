@@ -18,10 +18,10 @@ func TestOfflineSkillExamples(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const cli = "go run ./cmd/spanalyzer "
+	const cli = "spanalyzer "
 	const config = "testdata/querygen.yaml"
-	const plan = "cmd/spanner-query-gen/testdata/scan_relationships/omni_index_back_join_r6.json"
-	const captured = "cmd/spanner-query-gen/testdata/profile_compare/"
+	const plan = "cmd/spanalyzer/testdata/scan_relationships/omni_index_back_join_r6.json"
+	const captured = "cmd/spanalyzer/testdata/profile_compare/"
 	const baseline = captured + "omni_select_base_r4lts3.json"
 	const other = captured + "omni_select_renamed_r4lts3.json"
 	const writes = "testdata/mutation-count/"
@@ -118,12 +118,111 @@ func TestOfflineMeasurementSkills(t *testing.T) {
 		{"spanalyzer-experiment", `profile assess --measurement "$out/run.json"`, []string{"profile", "assess", "--measurement", receipt}, `"isolation":"runtime_only"`},
 	} {
 		content, err := os.ReadFile(filepath.Join("../..", "skills", tc.skill, "SKILL.md"))
-		if err != nil || !strings.Contains(string(content), "go run ./cmd/spanalyzer "+tc.example) {
+		if err != nil || !strings.Contains(string(content), "spanalyzer "+tc.example) {
 			t.Fatalf("check %s: %s (%v)", tc.skill, tc.example, err)
 		}
 		code, out, diag := invoke("", tc.args...)
 		if code != 0 || diag != "" || !json.Valid([]byte(out)) || !strings.Contains(out, tc.want) {
 			t.Fatalf("%s: %d %s %s", tc.example, code, out, diag)
 		}
+	}
+}
+
+func TestInstalledSkillCommands(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		markers []string
+	}{
+		{"spanalyzer", nil},
+		{"spanalyzer-codegen", nil},
+		{"spanalyzer-experiment", nil},
+		{"spanalyzer-mutations", nil},
+		{"spanalyzer-plan", []string{"plan inspect --ddl", "plan report --extraction-manifest"}},
+		{"spanalyzer-profile", []string{"--omni-tag", "--fixture", "--candidate-ddl", "--mutation-scenarios", "fixture_matrix", "schema_matrix"}},
+		{"spanalyzer-schema", []string{"--check-overlaps", "--include-expressions", "--predict-backing-indexes"}},
+		{"spanalyzer-txn", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			raw, err := os.ReadFile(filepath.Join("../..", "skills", tc.name, "SKILL.md"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			doc := string(raw)
+			if !strings.HasPrefix(doc, "---\nname: "+tc.name+"\ndescription: ") {
+				t.Fatal("missing skill metadata")
+			}
+			for _, marker := range append(tc.markers, "command -v spanalyzer", "spanalyzer version", "go run ./cmd/spanalyzer") {
+				if !strings.Contains(doc, marker) {
+					t.Errorf("missing %q", marker)
+				}
+			}
+			for _, legacy := range []string{"cmd/spanner-analyzer/", "cmd/spanner-query-gen/"} {
+				if strings.Contains(doc, legacy) {
+					t.Errorf("found obsolete path %q", legacy)
+				}
+			}
+		})
+	}
+}
+
+// A companion file with the right name can exist beside the config and in
+// the caller's working directory. Invalid fields identify which file was
+// opened and stop the commands before any runtime can be started.
+func TestOfflineSkillCompanionPaths(t *testing.T) {
+	configDir, work := t.TempDir(), t.TempDir()
+	config := filepath.Join(configDir, "querygen.yaml")
+	data, err := os.ReadFile("../../testdata/querygen.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(config, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	for dir, marker := range map[string]string{configDir: "invalid_in_config", work: "invalid_in_cwd"} {
+		if err := os.WriteFile(filepath.Join(dir, "input.json"), []byte(`{"`+marker+`":true}`), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fixtures, err := filepath.Abs("testdata/profile_measurement")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mutations, err := filepath.Abs("../../testdata/mutation-count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(work)
+	for _, tc := range []struct {
+		args   []string
+		marker string
+	}{
+		{[]string{"plan", "report", "--config", config, "--contracts", "input.json"}, "invalid_in_config"},
+		{[]string{"plan", "report", "--config", config, "--mutation-facts-file", "input.json"}, "invalid_in_config"},
+		{[]string{"plan", "report", "--config", config, "--mutation-indexes-file", "input.json"}, "invalid_in_config"},
+		{[]string{"plan", "report", "--config", config, "--extraction-manifest", "input.json"}, "invalid_in_config"},
+		{[]string{"profile", "compare", "--capture", filepath.Join(fixtures, "read.json"), "--fixture", filepath.Join(fixtures, "sparse.json"), "--extraction-manifest", "input.json"}, "invalid_in_cwd"},
+	} {
+		code, out, diag := invoke("", tc.args...)
+		if code != 1 || out != "" || !strings.Contains(diag, tc.marker) {
+			t.Errorf("%v: exit %d stdout=%q stderr=%q", tc.args, code, out, diag)
+		}
+	}
+
+	// The standalone analyzer takes an array of row facts from the working
+	// directory even when both the DDL and mutations are in a different one.
+	facts, err := os.ReadFile(filepath.Join(mutations, "old-row.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("input.json", facts, 0600); err != nil {
+		t.Fatal(err)
+	}
+	code, out, diag := invoke("", "analyze", "--mode", "mutation_count", "--output", "json",
+		"--ddl", filepath.Join(mutations, "schema.sql"),
+		"--mutations-file", filepath.Join(mutations, "update.json"), "--mutation-facts-file", "input.json")
+	var compact bytes.Buffer
+	if code != 0 || diag != "" || json.Compact(&compact, []byte(out)) != nil ||
+		!strings.Contains(compact.String(), `"effective":{"lower":3,"upper":3}`) {
+		t.Fatalf("row facts from working directory: %d %s %s", code, out, diag)
 	}
 }

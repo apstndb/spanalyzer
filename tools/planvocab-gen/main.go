@@ -106,7 +106,7 @@ func run(args []string) error {
 	}
 
 	inputs := catalogInputPaths(*sourcePath, doc.Info.LocalEvidence)
-	fixtures, err := filepath.Glob(filepath.Join(root, "cmd/spanner-query-gen/testdata/plan_fixtures/*.json"))
+	fixtures, err := filepath.Glob(filepath.Join(root, "cmd/spanalyzer/testdata/plan_fixtures/*.json"))
 	if err != nil {
 		return fmt.Errorf("glob plan fixtures: %w", err)
 	}

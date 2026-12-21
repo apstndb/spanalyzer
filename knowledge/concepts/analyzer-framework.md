@@ -44,7 +44,7 @@ plan-contract libraries.[^go-workspace]
   developer-only probes and may depend on container tooling.
 
 Reusable APIs and analysis boundaries are documented in [godoc](../../doc.go)
-and runnable Go Example tests. The [analyzer command guide](../../cmd/spanner-analyzer/README.md)
+and runnable Go Example tests. The [analyzer command guide](../../cmd/spanalyzer/ANALYZE.md)
 owns CLI examples; the [development guide](../../DEVELOPMENT.md) owns repository
 verification and runtime selection. [AGENTS.md](../../AGENTS.md) maintains agent
 rules and dependency boundaries. This concept links those bodies without

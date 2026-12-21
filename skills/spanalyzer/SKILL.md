@@ -5,14 +5,24 @@ description: Infer Spanner GoogleSQL result types, check parameter types, or cla
 
 # Analyze Spanner GoogleSQL
 
-Run from an existing spanalyzer checkout containing `cmd/spanalyzer`. Use absolute
-paths for files from other projects. Record the revision with `git rev-parse HEAD`
-when saving evidence. The commands below work offline.
+Examples assume `spanalyzer` on `PATH`. Run `command -v spanalyzer` and
+`spanalyzer version` (or `--version`) for `spanalyzer.version/v0alpha1` JSON
+(version fields may be absent, and `vcs.modified` is `null` when unknown) and
+record metadata. Verify `--help` and output format. If missing, stale, or lacking
+flags, replace `spanalyzer` with `go run ./cmd/spanalyzer` from a matching
+checkout. Paths inside configuration files resolve relative to the config file,
+and some companion flags resolve relative to it as well. Use absolute paths for
+external files, and run relative sample paths from the repository root.
+
+`spanalyzer analyze --mode classify_sql` labels mixed statements by kind so callers
+can route DDL separately from seed DML. Enumerate only allowlisted dynamic
+identifiers, projections, sort orders, and `INSERT` shapes, bind values, and split
+divergent result shapes into typed queries.
 
 ## Infer a row type
 
 ```sh
-go run ./cmd/spanalyzer analyze --sql 'SELECT @id AS id' --param id=INT64 --output json
+spanalyzer analyze --sql 'SELECT @id AS id' --param id=INT64 --output json
 ```
 
 Expect `fields[0].name` to be `id` and `fields[0].type.code` to be `INT64`. Report
@@ -23,7 +33,7 @@ Pass `--ddl` for application tables and `--proto-descriptors-file` for reference
 proto bundles.
 
 ```sh
-go run ./cmd/spanalyzer analyze \
+spanalyzer analyze \
   --ddl testdata/order-proto-schema.sql \
   --proto-descriptors-file testdata/protos/order_descriptors.pb \
   --sql 'SELECT OrderInfo.order_number FROM Orders' --output json
