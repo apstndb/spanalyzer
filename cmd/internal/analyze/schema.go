@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/apstndb/spanalyzer/ddl"
+	"github.com/apstndb/spanalyzer/mutationcount"
 	"github.com/apstndb/spanalyzer/schema"
 	"google.golang.org/protobuf/encoding/protojson"
 )
@@ -22,6 +23,10 @@ func InspectSchema(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 	fs.SetOutput(stderr)
 	path := fs.String("ddl", "", "Spanner GoogleSQL DDL file, or - for stdin")
 	table := fs.String("table", "", "exact declared table name (optional)")
+	var options inspectionOptions
+	fs.BoolVar(&options.expressions, "include-expressions", false, "include column DEFAULT, generated and ON UPDATE SQL (may reveal literals)")
+	fs.BoolVar(&options.overlaps, "check-overlaps", false, "compare declared primary and regular index keys and structural differences")
+	fs.BoolVar(&options.backing, "predict-backing-indexes", false, "estimate FK layouts separately from declared indexes (requires a supported mutation schema)")
 	var requested, descriptors repeatedStringFlag
 	fs.Var(&requested, "column", "check a referenced column against each index of --table (repeatable)")
 	fs.Var(&descriptors, "proto-descriptors-file", "FileDescriptorSet for declared proto types (repeatable)")
@@ -49,7 +54,7 @@ func InspectSchema(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 	if err != nil {
 		return fail(stderr, err)
 	}
-	report, err := describeSchema(snap, *table, requested)
+	report, err := describeSchema(snap, *table, requested, options)
 	if err != nil {
 		return fail(stderr, err)
 	}
@@ -59,26 +64,58 @@ func InspectSchema(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 	return 0
 }
 
+type inspectionOptions struct {
+	expressions, overlaps, backing bool
+}
+
 type schemaReport struct {
-	Version string      `json:"version"`
-	Digest  string      `json:"schema_sha256"`
-	Tables  []tableInfo `json:"tables"`
+	Backing *mutationcount.BackingIndexPrediction `json:"backing_index_prediction,omitempty"`
+	Version string                                `json:"version"`
+	Digest  string                                `json:"schema_sha256"`
+	Tables  []tableInfo                           `json:"tables"`
+}
+type interleaveInfo struct {
+	Parent       string `json:"parent"`
+	Enforced     bool   `json:"enforced"`
+	DeleteAction string `json:"delete_action,omitempty"`
+}
+type policyInfo struct {
+	Column string `json:"column"`
+	Days   int64  `json:"days"`
+}
+type foreignKeyInfo struct {
+	Name             string   `json:"name,omitempty"`
+	Columns          []string `json:"columns"`
+	Referenced       string   `json:"referenced_table"`
+	ReferenceColumns []string `json:"referenced_columns"`
+	Enforced         bool     `json:"enforced"`
+	DeleteAction     string   `json:"delete_action,omitempty"`
 }
 type tableInfo struct {
-	Name       string       `json:"name"`
-	Columns    []columnInfo `json:"columns"`
-	PrimaryKey []keyInfo    `json:"primary_key"`
-	Indexes    []indexInfo  `json:"regular_indexes"`
+	Name        string           `json:"name"`
+	Columns     []columnInfo     `json:"columns"`
+	PrimaryKey  []keyInfo        `json:"primary_key"`
+	Indexes     []indexInfo      `json:"regular_indexes"`
+	Interleave  *interleaveInfo  `json:"interleave,omitempty"`
+	Policy      *policyInfo      `json:"row_deletion_policy,omitempty"`
+	ForeignKeys []foreignKeyInfo `json:"foreign_keys"`
+	Overlaps    *[]indexOverlap  `json:"index_overlaps,omitempty"`
 }
 type columnInfo struct {
-	Name      string          `json:"name"`
-	Type      json.RawMessage `json:"type"`
-	NotNull   bool            `json:"not_null"`
-	Hidden    bool            `json:"hidden,omitempty"`
-	Generated bool            `json:"generated,omitempty"`
-	Tokenlist bool            `json:"tokenlist,omitempty"`
-	Length    *int64          `json:"length,omitempty"`
-	Max       bool            `json:"max,omitempty"`
+	Name                 string          `json:"name"`
+	Type                 json.RawMessage `json:"type"`
+	NotNull              bool            `json:"not_null"`
+	Hidden               bool            `json:"hidden,omitempty"`
+	Generated            bool            `json:"generated,omitempty"`
+	AllowCommitTimestamp bool            `json:"allow_commit_timestamp"`
+	HasDefault           bool            `json:"has_default"`
+	HasOnUpdate          bool            `json:"has_on_update"`
+	DefaultSQL           string          `json:"default_sql,omitempty"`
+	GeneratedSQL         string          `json:"generated_sql,omitempty"`
+	OnUpdateSQL          string          `json:"on_update_sql,omitempty"`
+	Tokenlist            bool            `json:"tokenlist,omitempty"`
+	Length               *int64          `json:"length,omitempty"`
+	Max                  bool            `json:"max,omitempty"`
 }
 type keyInfo struct {
 	Name       string `json:"name,omitempty"`
@@ -93,6 +130,8 @@ type indexInfo struct {
 	Unique       bool            `json:"unique"`
 	NullFiltered bool            `json:"null_filtered"`
 	Predicate    string          `json:"predicate_sql,omitempty"`
+	Global       bool            `json:"global"`
+	InterleaveIn string          `json:"interleave_in,omitempty"`
 	Coverage     *columnCoverage `json:"coverage,omitempty"`
 }
 type columnCoverage struct {
@@ -108,7 +147,7 @@ func describeKeys(keys []schema.Key) []keyInfo {
 	return out
 }
 
-func describeSchema(s schema.Snapshot, only string, columns []string) (schemaReport, error) {
+func describeSchema(s schema.Snapshot, only string, columns []string, options inspectionOptions) (schemaReport, error) {
 	out := schemaReport{Version: "spanalyzer.schema/v0alpha1", Digest: s.SHA256(), Tables: []tableInfo{}}
 	names := s.TableNames()
 	if only != "" {
@@ -128,8 +167,31 @@ func describeSchema(s schema.Snapshot, only string, columns []string) (schemaRep
 			return schemaReport{}, fmt.Errorf("unknown table %q", name)
 		}
 		row := tableInfo{Name: name, PrimaryKey: describeKeys(table.PrimaryKey), Columns: []columnInfo{}, Indexes: []indexInfo{}}
+		row.ForeignKeys = make([]foreignKeyInfo, 0, len(table.ForeignKeys))
+		for _, fk := range table.ForeignKeys {
+			row.ForeignKeys = append(row.ForeignKeys, foreignKeyInfo{
+				Name: fk.Name, Columns: fk.Columns, Referenced: fk.Referenced, ReferenceColumns: fk.ReferenceColumns,
+				Enforced: fk.Enforced, DeleteAction: fk.DeleteAction,
+			})
+		}
+		if rel := table.Interleave; rel != nil {
+			row.Interleave = &interleaveInfo{Parent: rel.Parent, Enforced: rel.Enforced, DeleteAction: rel.DeleteAction}
+		}
+		if policy := table.RowDeletionPolicy; policy != nil {
+			row.Policy = &policyInfo{Column: policy.Column, Days: policy.Days}
+		}
+		if options.overlaps {
+			matches := indexOverlaps(table, indexes[name])
+			row.Overlaps = &matches
+		}
 		for _, col := range table.Columns {
 			info := columnInfo{Name: col.Name, NotNull: col.NotNull, Hidden: col.Hidden, Generated: col.GeneratedSQL != "", Tokenlist: col.Tokenlist, Length: col.Length, Max: col.Max}
+			info.AllowCommitTimestamp = col.AllowCommitTimestamp
+			info.HasDefault = col.DefaultSQL != ""
+			info.HasOnUpdate = col.OnUpdateSQL != ""
+			if options.expressions {
+				info.DefaultSQL, info.GeneratedSQL, info.OnUpdateSQL = col.DefaultSQL, col.GeneratedSQL, col.OnUpdateSQL
+			}
 			if col.Type != nil {
 				typ, err := protojson.Marshal(col.Type)
 				if err != nil {
@@ -146,6 +208,8 @@ func describeSchema(s schema.Snapshot, only string, columns []string) (schemaRep
 		}
 		for _, idx := range indexes[name] {
 			item := indexInfo{Name: idx.Name, Keys: describeKeys(idx.Keys), Implicit: describeKeys(idx.Implicit), Stored: append([]string{}, idx.StoredColumns...), Unique: idx.Unique, NullFiltered: idx.NullFiltered, Predicate: idx.PredicateSQL}
+			item.Global = idx.InterleaveIn == ""
+			item.InterleaveIn = idx.InterleaveIn
 			if len(columns) > 0 {
 				item.Coverage = &columnCoverage{Requested: columns, Missing: []string{}}
 				for _, col := range columns {
@@ -157,6 +221,22 @@ func describeSchema(s schema.Snapshot, only string, columns []string) (schemaRep
 			row.Indexes = append(row.Indexes, item)
 		}
 		out.Tables = append(out.Tables, row)
+	}
+	if options.backing {
+		analyzer, err := mutationcount.New(s)
+		if err != nil {
+			return schemaReport{}, fmt.Errorf("--predict-backing-indexes: %w", err)
+		}
+		prediction := analyzer.PredictBackingIndexes()
+		if only != "" {
+			prediction.Indexes = slices.DeleteFunc(prediction.Indexes, func(i mutationcount.PredictedBackingIndex) bool { return i.Table != only })
+			// Unresolved references retain the FK clause's spelling, which can
+			// differ from the declared table name used by resolved indexes.
+			prediction.Unresolved = slices.DeleteFunc(prediction.Unresolved, func(u mutationcount.UnresolvedBackingIndex) bool {
+				return !strings.EqualFold(u.Table, only)
+			})
+		}
+		out.Backing = &prediction
 	}
 	return out, nil
 }

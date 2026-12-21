@@ -13,7 +13,6 @@ import (
 	"github.com/apstndb/spanalyzer/internal/profilecheck"
 	"github.com/apstndb/spanalyzer/plancontract"
 	"github.com/apstndb/spanemuboost"
-	"github.com/cloudspannerecosystem/memefish"
 	"google.golang.org/api/iterator"
 )
 
@@ -108,18 +107,14 @@ func readProfileSchemaDDL(flag, path string) (profileSchemaDDL, error) {
 	if err != nil {
 		return profileSchemaDDL{}, fmt.Errorf("%s: %w", flag, err)
 	}
-	ddls, err := memefish.ParseDDLs(abs, string(data))
+	ddls, err := schemaStatements(abs, string(data))
 	if err != nil {
 		return profileSchemaDDL{}, fmt.Errorf("%s: %w", flag, err)
 	}
 	if len(ddls) == 0 {
 		return profileSchemaDDL{}, fmt.Errorf("%s: no DDL statements", flag)
 	}
-	out := profileSchemaDDL{digest: planReportDigest(string(data))}
-	for _, ddl := range ddls {
-		out.statements = append(out.statements, ddl.SQL())
-	}
-	return out, nil
+	return profileSchemaDDL{digest: planReportDigest(string(data)), statements: ddls}, nil
 }
 
 // profileExecutedSQL is the text a side sends to Spanner.

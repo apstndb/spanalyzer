@@ -209,6 +209,33 @@ regular indexes declared by a DDL script. Add `--table <name>` and repeat
 `--column <name>` to check which referenced columns each index lacks. This check
 cannot establish runtime eligibility or actual access paths.
 
+`schema inspect` reports `foreign_keys` (ordered column pairs), `interleave`
+(parent, enforcement, and delete action), `row_deletion_policy` (column and days),
+and global or `interleave_in` placement on regular indexes. Columns carry
+`allow_commit_timestamp`, `has_default`, `generated`, and `has_on_update`. Passing
+`--include-expressions` exposes normalized `default_sql`, `generated_sql`, and
+`on_update_sql`, which can contain sensitive literals, while existing index
+expressions and predicates stay visible.
+
+`--predict-backing-indexes` places inferred foreign-key layouts and unresolved sides
+separately under `backing_index_prediction`. It requires a schema supported by
+`mutationcount.New`, so features such as expression indexes block it.
+`--check-overlaps` returns directional `index_overlaps` for declared keys with
+direction and expressions matched by SQL spelling across `pk_exact_duplicate`,
+`pk_prefix`, `pk_superset`, `exact_duplicate_index`, and `index_prefix`.
+
+Overlap flags distinguish `unique_stricter` (`UNIQUE` on a shorter primary-key
+prefix), `unique_preserved`, `filter_compatible` (conservative for longer
+`NULL_FILTERED` keys), `interleave_compatible`, `stored_covered`, and
+`effective_order_prefix` (implicit primary-key order). `wider_entry_caveat`
+separates structural containment from entry-width cost. A uniqueness, filter,
+foreign-key, or local placement difference needs separate analysis. Never infer safe
+`DROP` from flags, and verify with `plan` and `profile`.
+
+PLAN and PROFILE preserve the original `CREATE INDEX` statement text, including
+comments, for a qualified `INTERLEAVE IN` parent to avoid quoting the dot as part
+of one identifier. Other statements use normalized SQL.
+
 For single saved JSON inputs use `spanalyzer plan inspect --input <file>`
 or `spanalyzer profile inspect --input <file>`. Pass `-` to read stdin.
 Both commands read a saved `QueryPlan`, `ResultSet`, `ResultSetStats`, or
