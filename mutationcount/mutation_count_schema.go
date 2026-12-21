@@ -3,6 +3,7 @@ package mutationcount
 import (
 	"crypto/sha256"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -21,6 +22,7 @@ type mutationCountSchemaModel struct {
 	// DeclaredIndexUnique records known uniqueness by fully qualified DDL index name.
 	DeclaredIndexUnique map[string]bool
 	ForeignKeys         []mutationCountForeignKey
+	backing             BackingIndexPrediction
 	SourceSHA256        string
 	IndexSource         string
 }
@@ -52,10 +54,8 @@ type Index struct {
 	Origin           string   `json:"origin" yaml:"origin"`
 }
 type mutationCountForeignKey struct {
-	Name, Table, Referenced   string
-	Columns, ReferenceColumns []string
-	Enforced                  bool
-	DeleteAction              string
+	Table string
+	catalogmodel.ForeignKey
 }
 
 // IndexObservation uses canonical snake_case JSON fields while
@@ -149,27 +149,43 @@ func modelFromCatalog(c *catalogmodel.Catalog, ddl, adapted string, queues map[t
 				m.Parent = mutationPathName(n.Cluster.TableName)
 				m.Cascade = n.Cluster.Enforced && strings.Contains(string(n.Cluster.OnDelete), "CASCADE")
 			}
-			for _, tc := range n.TableConstraints {
-				if f, ok := tc.Constraint.(*ast.ForeignKey); ok {
-					fk := mutationCountForeignKey{Table: name, Referenced: mutationPathName(f.ReferenceTable), Columns: mutationIdentNames(f.Columns), ReferenceColumns: mutationIdentNames(f.ReferenceColumns), Enforced: !strings.Contains(string(f.Enforcement), "NOT"), DeleteAction: string(f.OnDelete)}
-					if tc.Name != nil {
-						fk.Name = tc.Name.Name
-					} else {
-						fk.Name = "<unnamed>"
-					}
-					s.ForeignKeys = append(s.ForeignKeys, fk)
-				}
-			}
 			s.Tables[key] = m
+		case *ast.DropTable:
+			// A later CREATE can reuse this name with different defaults.
+			delete(s.Tables, strings.ToLower(mutationPathName(n.Name)))
 		case *ast.CreateSearchIndex:
 			// Applied below after all table declarations are available.
 		case *ast.CreateVectorIndex:
 		case *ast.AlterTable:
+			// The catalog has already applied FK additions and drops.
+			switch n.TableAlteration.(type) {
+			case *ast.AddTableConstraint, *ast.DropConstraint:
+				continue
+			}
 			// A general ALTER history needs a full supplemental schema state
-			// machine. Do not silently trust only CREATE-time foreign keys.
+			// machine. CREATE-time defaults and generated expressions can be stale.
 			for _, t := range s.Tables {
 				t.Unknown = append(t.Unknown, "alter_history_not_modeled")
 			}
+		}
+	}
+	// Read constraints once from the final catalog, including renamed tables.
+	// Sort the tables so shared selectors and DDL predictions stay deterministic.
+	for _, name := range slices.Sorted(maps.Keys(c.Tables)) {
+		t := c.Tables[name]
+		key := strings.ToLower(name)
+		if m := s.Tables[key]; m == nil {
+			// A renamed table has no CREATE under its final name. Its column
+			// metadata is usable for FK layouts, but its write history is unknown.
+			s.Tables[key] = &mutationCountTableModel{Table: t, Unknown: []string{"alter_history_not_modeled"}}
+		} else if m.Table != t {
+			return nil, fmt.Errorf("ambiguous table spelling %q", name)
+		}
+		for _, fk := range t.ForeignKeys {
+			if fk.Name == "" {
+				fk.Name = "<unnamed>"
+			}
+			s.ForeignKeys = append(s.ForeignKeys, mutationCountForeignKey{Table: name, ForeignKey: fk})
 		}
 	}
 	for _, idx := range c.Indexes {
@@ -237,6 +253,7 @@ func modelFromCatalog(c *catalogmodel.Catalog, ddl, adapted string, queues map[t
 	for k := range s.Indexes {
 		sort.Slice(s.Indexes[k], func(i, j int) bool { return s.Indexes[k][i].Name < s.Indexes[k][j].Name })
 	}
+	s.backing = s.predictBackingIndexes()
 	return s, nil
 }
 
@@ -296,44 +313,22 @@ func (s *mutationCountSchemaModel) potentialManaged(table string) int64 {
 	if s.IndexSource != "ddl_declared_only" {
 		return 0
 	}
+	// A shared prediction contributes once. Each unresolved side retains
+	// its own upper bound. Neither can establish actual index membership.
 	var n int64
-	for _, fk := range s.ForeignKeys {
-		if fk.Enforced && strings.EqualFold(fk.Table, table) {
-			t := s.Tables[strings.ToLower(table)]
-			covered := t != nil && mutationPrefixEqual(mutationPrimaryKeys(t.Table), fk.Columns)
-			if covered {
-				for _, name := range fk.Columns {
-					col, _ := t.Table.Column(name)
-					if col == nil || !col.NotNull {
-						covered = false
-						break
-					}
-				}
-			}
-			// A nullable PK prefix still needs a NULL_FILTERED backing index.
-			// Composite referenced keys can also reorder the referencing keys;
-			// only rule that out for an unchanged referenced PK prefix. Other
-			// layouts retain the upper bound until an index snapshot is supplied.
-			// See https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/fk-backing-index-predictability-20261112.md
-			if covered && len(fk.Columns) > 1 {
-				referenced := s.Tables[strings.ToLower(fk.Referenced)]
-				covered = referenced != nil && mutationPrefixEqual(mutationPrimaryKeys(referenced.Table), fk.ReferenceColumns)
-			}
-			if !covered {
-				n++
-			}
-		}
-		if strings.EqualFold(fk.Referenced, table) {
-			t := s.Tables[strings.ToLower(table)]
-			if t == nil || !mutationEqualNames(mutationPrimaryKeys(t.Table), fk.ReferenceColumns) {
-				n++
-			}
+	for _, idx := range s.backing.Indexes {
+		if strings.EqualFold(idx.Table, table) {
+			n++
 		}
 	}
-	// This is an upper bound on additional indexes, not one index per FK:
-	// managed backing indexes may be shared, and key ordering can be rewritten.
+	for _, side := range s.backing.Unresolved {
+		if strings.EqualFold(side.Table, table) {
+			n++
+		}
+	}
 	return n
 }
+
 func mutationPrimaryKeys(t *catalogmodel.Table) []string {
 	var out []string
 	for _, p := range t.PrimaryKey {

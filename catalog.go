@@ -8,6 +8,7 @@ type (
 	Catalog              = catalogmodel.Catalog
 	ObjectName           = catalogmodel.ObjectName
 	Table                = catalogmodel.Table
+	ForeignKey           = catalogmodel.ForeignKey
 	Index                = catalogmodel.Index
 	View                 = catalogmodel.View
 	PropertyGraph        = catalogmodel.PropertyGraph

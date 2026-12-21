@@ -33,10 +33,11 @@ func (n ObjectName) String() string {
 }
 
 type Table struct {
-	Name       ObjectName
-	Columns    []*Column
-	PrimaryKey []*KeyPart
-	Synonyms   []string
+	Name        ObjectName
+	Columns     []*Column
+	PrimaryKey  []*KeyPart
+	ForeignKeys []ForeignKey
+	Synonyms    []string
 }
 
 type Index struct {
@@ -604,6 +605,13 @@ func (c *Catalog) applyCreateTable(ddl *ast.CreateTable) error {
 	if err := table.bindPrimaryKey(ddl); err != nil {
 		return fmt.Errorf("table %s: %w", name, err)
 	}
+	for _, tc := range ddl.TableConstraints {
+		if fk, ok := tc.Constraint.(*ast.ForeignKey); ok {
+			if err := table.addForeignKey(tc, fk); err != nil {
+				return err
+			}
+		}
+	}
 	c.Tables[name.String()] = table
 	return nil
 }
@@ -692,6 +700,13 @@ func (c *Catalog) applyAlterTable(ddl *ast.AlterTable) error {
 		return fmt.Errorf("table %s does not exist", name)
 	}
 	switch alt := ddl.TableAlteration.(type) {
+	case *ast.AddTableConstraint:
+		if fk, ok := alt.TableConstraint.Constraint.(*ast.ForeignKey); ok {
+			return table.addForeignKey(alt.TableConstraint, fk)
+		}
+		return fmt.Errorf("unsupported ALTER TABLE %s constraint %T", name, alt.TableConstraint.Constraint)
+	case *ast.DropConstraint:
+		return table.dropForeignKey(alt.Name.Name)
 	case *ast.AddColumn:
 		if alt.Column.PrimaryKey {
 			return fmt.Errorf("table %s: ADD COLUMN cannot declare a PRIMARY KEY", name)
@@ -758,6 +773,13 @@ func (c *Catalog) renameTable(oldKey string, newName ObjectName, addSynonym *ast
 		delete(c.Tables, oldKey)
 		table.Name = newName
 		c.Tables[newKey] = table
+		for _, t := range c.Tables {
+			for i, fk := range t.ForeignKeys {
+				if strings.EqualFold(fk.Referenced, oldKey) {
+					t.ForeignKeys[i].Referenced = newKey
+				}
+			}
+		}
 		for _, index := range c.Indexes {
 			if strings.EqualFold(index.TableName.String(), oldName.String()) {
 				index.TableName = newName

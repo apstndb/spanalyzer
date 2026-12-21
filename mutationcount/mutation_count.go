@@ -58,19 +58,20 @@ type Observation struct {
 // Bounds always remains available, including when an observation disagrees.
 // Effective is conditional on the separately identified facts/measurement.
 type Report struct {
-	Version                  string       `json:"version" yaml:"version"`
-	SchemaSHA256             string       `json:"schema_sha256" yaml:"schema_sha256"`
-	InputSHA256              string       `json:"input_sha256" yaml:"input_sha256"`
-	Scope                    string       `json:"scope" yaml:"scope"`
-	Bounds                   Analysis     `json:"bounds" yaml:"bounds"`
-	OldRows                  *Analysis    `json:"old_rows,omitempty" yaml:"old_rows,omitempty"`
-	Observation              *Observation `json:"observation,omitempty" yaml:"observation,omitempty"`
-	Effective                Interval     `json:"effective" yaml:"effective"`
-	EffectiveBasis           string       `json:"effective_basis" yaml:"effective_basis"`
-	Disagreements            []string     `json:"disagreements,omitempty" yaml:"disagreements,omitempty"`
-	Indexes                  []Index      `json:"indexes,omitempty" yaml:"indexes,omitempty"`
-	CommitSizeLimitChecked   bool         `json:"commit_size_limit_checked" yaml:"commit_size_limit_checked"`
-	QuotaEnforcementVerified bool         `json:"quota_enforcement_verified" yaml:"quota_enforcement_verified"`
+	Version                  string                  `json:"version" yaml:"version"`
+	SchemaSHA256             string                  `json:"schema_sha256" yaml:"schema_sha256"`
+	InputSHA256              string                  `json:"input_sha256" yaml:"input_sha256"`
+	Scope                    string                  `json:"scope" yaml:"scope"`
+	Bounds                   Analysis                `json:"bounds" yaml:"bounds"`
+	OldRows                  *Analysis               `json:"old_rows,omitempty" yaml:"old_rows,omitempty"`
+	Observation              *Observation            `json:"observation,omitempty" yaml:"observation,omitempty"`
+	Effective                Interval                `json:"effective" yaml:"effective"`
+	EffectiveBasis           string                  `json:"effective_basis" yaml:"effective_basis"`
+	Disagreements            []string                `json:"disagreements,omitempty" yaml:"disagreements,omitempty"`
+	Indexes                  []Index                 `json:"indexes,omitempty" yaml:"indexes,omitempty"`
+	BackingIndexPrediction   *BackingIndexPrediction `json:"backing_index_prediction,omitempty" yaml:"backing_index_prediction,omitempty"`
+	CommitSizeLimitChecked   bool                    `json:"commit_size_limit_checked" yaml:"commit_size_limit_checked"`
+	QuotaEnforcementVerified bool                    `json:"quota_enforcement_verified" yaml:"quota_enforcement_verified"`
 }
 
 // WriteShape describes a homogeneous, independent write scenario.
@@ -340,6 +341,10 @@ func (a *Analyzer) analyze(ops []mutationCountOperation, inputSHA, scope string,
 		}
 	}
 	r.Indexes = a.IndexCatalog()
+	if a.schema.IndexSource == "ddl_declared_only" && len(a.schema.ForeignKeys) != 0 {
+		prediction := a.PredictBackingIndexes()
+		r.BackingIndexPrediction = &prediction
+	}
 	return r, nil
 }
 
