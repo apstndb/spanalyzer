@@ -184,13 +184,18 @@ func mutationCountOperations(s *mutationCountSchemaModel, m *spannerpb.Mutation)
 		if c == nil {
 			return nil, fmt.Errorf("unknown column %q", name)
 		}
-		if _, ok := t.Generated[k]; ok || t.Virtual[k] {
+		if t.rejectWriteColumn(c, kind) {
 			return nil, fmt.Errorf("cannot write generated column %q", name)
 		}
 	}
 	for _, pk := range mutationPrimaryKeys(t.Table) {
 		k := strings.ToLower(pk)
-		if !columns[k] && t.Defaults[k] == "" && t.Generated[k] == "" {
+		// Update must identify the existing row. A declared default only
+		// supplies an omitted key for writes that can insert a row.
+		if columns[k] || t.Generated[k] != "" || t.nullableKeyWithoutDefault(pk) {
+			continue
+		}
+		if kind == "update" || t.Defaults[k] == "" {
 			return nil, fmt.Errorf("missing primary key %q", pk)
 		}
 	}
@@ -225,6 +230,32 @@ func mutationCountOperations(s *mutationCountSchemaModel, m *spannerpb.Mutation)
 		out = append(out, op)
 	}
 	return out, nil
+}
+
+// An Update mutation can identify an existing row by its stored computed
+// key. An UPDATE statement uses the same selector in WHERE, never in SET.
+func (t *mutationCountTableModel) rejectWriteColumn(c *catalogmodel.Column, kind string) bool {
+	key := strings.ToLower(c.Name)
+	return t.Virtual[key] || (t.Generated[key] != "" && !(kind == "update" && c.PrimaryKey))
+}
+
+func (t *mutationCountTableModel) nullableKeyWithoutDefault(name string) bool {
+	c, _ := t.Table.Column(name)
+	return c != nil && c.PrimaryKey && !c.NotNull && !c.Hidden && c.DefaultSQL == "" && c.GeneratedSQL == ""
+}
+
+// An omitted nullable key identifies the same row as an explicit NULL, but
+// does not put a cell in the write. A listed column without a known value
+// stays unknown. DML UPDATE instead identifies rows with its predicate.
+func (op *mutationCountOperation) inferOmittedKeys(t *mutationCountTableModel) {
+	if t == nil || t.Queue || op.Kind == "delete" || op.Kind == "delete_range" || (op.Kind == "update" && op.Channel == "dml") {
+		return
+	}
+	for _, pk := range t.Table.PrimaryKey {
+		if !mutationContainsFold(op.Columns, pk.Name) && t.nullableKeyWithoutDefault(pk.Name) {
+			op.Values[strings.ToLower(pk.Name)] = nil
+		}
+	}
 }
 
 func validateMutationKey(t *mutationCountTableModel, key *structpb.ListValue) error {

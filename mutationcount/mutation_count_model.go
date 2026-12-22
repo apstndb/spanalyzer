@@ -484,8 +484,24 @@ func mutationBaseWriteCost(t *mutationCountTableModel, op mutationCountOperation
 	for _, c := range op.Columns {
 		written[strings.ToLower(c)] = true
 	}
-	for _, k := range mutationPrimaryKeys(t.Table) {
-		written[strings.ToLower(k)] = true
+	// Omni CommitStats charges explicitly transmitted keys, including NULL.
+	// DML also charges resolved automatic keys and the full key of each
+	// UPDATE target. Omitted automatic keys have no wire calibration.
+	omittedAutomaticKey := false
+	for _, pk := range t.Table.PrimaryKey {
+		k := strings.ToLower(pk.Name)
+		if written[k] {
+			continue
+		}
+		if t.Generated[k] != "" || t.Defaults[k] != "" {
+			omittedAutomaticKey = true
+			if op.Channel == "mutation" {
+				continue
+			}
+		} else if !(op.Channel == "dml" && op.Kind == "update") && t.nullableKeyWithoutDefault(pk.Name) {
+			continue
+		}
+		written[k] = true
 	}
 	base := int64(len(written))
 	if present && (op.Kind == "update" || op.Kind == "upsert") {
@@ -514,7 +530,7 @@ func mutationBaseWriteCost(t *mutationCountTableModel, op mutationCountOperation
 	if auto == 0 {
 		return mutationFixed(base)
 	}
-	if strategy == "row-image" && op.Calibration != "" {
+	if strategy == "row-image" && op.Calibration != "" && !omittedAutomaticKey {
 		if op.Channel == "dml" {
 			return mutationFixed(base + auto)
 		}

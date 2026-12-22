@@ -66,3 +66,38 @@ func TestWritePlanKeepsUnavailableCountDiagnostic(t *testing.T) {
 		t.Fatal("unsupported count catalog must remain explicit without breaking valid DTO planning")
 	}
 }
+
+func TestWritePlanOmittedKeyCounts(t *testing.T) {
+	dir := t.TempDir()
+	writeTestFile(t, filepath.Join(dir, "schema.sql"), generatedKeyDDL+`
+CREATE TABLE T(K INT64, Id INT64 NOT NULL, V INT64 NOT NULL) PRIMARY KEY(K, Id);`)
+	config := QueryCodegenConfig{Package: "db", Client: GoStructTargetSpanner, Schemas: []QueryCodegenSchema{{Name: "app", DDL: "schema.sql"}},
+		Writes: []QueryCodegenWrite{
+			{Name: "Add", Table: "T", InputStruct: "AddRow", Operation: "insert", Insert: QueryCodegenWriteInsert{Columns: []string{"Id", "V"}}},
+			{Name: "Save", Table: "Singers", InputStruct: "SaveRow", Operation: "insert_or_update", Insert: QueryCodegenWriteInsert{Columns: []string{"SingerId", "Name"}}, Update: QueryCodegenWriteUpdate{Columns: []string{"Name"}}},
+			{Name: "Update", Table: "Singers", InputStruct: "UpdateRow", Operation: "update", Update: QueryCodegenWriteUpdate{Columns: []string{"Name"}}},
+		},
+	}
+	plan, err := BuildQueryCodegenPlan(config, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Writes) != 3 {
+		t.Fatalf("got %d writes", len(plan.Writes))
+	}
+	for _, write := range plan.Writes {
+		if write.MutationCountError != "" || len(write.MutationCounts) != 2 {
+			t.Fatalf("%s: missing write costs (%s)", write.Name, write.MutationCountError)
+		}
+		for _, channel := range []string{"mutation", "dml"} {
+			got := write.MutationCounts[channel].Effective
+			want := int64(2)
+			if write.Name == "Update" || (write.Name == "Save" && channel == "dml") {
+				want = 3
+			}
+			if got.Lower > want || got.Upper == nil || *got.Upper < want {
+				t.Errorf("%s %s got %+v, want interval containing %d", write.Name, channel, got, want)
+			}
+		}
+	}
+}
