@@ -37,7 +37,9 @@ Read `tables[].primary_key` and `tables[].regular_indexes[]`. The example
 declares `ByActive` on `Active`. Its `implicit` keys are `Shard` and `Id`, and
 its `stored` list includes `Note`. Only `Extra` appears in `coverage.missing`.
 
-Pass one query with `--sql` and choose its table with `--table`. Queries that\nread through views or property graphs are unsupported because they can hide\nbase column references.
+Pass one query with `--sql` and choose its table with `--table`. Queries that
+read through views or property graphs are unsupported because they can hide
+base column references.
 
 ```sh
 spanalyzer schema inspect \
