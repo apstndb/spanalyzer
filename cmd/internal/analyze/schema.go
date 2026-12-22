@@ -16,8 +16,8 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
-// InspectSchema reports declared table and regular index facts. Keep this
-// separate from both runtime discovery and the config-schema printers.
+// InspectSchema reports declared schema facts and optional query-specific
+// STORING candidates without consulting a live database.
 func InspectSchema(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("spanalyzer schema inspect", flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -27,7 +27,20 @@ func InspectSchema(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 	fs.BoolVar(&options.expressions, "include-expressions", false, "include column DEFAULT, generated and ON UPDATE SQL (may reveal literals)")
 	fs.BoolVar(&options.overlaps, "check-overlaps", false, "compare declared keys and, with --predict-backing-indexes, predicted FK index keys")
 	fs.BoolVar(&options.backing, "predict-backing-indexes", false, "estimate FK layouts separately from declared indexes (requires a supported mutation schema)")
-	var requested, descriptors repeatedStringFlag
+	var sql string
+	fs.Func("sql", "one GoogleSQL query to suggest STORING columns for --table", func(query string) error {
+		if sql != "" {
+			return fmt.Errorf("specify --sql only once")
+		}
+		if strings.TrimSpace(query) == "" {
+			return fmt.Errorf("expected a non-empty query")
+		}
+		sql = query
+		return nil
+	})
+	var requested, descriptors, params, positional repeatedStringFlag
+	fs.Var(&params, "param", "named query parameter type as name=TYPE; repeatable")
+	fs.Var(&positional, "positional-param", "positional query parameter TYPE; repeatable")
 	fs.Var(&requested, "column", "check a referenced column against each index of --table (repeatable)")
 	fs.Var(&descriptors, "proto-descriptors-file", "FileDescriptorSet for declared proto types (repeatable)")
 	if err := fs.Parse(args); err != nil {
@@ -36,7 +49,9 @@ func InspectSchema(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 		}
 		return 2
 	}
-	if *path == "" || fs.NArg() != 0 || (len(requested) > 0 && *table == "") {
+	needsTable := len(requested) > 0 || sql != ""
+	hasParams := len(params)+len(positional) > 0
+	if *path == "" || fs.NArg() != 0 || (needsTable && *table == "") || (hasParams && sql == "") {
 		fs.Usage()
 		return 2
 	}
@@ -54,6 +69,12 @@ func InspectSchema(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 	if err != nil {
 		return fail(stderr, err)
 	}
+	if sql != "" {
+		options.queryColumns, err = queryColumns(snap, *table, sql, params, positional)
+		if err != nil {
+			return fail(stderr, err)
+		}
+	}
 	report, err := describeSchema(snap, *table, requested, options)
 	if err != nil {
 		return fail(stderr, err)
@@ -66,6 +87,7 @@ func InspectSchema(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 
 type inspectionOptions struct {
 	expressions, overlaps, backing bool
+	queryColumns                   []string
 }
 
 type schemaReport struct {
@@ -125,16 +147,17 @@ type keyInfo struct {
 	Desc       bool   `json:"desc"`
 }
 type indexInfo struct {
-	Name         string          `json:"name"`
-	Keys         []keyInfo       `json:"keys"`
-	Implicit     []keyInfo       `json:"implicit"`
-	Stored       []string        `json:"stored"`
-	Unique       bool            `json:"unique"`
-	NullFiltered bool            `json:"null_filtered"`
-	Predicate    string          `json:"predicate_sql,omitempty"`
-	Global       bool            `json:"global"`
-	InterleaveIn string          `json:"interleave_in,omitempty"`
-	Coverage     *columnCoverage `json:"coverage,omitempty"`
+	Name              string          `json:"name"`
+	Keys              []keyInfo       `json:"keys"`
+	Implicit          []keyInfo       `json:"implicit"`
+	Stored            []string        `json:"stored"`
+	Unique            bool            `json:"unique"`
+	NullFiltered      bool            `json:"null_filtered"`
+	Predicate         string          `json:"predicate_sql,omitempty"`
+	Global            bool            `json:"global"`
+	InterleaveIn      string          `json:"interleave_in,omitempty"`
+	Coverage          *columnCoverage `json:"coverage,omitempty"`
+	StoringCandidates []string        `json:"storing_candidates,omitzero"`
 }
 type columnCoverage struct {
 	Requested []string `json:"requested"`
@@ -213,12 +236,10 @@ func describeSchema(s schema.Snapshot, only string, columns []string, options in
 			item.Global = idx.InterleaveIn == ""
 			item.InterleaveIn = idx.InterleaveIn
 			if len(columns) > 0 {
-				item.Coverage = &columnCoverage{Requested: columns, Missing: []string{}}
-				for _, col := range columns {
-					if !idx.ContainsColumns(col) {
-						item.Coverage.Missing = append(item.Coverage.Missing, col)
-					}
-				}
+				item.Coverage = &columnCoverage{Requested: columns, Missing: missingColumns(idx, columns)}
+			}
+			if options.queryColumns != nil {
+				item.StoringCandidates = missingColumns(idx, options.queryColumns)
 			}
 			row.Indexes = append(row.Indexes, item)
 		}
@@ -252,4 +273,14 @@ func describeSchema(s schema.Snapshot, only string, columns []string, options in
 		out.Backing = &prediction
 	}
 	return out, nil
+}
+
+func missingColumns(idx schema.Index, cols []string) []string {
+	missing := []string{}
+	for _, col := range cols {
+		if !idx.ContainsColumns(col) {
+			missing = append(missing, col)
+		}
+	}
+	return missing
 }

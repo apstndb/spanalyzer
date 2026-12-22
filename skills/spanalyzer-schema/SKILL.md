@@ -37,7 +37,21 @@ Read `tables[].primary_key` and `tables[].regular_indexes[]`. The example
 declares `ByActive` on `Active`. Its `implicit` keys are `Shard` and `Id`, and
 its `stored` list includes `Note`. Only `Extra` appears in `coverage.missing`.
 
-Omit `--table` and all `--column` flags to list declared application tables.
+Pass one query with `--sql` and choose its table with `--table`. Queries that\nread through views or property graphs are unsupported because they can hide\nbase column references.
+
+```sh
+spanalyzer schema inspect \
+  --ddl testdata/mutation-count/schema.sql --table Events \
+  --sql 'SELECT Active, COUNT(Extra) FROM Events GROUP BY Active'
+```
+
+Because `Extra` is nullable, `ByActive` lists `["Extra"]` in `storing_candidates`.
+If only the declaration of `Extra` changes to `NOT NULL`, the list becomes `[]`
+because this query uses `Extra` only in `COUNT(Extra)`. `--column Extra` still
+reports it missing in either case. Check the chosen plan before recommending
+a change.
+
+Omit `--table`, `--column` and `--sql` to list declared application tables.
 Pass the exact table name when checking columns, `--ddl -` for stdin, or
 `--proto-descriptors-file` for a referenced proto bundle. Record `schema_sha256`
 to identify the DDL bytes.
