@@ -232,14 +232,17 @@ update-mask semantics. `INSERT OR UPDATE`, mutation `Replace`, and future
 `ON CONFLICT` support must remain distinct because their unspecified-column and
 conflict-target behavior differs.
 
-For v1alpha `operation: upsert`, the branch split is constrained to real
-Spanner `INSERT OR UPDATE` behavior:
-`set(insert.columns)` must equal the table primary key set plus
-`set(update.columns)`. Duplicates are rejected. The rendered statement uses a
-deterministic key/update column order instead of treating YAML order as branch
-semantics. Insert-only non-key columns are rejected because Spanner updates
-every specified non-key column when the row already exists. Branch-different
-upsert semantics belong to future `ON CONFLICT DO UPDATE SET ...` support.
+For v1alpha `operation: upsert`, the generator emits Spanner
+`INSERT OR UPDATE`. `set(insert.columns)`
+must equal the set of writable primary key columns plus `set(update.columns)`.
+Generated expressions and hidden key columns stay out of `insert.columns` and
+the input struct, while writable nullable and defaulted keys remain required.
+Duplicates are rejected. Insert-only non-key columns are rejected because
+Spanner updates every specified non-key column when the row already exists.
+Rendered statements and mutation builders preserve the configured order of
+`insert.columns`, and declaring `key` does not reorder values.
+Different column sets for each branch would require a separate strategy
+such as `ON CONFLICT DO UPDATE SET ...`.
 
 For v1alpha writes, `key` is the table primary key set. If omitted, it is
 inferred from the table DDL. Partial primary keys, unique-index keys, and future
@@ -1074,7 +1077,7 @@ Migration from the compact experimental config is explicit:
 | `queries[].params` | `queries[].params` | Kept as analyzer input when type inference needs help. |
 | `writes[].columns` for insert/replace | `writes[].insert.columns` | Remove as a generic top-level write field. |
 | `writes[].update_mask` | `writes[].update.columns` | Required for update-style writes. |
-| `writes[].operation: insert_or_update` | `operation: upsert` | Insert columns must equal key plus update columns. The resolved plan records `conflict_strategy: insert_or_update`; public v1alpha YAML has no `conflict` block. |
+| `writes[].operation: insert_or_update` | `operation: upsert` | `insert.columns` must equal the writable primary key columns plus `update.columns`, and builders preserve its order. The resolved plan records `conflict_strategy: insert_or_update`. Public v1alpha YAML has no `conflict` block. |
 | `writes[].methods` | global `emit.spanner` | v1alpha has no write-level method selection. |
 | `vet.disable` | `rules.suppressions` | Keep required reason and optional owner/expires metadata. |
 

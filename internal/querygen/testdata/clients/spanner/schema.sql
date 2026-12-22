@@ -22,3 +22,9 @@ CREATE TABLE Extended (
   MaybePayload JSON,
   Kind `examples.user.User.UserType` NOT NULL
 ) PRIMARY KEY (Id);
+
+CREATE TABLE ShardedSingers (
+  Shard INT64 AS (MOD(SingerId, 4)) STORED,
+  SingerId INT64 NOT NULL,
+  Name STRING(MAX)
+) PRIMARY KEY (Shard, SingerId);

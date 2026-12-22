@@ -45,7 +45,6 @@ writes:
   table: Singers
   operation: upsert
   input: SingerWrite
-  key: [SingerId]
   insert: {columns: [SingerId, Name]}
   update: {columns: [Name]}
 - name: UpdateExtended
@@ -54,3 +53,23 @@ writes:
   operation: update
   input: ExtendedWrite
   update: {columns: [Info]}
+- name: Add
+  catalog: app
+  table: Singers
+  operation: insert
+  input: SingerWrite
+  insert: {columns: [SingerId, Name]}
+- name: Replace
+  catalog: app
+  table: Singers
+  operation: replace
+  input: SingerWrite
+  insert: {columns: [SingerId, Name]}
+- name: SaveSharded
+  catalog: app
+  table: ShardedSingers
+  operation: upsert
+  input: ShardedWrite
+  key: [Shard, SingerId]
+  insert: {columns: [SingerId, Name]}
+  update: {columns: [Name]}

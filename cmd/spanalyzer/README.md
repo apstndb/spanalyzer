@@ -2188,8 +2188,8 @@ Writes declare branch semantics directly.
 
 - `insert` uses `insert.columns`.
 - `update` uses `update.columns` as the update mask.
-- `upsert` maps to Spanner `INSERT OR UPDATE` for now; `insert.columns` must be
-  the same column set as key plus `update.columns`.
+- `upsert` requires `insert.columns` to match the exact set of writable
+  primary key columns plus `update.columns`.
 - `replace` is mutation-only.
 - `delete` uses the table primary key, inferred when `key` is omitted.
 
@@ -2230,9 +2230,21 @@ separate writes, or a future `ON CONFLICT` strategy, when insert and update
 branches need different value columns. The resolved plan records
 `conflict_strategy: insert_or_update` as normalized semantics; public v1alpha
 YAML does not expose a `conflict` block.
-The `insert.columns == key + update.columns` check is set equality and rejects
-duplicates; generated statements render columns in deterministic key/update
-order rather than treating YAML order as branch semantics.
+
+For `insert` and `replace`, include every `NOT NULL` column, including primary
+keys, unless the catalog supplies a default or generates the column. Declaring
+`key` does not supply column values. Omit computed and hidden columns from
+`insert.columns`. For example, with a computed `Shard` in
+`PRIMARY KEY (Shard, SingerId)`, the input still includes `SingerId` and
+omits `Shard`.
+
+For `upsert`, the generator requires `insert.columns` to equal the exact set
+of writable primary key columns plus `update.columns`, including writable
+nullable and defaulted keys even when Spanner would allow omitting them. It
+rejects duplicate columns and insert-only non-key columns. Mutation and DML
+builders (mutations only for `replace`) preserve the configured order of
+`insert.columns`, and declaring `key` does not reorder values.
+
 When mutation helpers are enabled, `operation: upsert` emits a Spanner
 `InsertOrUpdate` mutation helper. This does not allow branch-different column
 sets: `InsertOrUpdate` uses one written column set, preserves unspecified
