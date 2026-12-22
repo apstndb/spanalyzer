@@ -488,6 +488,7 @@ func mutationBaseWriteCost(t *mutationCountTableModel, op mutationCountOperation
 	// DML also charges resolved automatic keys and the full key of each
 	// UPDATE target. Omitted automatic keys have no wire calibration.
 	omittedAutomaticKey := false
+	dmlUpdate := op.Channel == "dml" && op.Kind == "update"
 	for _, pk := range t.Table.PrimaryKey {
 		k := strings.ToLower(pk.Name)
 		if written[k] {
@@ -498,7 +499,7 @@ func mutationBaseWriteCost(t *mutationCountTableModel, op mutationCountOperation
 			if op.Channel == "mutation" {
 				continue
 			}
-		} else if !(op.Channel == "dml" && op.Kind == "update") && t.nullableKeyWithoutDefault(pk.Name) {
+		} else if !dmlUpdate && t.nullableKeyWithoutDefault(pk.Name) {
 			continue
 		}
 		written[k] = true

@@ -236,7 +236,8 @@ func mutationCountOperations(s *mutationCountSchemaModel, m *spannerpb.Mutation)
 // key. An UPDATE statement uses the same selector in WHERE, never in SET.
 func (t *mutationCountTableModel) rejectWriteColumn(c *catalogmodel.Column, kind string) bool {
 	key := strings.ToLower(c.Name)
-	return t.Virtual[key] || (t.Generated[key] != "" && !(kind == "update" && c.PrimaryKey))
+	selector := kind == "update" && c.PrimaryKey
+	return t.Virtual[key] || (t.Generated[key] != "" && !selector)
 }
 
 func (t *mutationCountTableModel) nullableKeyWithoutDefault(name string) bool {
