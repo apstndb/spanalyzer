@@ -251,6 +251,21 @@ runtime behavior. `storing_supported` and `force_index_portable` are always
 can change across databases. The overlap check makes no prediction about
 placement, physical names, optimizer use or write cost.
 
+`stored_covered` checks only explicit `STORING` columns on the declared index
+and does not check extra declared key columns. For example, an unfiltered
+`UNIQUE` predicted layout on `(A, B)` that is a strict prefix of a `UNIQUE`
+declared index on `(A, B, Note)` preserves uniqueness while leaving `Note`
+uncovered unless `Note` appears elsewhere in the predicted layout. A `false`
+value for `unique_preserved` means this conservative check did not establish
+uniqueness preservation. An absent `backing_index_overlaps_incomplete` field
+does not show whether the comparison ran, so check for `backing_index_overlaps`
+first.
+
+The comparison uses only table names declared in the supplied schema, and
+`--table` does not expand aliases or synonyms. Use declared table names in
+`REFERENCES` clauses. An unresolved foreign key side with no matching declared
+table name appears only when `--table` is omitted.
+
 Predicted layouts list all contributing constraints in `sources[]`, and each
 unresolved entry records one `source`. Each source carries `declaring_table`,
 zero-based `foreign_key_index`, `side`, and optional `constraint`, locating the

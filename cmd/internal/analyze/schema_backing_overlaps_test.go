@@ -143,3 +143,46 @@ CREATE INDEX ByX ON C(X);`
 		}
 	}
 }
+
+func TestBackingIndexOverlapNonNull(t *testing.T) {
+	const ddl = `CREATE TABLE P(Id INT64 NOT NULL, A INT64 NOT NULL, B INT64 NOT NULL, Note INT64) PRIMARY KEY(Id);
+CREATE TABLE C(Id INT64 NOT NULL, X INT64 NOT NULL, Y INT64 NOT NULL,
+ FOREIGN KEY(X,Y) REFERENCES P(A,B)) PRIMARY KEY(Id);
+CREATE INDEX Ordinary ON C(X,Y);
+CREATE UNIQUE INDEX Longer ON P(A,B,Note);
+CREATE UNIQUE INDEX Shorter ON P(A);`
+	for _, table := range []string{"P", "C"} {
+		row := inspectDDL(t, ddl, "--table", table, "--check-overlaps", "--predict-backing-indexes")
+		if row.BackingOverlaps == nil || row.BackingIncomplete {
+			t.Fatalf("missing full comparison on %s", table)
+		}
+		want := map[string]backingIndexOverlap{
+			"Ordinary": {DeclaredIndex: "Ordinary", Kind: "exact_keys", FilterCompatible: true, UniquePreserved: true, StoredCovered: true, EffectiveOrderPrefix: true},
+		}
+		if table == "P" {
+			want = map[string]backingIndexOverlap{
+				"Longer":  {DeclaredIndex: "Longer", Kind: "backing_prefix_of_declared", FilterCompatible: true, UniquePreserved: true, StoredCovered: true},
+				"Shorter": {DeclaredIndex: "Shorter", Kind: "declared_prefix_of_backing", FilterCompatible: true, StoredCovered: true},
+			}
+		}
+		for _, m := range *row.BackingOverlaps {
+			if expected, ok := want[m.DeclaredIndex]; !ok || m != expected {
+				t.Errorf("unexpected match: %+v want %+v", m, expected)
+			}
+			delete(want, m.DeclaredIndex)
+		}
+		if len(want) != 0 {
+			t.Errorf("missing comparisons: %v", want)
+		}
+	}
+	// A filtered unique key can miss rows the longer declared index includes.
+	row := inspectDDL(t, strings.Replace(ddl, "A INT64 NOT NULL", "A INT64", 1), "--table", "P", "--check-overlaps", "--predict-backing-indexes")
+	if row.BackingOverlaps == nil || len(*row.BackingOverlaps) != 2 {
+		t.Fatalf("missing filtered matches: %+v", row)
+	}
+	for _, m := range *row.BackingOverlaps {
+		if m.FilterCompatible || m.UniquePreserved {
+			t.Errorf("filtered prediction: %+v", m)
+		}
+	}
+}

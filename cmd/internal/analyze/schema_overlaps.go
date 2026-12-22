@@ -126,6 +126,12 @@ func backingIndexOverlaps(table string, declared []schema.Index, predicted []mut
 				continue
 			}
 			guards := compareIndex(idx, target, kind)
+			// A unique prefix determines at most one row for every longer key.
+			// A NULL_FILTERED prefix leaves out rows that can still be subject
+			// to the declared uniqueness constraint.
+			if kind == "backing_prefix_of_declared" && target.Unique && !target.NullFiltered {
+				guards.UniquePreserved = true
+			}
 			matches = append(matches, backingIndexOverlap{
 				DeclaredIndex: idx.Name, PredictionIndex: position, Kind: kind,
 				UniquePreserved: guards.UniquePreserved, FilterCompatible: guards.FilterCompatible,
