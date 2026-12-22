@@ -1,6 +1,6 @@
 ---
 name: spanalyzer-schema
-description: Inspect Spanner GoogleSQL DDL offline for declared regular index keys, implicit primary key columns, STORING coverage, sort direction, or expression keys. Use for static schema and column-coverage checks before running a PLAN.
+description: Inspect Spanner GoogleSQL DDL offline for declared regular index keys, implicit primary key columns, STORING coverage, sort direction, or expression keys. Check coverage for a query or SQL workload before running a PLAN.
 ---
 
 # Inspect declared schema facts
@@ -53,7 +53,27 @@ because this query uses `Extra` only in `COUNT(Extra)`. `--column Extra` still
 reports it missing in either case. Check the chosen plan before recommending
 a change.
 
-Omit `--table`, `--column` and `--sql` to list declared application tables.
+Use `--sql-file PATH` with `--table` to inspect a multi-query workload. When
+`--ddl` reads from a file, `--sql-file -` can read SQL from stdin.
+
+```sh
+spanalyzer schema inspect \
+  --ddl testdata/mutation-count/schema.sql --table Events \
+  --sql-file - --force-index-mode respect <<'SQL'
+SELECT Active, COUNT(*) FROM Events GROUP BY Active;
+SELECT Active, COUNT(Extra) FROM Events@{FORCE_INDEX=ByActive} GROUP BY Active;
+SELECT Extra FROM Events@{FORCE_INDEX=_BASE_TABLE} WHERE Shard=1;
+SQL
+```
+
+For `ByActive`, `storing_candidate_queries` maps `Extra` to `[2]` because the
+third statement forces `_BASE_TABLE`. With the default mode
+`--force-index-mode ignore`, `Extra` maps to `[2,3]`. Inspect
+`workload.queries[].indexes` for per-statement candidates and check
+`workload.complete` before acting on the results. Because this is a static
+column check, verify actual plans before changing an index.
+
+Omit `--table`, `--column`, `--sql` and `--sql-file` to list declared tables.
 Pass the exact table name when checking columns, `--ddl -` for stdin, or
 `--proto-descriptors-file` for a referenced proto bundle. Record `schema_sha256`
 to identify the DDL bytes.

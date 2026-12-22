@@ -79,6 +79,28 @@ func runClassifySQLCLI(path, output string) (string, error) {
 }
 
 func classifySQLStatements(path, src string) ([]sqlFileStatement, error) {
+	file := &token.File{FilePath: path, Buffer: src}
+	statements, err := splitSQLStatements(file)
+	if err != nil {
+		return nil, err
+	}
+	nodes, err := parseSQLFile(file, statements)
+	if err != nil {
+		return nil, err
+	}
+	if len(statements) != len(nodes) {
+		return nil, fmt.Errorf("%s: parsed %d statements but found %d token spans", path, len(nodes), len(statements))
+	}
+	for i, node := range nodes {
+		statements[i].Kind = sqlStatementKind(node)
+	}
+	return statements, nil
+}
+
+// splitSQLStatements extracts source locations without requiring the parser to
+// accept the whole file. Schema inspection resolves each statement separately.
+func splitSQLStatements(file *token.File) ([]sqlFileStatement, error) {
+	src, path := file.Buffer, file.FilePath
 	if !utf8.ValidString(src) {
 		return nil, fmt.Errorf("%s: SQL input must be UTF-8", path)
 	}
@@ -87,22 +109,13 @@ func classifySQLStatements(path, src string) ([]sqlFileStatement, error) {
 	}
 	// AST positions describe syntax nodes and can omit punctuation consumed by
 	// the parser. Token boundaries preserve the complete statement text.
-	file := &token.File{FilePath: path, Buffer: src}
 	spans, err := sqlStatementSpans(file)
 	if err != nil {
 		return nil, err
 	}
-	nodes, err := parseSQLFile(file, spans)
-	if err != nil {
-		return nil, err
-	}
-	if len(spans) != len(nodes) {
-		return nil, fmt.Errorf("%s: parsed %d statements but found %d token spans", path, len(nodes), len(spans))
-	}
-
-	statements := make([]sqlFileStatement, 0, len(nodes))
+	statements := make([]sqlFileStatement, 0, len(spans))
 	previousStart, line, lineStart := 0, 1, 0
-	for i, node := range nodes {
+	for i := range spans {
 		start, end := spans[i].start, spans[i].end
 		// Walk each gap between statement starts once. Token offsets and
 		// columns are byte-based, including when the source contains Unicode.
@@ -112,7 +125,7 @@ func classifySQLStatements(path, src string) ([]sqlFileStatement, error) {
 			lineStart = previousStart + newline + 1
 		}
 		statements = append(statements, sqlFileStatement{
-			Ordinal: i + 1, Kind: sqlStatementKind(node), StartByte: start, EndByte: end,
+			Ordinal: i + 1, StartByte: start, EndByte: end,
 			Line: line, Column: start - lineStart + 1, SQL: src[start:end],
 		})
 		previousStart = start
@@ -122,7 +135,7 @@ func classifySQLStatements(path, src string) ([]sqlFileStatement, error) {
 
 // parseSQLFile takes only the statement kinds from the ASTs. Offset reporting
 // and SQL extraction always use the original file's token spans.
-func parseSQLFile(file *token.File, spans []sqlStatementSpan) ([]ast.Statement, error) {
+func parseSQLFile(file *token.File, statements []sqlFileStatement) ([]ast.Statement, error) {
 	nodes, original := memefish.ParseStatements(file.FilePath, file.Buffer)
 	if original == nil {
 		return nodes, nil
@@ -130,10 +143,10 @@ func parseSQLFile(file *token.File, spans []sqlStatementSpan) ([]ast.Statement, 
 
 	// Retry one statement at a time. Large seed scripts can have an
 	// expression-valued INTERVAL in every statement.
-	nodes = make([]ast.Statement, len(spans))
+	nodes = make([]ast.Statement, len(statements))
 	recovered := false
-	for i, span := range spans {
-		stmt, rewritten, err := sqlinspect.ParseWithIntervalOperands(file.FilePath, file.Buffer[span.start:span.end], memefish.ParseStatement)
+	for i, statement := range statements {
+		stmt, rewritten, err := sqlinspect.ParseWithIntervalOperands(file.FilePath, statement.SQL, memefish.ParseStatement)
 		if err != nil {
 			if !recovered {
 				return nil, original
@@ -142,7 +155,7 @@ func parseSQLFile(file *token.File, spans []sqlStatementSpan) ([]ast.Statement, 
 			if list, ok := errors.AsType[memefish.MultiError](err); ok {
 				for _, e := range list {
 					if pos := e.Position; pos != nil {
-						e.Position = file.Position(token.Pos(span.start)+pos.Pos, token.Pos(span.start)+pos.End)
+						e.Position = file.Position(token.Pos(statement.StartByte)+pos.Pos, token.Pos(statement.StartByte)+pos.End)
 					}
 				}
 			}

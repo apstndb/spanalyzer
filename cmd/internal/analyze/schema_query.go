@@ -10,13 +10,16 @@ import (
 	googlesql "github.com/goccy/go-googlesql"
 )
 
-// queryColumns returns the values needed from one table in declaration order.
-// An empty slice means the query scans the table but needs no column values.
-func queryColumns(s schema.Snapshot, tableName, sql string, params, positional []string) ([]string, error) {
-	table, ok := s.Table(tableName)
-	if !ok {
-		return nil, fmt.Errorf("unknown table %q", tableName)
-	}
+// A workload shares its immutable schema, catalog and parameter types. Each
+// AnalyzeStatement call has its own resolved column IDs and hint scope.
+type queryInspector struct {
+	table    schema.Table
+	indexes  []schema.Index
+	frontend *spanalyzer.GoogleSQLCatalog
+	respect  bool
+}
+
+func newQueryInspector(s schema.Snapshot, table schema.Table, indexes []schema.Index, q inspectionQueries) (*queryInspector, error) {
 	catalog, err := catalogmodel.ForAnalysis(s)
 	if err != nil {
 		return nil, err
@@ -25,16 +28,20 @@ func queryColumns(s schema.Snapshot, tableName, sql string, params, positional [
 	if err != nil {
 		return nil, err
 	}
-	if len(params)+len(positional) > 0 {
+	if len(q.params)+len(q.positional) > 0 {
 		analyzer, err := spanalyzer.NewAnalyzerFromGoogleSQLCatalog(frontend)
 		if err != nil {
 			return nil, err
 		}
-		if err := addQueryParameters(analyzer, params, positional); err != nil {
+		if err := addQueryParameters(analyzer, q.params, q.positional); err != nil {
 			return nil, err
 		}
 	}
-	out, err := frontend.Helper().AnalyzeStatement(sql)
+	return &queryInspector{table: table, indexes: indexes, frontend: frontend, respect: q.mode == "respect"}, nil
+}
+
+func (a *queryInspector) analyze(sql string) (map[string][]string, error) {
+	out, err := a.frontend.Helper().AnalyzeStatement(sql)
 	if err != nil {
 		return nil, err
 	}
@@ -44,46 +51,76 @@ func queryColumns(s schema.Snapshot, tableName, sql string, params, positional [
 	}
 	query, ok := stmt.(*googlesql.ResolvedQueryStmt)
 	if !ok {
-		return nil, fmt.Errorf("--sql requires a query")
+		return nil, fmt.Errorf("schema inspect requires a query")
 	}
 	uses := columnUses{
-		table: tableName, views: catalog.Views,
-		scanned: make(map[int32]string), countOnly: make(map[int32]bool),
+		inspector: a, scanned: make(map[string]map[int32]string), countOnly: make(map[int32]bool),
+	}
+	if a.respect {
+		uses.statementIndex, err = forceIndex(query.HintList())
+		if err != nil {
+			return nil, err
+		}
+		if uses.statementIndex != "" && !strings.EqualFold(uses.statementIndex, baseTableIndex) {
+			return nil, fmt.Errorf("statement FORCE_INDEX must be %s", baseTableIndex)
+		}
 	}
 	if err := uses.visit(query, false); err != nil {
 		return nil, err
 	}
-	if !uses.found {
-		return nil, fmt.Errorf("query does not scan table %q", tableName)
+	if len(uses.scanned) == 0 {
+		return nil, fmt.Errorf("query does not scan table %q", a.table.Name)
 	}
+	return uses.candidates(), nil
+}
 
-	// A column can be scanned under several aliases. It takes only one value
-	// use to rule out the COUNT shortcut across the entire query.
-	required := make(map[string]bool)
-	for id, name := range uses.scanned {
-		required[name] = required[name] || !uses.countOnly[id]
-	}
-	cols := []string{}
-	for _, c := range table.Columns {
-		if value, used := required[c.Name]; used && (value || !c.NotNull) {
-			cols = append(cols, c.Name)
+// Group by the index of each scan, so a forced self-join cannot attribute
+// the other alias's column reads to this index. Unforced scans apply to all.
+func (u *columnUses) candidates() map[string][]string {
+	// A present false value means that every reference is a plain COUNT.
+	required := make(map[string]map[string]bool)
+	for target, columns := range u.scanned {
+		values := make(map[string]bool)
+		for id, name := range columns {
+			values[name] = values[name] || !u.countOnly[id]
 		}
+		required[target] = values
 	}
-	return cols, nil
+	candidates := make(map[string][]string)
+	for _, idx := range u.inspector.indexes {
+		all, forced := required[""], required[idx.Name]
+		if all == nil && forced == nil {
+			continue
+		}
+		cols := []string{}
+		for _, c := range u.inspector.table.Columns {
+			value, used := all[c.Name]
+			forcedValue, forcedUse := forced[c.Name]
+			if (used || forcedUse) && (value || forcedValue || !c.NotNull) {
+				cols = append(cols, c.Name)
+			}
+		}
+		candidates[idx.Name] = missingColumns(idx, cols)
+	}
+	return candidates
 }
 
 // Resolved column IDs separate aliases, same-named columns and aggregate
 // outputs. Start with the pruned scan list so that SELECT * and direct
 // projections are included even when they have no ResolvedColumnRef.
 type columnUses struct {
-	table     string
-	views     map[string]*catalogmodel.View
-	found     bool
-	scanned   map[int32]string
-	countOnly map[int32]bool
+	inspector      *queryInspector
+	statementIndex string
+	scanned        map[string]map[int32]string
+	countOnly      map[int32]bool
 }
 
 func (u *columnUses) visit(n googlesql.ResolvedNode, directCount bool) error {
+	if u.inspector.respect {
+		if err := checkForceIndexScope(n); err != nil {
+			return err
+		}
+	}
 	children, err := n.GetChildNodes()
 	if err != nil {
 		return err
@@ -148,13 +185,30 @@ func (u *columnUses) recordScan(scan *googlesql.ResolvedTableScan) error {
 	}
 	// The catalog registers a view as a table of output columns. A separate
 	// direct scan cannot tell us which values the view reads from its base.
-	if _, ok := u.views[name]; ok {
+	if _, ok := u.inspector.frontend.SpannerCatalog.Views[name]; ok {
 		return fmt.Errorf("cannot infer STORING candidates through view %q", name)
 	}
-	if !strings.EqualFold(name, u.table) {
+	if !strings.EqualFold(name, u.inspector.table.Name) {
 		return nil
 	}
-	u.found = true
+	target := ""
+	if u.inspector.respect {
+		hint, err := forceIndex(scan.HintList())
+		if err != nil {
+			return err
+		}
+		if hint == "" {
+			hint = u.statementIndex
+		}
+		target, err = u.inspector.indexName(hint)
+		if err != nil {
+			return err
+		}
+	}
+	// Register even a column-free scan, for example COUNT(*).
+	if u.scanned[target] == nil {
+		u.scanned[target] = make(map[int32]string)
+	}
 	columns, err := scan.ColumnList()
 	if err != nil {
 		return err
@@ -164,7 +218,7 @@ func (u *columnUses) recordScan(scan *googlesql.ResolvedTableScan) error {
 		if err != nil {
 			return err
 		}
-		if u.scanned[id], err = col.Name(); err != nil {
+		if u.scanned[target][id], err = col.Name(); err != nil {
 			return err
 		}
 	}

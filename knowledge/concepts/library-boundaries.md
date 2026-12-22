@@ -226,6 +226,41 @@ can be stored and whether an expression key already supplies the expression
 you need. The list cannot establish index eligibility, index selection or the
 absence of a back join.
 
+Use `--sql-file <file>` instead of `--sql` to inspect semicolon-separated
+queries against one DDL and catalog. Both flags require `--table`, and only one
+of `--ddl` and `--sql-file` can read stdin via `-`. Supplied parameter types
+are shared across statements, with positional parameters starting from the
+first position in each statement.
+
+Each entry in `workload.queries` identifies a statement by one-based `ordinal`,
+`line` and byte `column`. The zero-based byte range `[start_byte, end_byte)`
+locates the SQL without its delimiter. Its `indexes` field maps considered
+declared index names to missing columns, using `[]` when a considered index
+needs no extra columns and omitting indexes outside the comparison. Each
+considered regular index reports the union across successful statements in
+`storing_candidates` and maps each candidate column to statement ordinals in
+`storing_candidate_queries`. An index that no successful statement considered
+omits both fields.
+
+Both `--sql` and `--sql-file` default to `--force-index-mode ignore`, comparing
+every scan of the selected table against all its declared regular indexes.
+Use `--force-index-mode respect` to evaluate each forced scan against its
+specified index. Unforced scans still consider all declared regular indexes.
+Scans forced to `_BASE_TABLE` are excluded. A table-level directive overrides
+a statement-wide `_BASE_TABLE`. Unknown or unsupported targets for the selected
+table and directives on a CTE reference cause a statement error. Place the
+directive on the base table inside the CTE to identify the scan.
+
+Each query must scan the selected table. A query that reads only another
+table counts as a statement error. Inspection continues after a statement
+error. The failed entry has an `error` and `indexes: null`. The command sets
+`workload.complete` to `false`, includes only successful statements in the
+union and exits with status 1. File-level errors
+such as an unterminated string prevent splitting the input and emit no report.
+As with single-query inspection, workload candidates are static column
+requirements and do not establish index eligibility, optimizer choice, or the
+absence of a back join.
+
 `schema inspect` reports `foreign_keys` (ordered column pairs), `interleave`
 (parent, enforcement, and delete action), `row_deletion_policy` (column and days),
 and global or `interleave_in` placement on regular indexes. Columns carry
