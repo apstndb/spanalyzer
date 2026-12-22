@@ -670,7 +670,7 @@ func (w QueryCodegenV1AlphaWrite) normalize(globalEmit QueryCodegenV1AlphaSpanne
 		write.Update.Columns = updateColumns
 		if operation == "insert_or_update" {
 			write.Insert.Columns = append([]string(nil), w.Insert.Columns...)
-			if err := validateUpsertInsertColumns(write.Name, write.Insert.Columns, write.Keys, updateColumns); err != nil {
+			if err := validateUpsertInsertColumns(write, nil); err != nil {
 				return QueryCodegenWrite{}, err
 			}
 		}
@@ -764,26 +764,32 @@ func v1AlphaMutationOnly(methods []string) []string {
 	return nil
 }
 
-// A nil key list during YAML normalization leaves extra insert columns
-// undecided. They may be primary keys. DDL resolution supplies the full
-// key set, including a non-nil empty slice for a table with no key columns.
-func validateUpsertInsertColumns(writeName string, insert, keys, update []string) error {
+// During YAML normalization even a declared key may include generated
+// columns. Only require key values once the DDL identifies writable keys.
+// A resolved table with no key columns supplies a non-nil empty slice.
+func validateUpsertInsertColumns(write QueryCodegenWrite, primaryKey []*Column) error {
+	keys := write.Keys
 	required := map[string]string{}
-	for _, name := range keys {
-		required[strings.ToLower(name)] = name
+	if primaryKey != nil {
+		keys = columnNamesFromColumns(primaryKey)
+		for _, col := range primaryKey {
+			if columnInsertable(col) {
+				required[strings.ToLower(col.Name)] = col.Name
+			}
+		}
 	}
-	for _, name := range update {
+	for _, name := range write.Update.Columns {
 		required[strings.ToLower(name)] = name
 	}
 	actual := map[string]string{}
-	for _, name := range insert {
+	for _, name := range write.Insert.Columns {
 		key := strings.ToLower(name)
 		if actual[key] != "" {
-			return fmt.Errorf("write %s: duplicate upsert insert.columns entry %s", writeName, name)
+			return fmt.Errorf("write %s: duplicate upsert insert.columns entry %s", write.Name, name)
 		}
 		actual[key] = name
-		if keys != nil && required[key] == "" {
-			return fmt.Errorf("write %s: operation upsert cannot represent insert-only non-key column %s; insert.columns must equal key plus update.columns", writeName, name)
+		if keys != nil && required[key] == "" && !containsName(keys, name) {
+			return fmt.Errorf("write %s: operation upsert cannot represent insert-only non-key column %s; insert.columns must equal writable key columns plus update.columns", write.Name, name)
 		}
 	}
 	missing := make([]string, 0)
@@ -794,7 +800,7 @@ func validateUpsertInsertColumns(writeName string, insert, keys, update []string
 	}
 	sort.Strings(missing)
 	if len(missing) > 0 {
-		return fmt.Errorf("write %s: operation upsert requires insert.columns to include key plus update.columns; missing %s", writeName, strings.Join(missing, ", "))
+		return fmt.Errorf("write %s: operation upsert requires insert.columns to include writable key columns plus update.columns; missing %s", write.Name, strings.Join(missing, ", "))
 	}
 	return nil
 }

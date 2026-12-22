@@ -2359,26 +2359,32 @@ func resolveWriteSpec(schemas map[string]QueryCodegenSchema, write QueryCodegenW
 		return resolvedWriteSpec{}, fmt.Errorf("write %s: columns is only valid for insert and replace", write.Name)
 	}
 
-	updateColumnsRaw := write.Update.Columns
-	if operation == "update" && len(updateColumnsRaw) == 0 {
+	if operation == "update" && len(write.Update.Columns) == 0 {
 		return resolvedWriteSpec{}, fmt.Errorf("write %s: update.columns is required for operation update", write.Name)
 	}
-	if len(updateColumnsRaw) == 1 && updateColumnsRaw[0] == autoAllNonKeyColumns {
-		updateColumnsRaw = nonKeyColumnNames(selectableColumnNames(table), keyColumns)
+	if len(write.Update.Columns) == 1 && write.Update.Columns[0] == autoAllNonKeyColumns {
+		write.Update.Columns = nonKeyColumnNames(selectableColumnNames(table), keyColumns)
 	}
 
 	insertColumns, err := resolveWriteColumns(table, write.Insert.Columns, primaryKeyNames)
 	if err != nil {
 		return resolvedWriteSpec{}, fmt.Errorf("write %s insert columns: %w", write.Name, err)
 	}
-	updateColumns, err := resolveWriteColumns(table, updateColumnsRaw, nil)
+	updateColumns, err := resolveWriteColumns(table, write.Update.Columns, nil)
 	if err != nil {
 		return resolvedWriteSpec{}, fmt.Errorf("write %s update columns: %w", write.Name, err)
 	}
 	if operation == "insert_or_update" {
 		if len(write.Insert.Columns) == 0 {
-			insertColumns = appendMissingColumns(keyColumns, updateColumns)
-		} else if err := validateUpsertInsertColumns(write.Name, write.Insert.Columns, primaryKeyNames, updateColumnsRaw); err != nil {
+			// Internal configs may leave the insert list implicit.
+			insertColumns = nil
+			for _, key := range keyColumns {
+				if columnInsertable(key) {
+					insertColumns = append(insertColumns, key)
+				}
+			}
+			insertColumns = appendMissingColumns(insertColumns, updateColumns)
+		} else if err := validateUpsertInsertColumns(write, keyColumns); err != nil {
 			return resolvedWriteSpec{}, err
 		}
 	}
@@ -2389,7 +2395,7 @@ func resolveWriteSpec(schemas map[string]QueryCodegenSchema, write QueryCodegenW
 	if operation == "update" {
 		inputColumns = updateColumns
 	}
-	if operation == "update" || operation == "insert_or_update" || operation == "delete" {
+	if operation == "update" || operation == "delete" {
 		inputColumns = appendMissingColumns(inputColumns, keyColumns)
 	}
 	fields := make([]goResultField, 0, len(inputColumns))

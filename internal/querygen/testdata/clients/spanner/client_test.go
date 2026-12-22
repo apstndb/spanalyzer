@@ -146,4 +146,14 @@ func TestWrite(t *testing.T) {
 			t.Fatalf("%s: %v", op, got)
 		}
 	}
+	sharded := ShardedWrite{SingerId: row.SingerId, Name: row.Name}
+	stmt := sharded.SaveShardedDMLStatement()
+	if len(stmt.Params) != 2 || strings.Contains(stmt.SQL, "@Shard") || !strings.Contains(stmt.SQL, "VALUES (@SingerId, @Name)") {
+		t.Fatalf("sharded upsert statement: %+v", stmt)
+	}
+	got := commit(sharded.SaveShardedMutation()).GetInsertOrUpdate()
+	if got.GetTable() != "ShardedSingers" || !slices.Equal(got.Columns, []string{"SingerId", "Name"}) ||
+		len(got.Values) != 1 || len(got.Values[0].Values) != 2 || got.Values[0].Values[0].GetStringValue() != "43" || got.Values[0].Values[1].GetStringValue() != "Maria" {
+		t.Fatalf("sharded upsert: %v", got)
+	}
 }

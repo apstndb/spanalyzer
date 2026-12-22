@@ -65,3 +65,11 @@ writes:
   operation: replace
   input: SingerWrite
   insert: {columns: [SingerId, Name]}
+- name: SaveSharded
+  catalog: app
+  table: ShardedSingers
+  operation: upsert
+  input: ShardedWrite
+  key: [Shard, SingerId]
+  insert: {columns: [SingerId, Name]}
+  update: {columns: [Name]}
