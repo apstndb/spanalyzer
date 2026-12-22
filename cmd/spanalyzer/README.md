@@ -2230,9 +2230,17 @@ separate writes, or a future `ON CONFLICT` strategy, when insert and update
 branches need different value columns. The resolved plan records
 `conflict_strategy: insert_or_update` as normalized semantics; public v1alpha
 YAML does not expose a `conflict` block.
-The `insert.columns == key + update.columns` check is set equality and rejects
-duplicates; generated statements render columns in deterministic key/update
-order rather than treating YAML order as branch semantics.
+
+For `v1alpha` `insert` and `replace` writes, list every required `NOT NULL`
+column, including primary key columns, in `insert.columns` unless the catalog
+supplies a default or generates the column. Declaring `key` does not add those
+column values. For `upsert`, `insert.columns` must still equal the exact set of
+`key` plus `update.columns`. When `key` is omitted, the generator resolves it
+from the DDL before checking that set. Extra insert-only non-key columns and
+duplicates are rejected. Generated builders preserve the configured order of
+`insert.columns` for `insert` and `upsert` mutations and DML, as well as for
+`replace` mutations. Declaring `key` does not reorder values.
+
 When mutation helpers are enabled, `operation: upsert` emits a Spanner
 `InsertOrUpdate` mutation helper. This does not allow branch-different column
 sets: `InsertOrUpdate` uses one written column set, preserves unspecified

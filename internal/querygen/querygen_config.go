@@ -670,7 +670,7 @@ func (w QueryCodegenV1AlphaWrite) normalize(globalEmit QueryCodegenV1AlphaSpanne
 		write.Update.Columns = updateColumns
 		if operation == "insert_or_update" {
 			write.Insert.Columns = append([]string(nil), w.Insert.Columns...)
-			if err := validateV1AlphaUpsertInsertColumns(w); err != nil {
+			if err := validateUpsertInsertColumns(write.Name, write.Insert.Columns, write.Keys, updateColumns); err != nil {
 				return QueryCodegenWrite{}, err
 			}
 		}
@@ -764,26 +764,26 @@ func v1AlphaMutationOnly(methods []string) []string {
 	return nil
 }
 
-func validateV1AlphaUpsertInsertColumns(w QueryCodegenV1AlphaWrite) error {
-	if len(w.Insert.Columns) == 0 {
-		return fmt.Errorf("write %s: upsert insert.columns is required", w.Name)
-	}
+// A nil key list during YAML normalization leaves extra insert columns
+// undecided. They may be primary keys. DDL resolution supplies the full
+// key set, including a non-nil empty slice for a table with no key columns.
+func validateUpsertInsertColumns(writeName string, insert, keys, update []string) error {
 	required := map[string]string{}
-	for _, name := range w.Key.Columns {
+	for _, name := range keys {
 		required[strings.ToLower(name)] = name
 	}
-	for _, name := range w.Update.Columns {
+	for _, name := range update {
 		required[strings.ToLower(name)] = name
 	}
 	actual := map[string]string{}
-	for _, name := range w.Insert.Columns {
+	for _, name := range insert {
 		key := strings.ToLower(name)
 		if actual[key] != "" {
-			return fmt.Errorf("write %s: duplicate upsert insert.columns entry %s", w.Name, name)
+			return fmt.Errorf("write %s: duplicate upsert insert.columns entry %s", writeName, name)
 		}
 		actual[key] = name
-		if required[key] == "" {
-			return fmt.Errorf("write %s: operation upsert cannot represent insert-only non-key column %s; insert.columns must equal key plus update.columns", w.Name, name)
+		if keys != nil && required[key] == "" {
+			return fmt.Errorf("write %s: operation upsert cannot represent insert-only non-key column %s; insert.columns must equal key plus update.columns", writeName, name)
 		}
 	}
 	missing := make([]string, 0)
@@ -794,7 +794,7 @@ func validateV1AlphaUpsertInsertColumns(w QueryCodegenV1AlphaWrite) error {
 	}
 	sort.Strings(missing)
 	if len(missing) > 0 {
-		return fmt.Errorf("write %s: operation upsert requires insert.columns to include key plus update.columns; missing %s", w.Name, strings.Join(missing, ", "))
+		return fmt.Errorf("write %s: operation upsert requires insert.columns to include key plus update.columns; missing %s", writeName, strings.Join(missing, ", "))
 	}
 	return nil
 }

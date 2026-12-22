@@ -2375,10 +2375,14 @@ func resolveWriteSpec(schemas map[string]QueryCodegenSchema, write QueryCodegenW
 	if err != nil {
 		return resolvedWriteSpec{}, fmt.Errorf("write %s update columns: %w", write.Name, err)
 	}
-	if operation == "insert_or_update" && len(write.Insert.Columns) == 0 {
-		insertColumns = appendMissingColumns(keyColumns, updateColumns)
+	if operation == "insert_or_update" {
+		if len(write.Insert.Columns) == 0 {
+			insertColumns = appendMissingColumns(keyColumns, updateColumns)
+		} else if err := validateUpsertInsertColumns(write.Name, write.Insert.Columns, primaryKeyNames, updateColumnsRaw); err != nil {
+			return resolvedWriteSpec{}, err
+		}
 	}
-	if err := validateResolvedWriteColumns(table, operation, insertColumns, updateColumns, keyColumns); err != nil {
+	if err := validateResolvedWriteColumns(table, operation, insertColumns, updateColumns); err != nil {
 		return resolvedWriteSpec{}, fmt.Errorf("write %s columns: %w", write.Name, err)
 	}
 	inputColumns := insertColumns
@@ -2736,7 +2740,7 @@ func resolveWriteColumns(table *Table, names []string, defaultNames []string) ([
 	return columns, nil
 }
 
-func validateResolvedWriteColumns(table *Table, operation string, insertColumns, updateColumns, keyColumns []*Column) error {
+func validateResolvedWriteColumns(table *Table, operation string, insertColumns, updateColumns []*Column) error {
 	switch operation {
 	case "insert", "replace":
 		for _, column := range insertColumns {
@@ -2744,7 +2748,7 @@ func validateResolvedWriteColumns(table *Table, operation string, insertColumns,
 				return fmt.Errorf("column %s is not insertable", column.Name)
 			}
 		}
-		for _, column := range requiredInsertColumns(table, keyColumns) {
+		for _, column := range requiredInsertColumns(table) {
 			if !containsColumn(insertColumns, column.Name) {
 				return fmt.Errorf("%s requires insert value for NOT NULL column %s", operation, column.Name)
 			}
@@ -2772,7 +2776,7 @@ func validateResolvedWriteColumns(table *Table, operation string, insertColumns,
 				return fmt.Errorf("column %s is not updatable", column.Name)
 			}
 		}
-		for _, column := range requiredInsertColumns(table, keyColumns) {
+		for _, column := range requiredInsertColumns(table) {
 			if !containsColumn(insertColumns, column.Name) {
 				return fmt.Errorf("insert_or_update requires insert value for NOT NULL column %s", column.Name)
 			}
@@ -2781,10 +2785,10 @@ func validateResolvedWriteColumns(table *Table, operation string, insertColumns,
 	return nil
 }
 
-func requiredInsertColumns(table *Table, keyColumns []*Column) []*Column {
+func requiredInsertColumns(table *Table) []*Column {
 	out := []*Column{}
 	for _, column := range table.Columns {
-		if !column.NotNull || containsColumn(keyColumns, column.Name) {
+		if !column.NotNull {
 			continue
 		}
 		if column.DefaultSQL != "" || column.GeneratedSQL != "" || column.Hidden {

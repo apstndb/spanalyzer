@@ -111,29 +111,39 @@ func TestWrite(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
 	row := SingerWrite{SingerId: 43, Name: spanner.NullString{StringVal: "Maria", Valid: true}}
-	stmt := row.SaveDMLStatement()
-	if !strings.Contains(stmt.SQL, "@SingerId") || stmt.Params["SingerId"] != row.SingerId || stmt.Params["Name"] != row.Name {
-		t.Fatalf("SaveDMLStatement: %+v", stmt)
-	}
-	m, err := row.SaveMutation()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := client.Apply(ctx, []*spanner.Mutation{m}, spanner.ApplyAtLeastOnce()); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case req := <-f.commits:
-		if len(req.Mutations) != 1 {
-			t.Fatalf("mutations = %v", req.Mutations)
+	for _, stmt := range []spanner.Statement{row.SaveDMLStatement(), row.AddDMLStatement()} {
+		if !strings.Contains(stmt.SQL, "VALUES (@SingerId, @Name)") || stmt.Params["SingerId"] != row.SingerId || stmt.Params["Name"] != row.Name {
+			t.Fatalf("DML statement: %+v", stmt)
 		}
-		got := req.Mutations[0].GetInsertOrUpdate()
+	}
+	commit := func(m *spanner.Mutation, err error) *pb.Mutation {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := client.Apply(ctx, []*spanner.Mutation{m}, spanner.ApplyAtLeastOnce()); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case req := <-f.commits:
+			if len(req.Mutations) != 1 {
+				t.Fatalf("mutations = %v", req.Mutations)
+			}
+			return req.Mutations[0]
+		default:
+			t.Fatal("missing Commit request")
+			return nil
+		}
+	}
+	for op, got := range map[string]*pb.Mutation_Write{
+		"upsert":  commit(row.SaveMutation()).GetInsertOrUpdate(),
+		"insert":  commit(row.AddMutation()).GetInsert(),
+		"replace": commit(row.ReplaceMutation()).GetReplace(),
+	} {
 		if got.GetTable() != "Singers" || !slices.Equal(got.Columns, []string{"SingerId", "Name"}) ||
 			len(got.Values) != 1 || len(got.Values[0].Values) != 2 ||
 			got.Values[0].Values[0].GetStringValue() != "43" || got.Values[0].Values[1].GetStringValue() != "Maria" {
-			t.Fatalf("SaveMutation: %v", got)
+			t.Fatalf("%s: %v", op, got)
 		}
-	default:
-		t.Fatal("missing Commit request")
 	}
 }
