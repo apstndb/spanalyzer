@@ -9,6 +9,9 @@ catalogs:
 - name: app
   kind: spanner
   ddl: schema.sql
+  proto_descriptors:
+  - ../../../../../testdata/protos/order_descriptors.pb
+  - ../../../../../testdata/protos/complex/complex_descriptors.pb
 queries:
 - name: Find
   catalog: app
@@ -24,6 +27,18 @@ queries:
     struct: Singer
     required:
       fields: [SingerId]
+- name: ReadTypes
+  catalog: app
+  kind: sql
+  sql: |
+    SELECT Info, Status, History, Messages, Token, Payload,
+           IF(Id = 1, INTERVAL 3 DAY, NULL) AS Span, MaybeToken, MaybePayload,
+           Kind, INTERVAL 3 DAY AS Term
+    FROM Extended
+  result:
+    struct: TypedRow
+    required:
+      fields: [Token, Payload, Kind, Term]
 writes:
 - name: Save
   catalog: app
@@ -33,3 +48,9 @@ writes:
   key: [SingerId]
   insert: {columns: [SingerId, Name]}
   update: {columns: [Name]}
+- name: UpdateExtended
+  catalog: app
+  table: Extended
+  operation: update
+  input: ExtendedWrite
+  update: {columns: [Info]}

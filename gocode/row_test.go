@@ -73,6 +73,26 @@ func TestRow(t *testing.T) {
 	}
 }
 
+func TestRowSpannerDecoderTypes(t *testing.T) {
+	enum := &spannerpb.Type{Code: spannerpb.TypeCode_ENUM, ProtoTypeFqn: "examples.user.User.UserType"}
+	row := fields(
+		col("Info", &spannerpb.Type{Code: spannerpb.TypeCode_PROTO, ProtoTypeFqn: "examples.shipping.Order"}),
+		col("Status", enum),
+		col("History", arrayOf(enum)),
+		col("Duration", &spannerpb.Type{Code: spannerpb.TypeCode_INTERVAL}),
+	)
+	got, err := gocode.Row(row, gocode.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	compact := strings.Join(strings.Fields(string(got)), " ")
+	for _, want := range []string{"Info []byte", "Status spanner.NullInt64", "History []spanner.NullInt64", "Duration spanner.NullInterval"} {
+		if !strings.Contains(compact, want) {
+			t.Errorf("missing %q in %s", want, got)
+		}
+	}
+}
+
 func TestMalformedRow(t *testing.T) {
 	id := &spannerpb.Type{Code: spannerpb.TypeCode_INT64}
 	cycle := fields()
