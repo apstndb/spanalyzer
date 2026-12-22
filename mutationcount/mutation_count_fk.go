@@ -76,7 +76,7 @@ func (s *mutationCountSchemaModel) observedFKKey(side fkColumns, unique bool, ke
 }
 
 func (s *mutationCountSchemaModel) inferFKSelectors(fk mutationCountForeignKey) {
-	if fk.Name == "<unnamed>" || len(fk.Columns) != len(fk.ReferenceColumns) {
+	if fk.Name == "" || len(fk.Columns) != len(fk.ReferenceColumns) {
 		return
 	}
 	parent, ok := s.fkColumns(fk.Referenced, fk.ReferenceColumns)
