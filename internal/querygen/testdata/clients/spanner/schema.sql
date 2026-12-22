@@ -25,6 +25,6 @@ CREATE TABLE Extended (
 
 CREATE TABLE ShardedSingers (
   Shard INT64 AS (MOD(SingerId, 4)) STORED,
-  SingerId INT64 NOT NULL,
+  SingerId INT64 NOT NULL HIDDEN,
   Name STRING(MAX)
 ) PRIMARY KEY (Shard, SingerId);

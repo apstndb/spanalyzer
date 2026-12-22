@@ -18,6 +18,10 @@ func TestWriteInsertKeys(t *testing.T) {
 	const composite = `CREATE TABLE Singers (
         Tenant INT64 NOT NULL, SingerId INT64 NOT NULL, Name STRING(MAX)
     ) PRIMARY KEY (Tenant, SingerId);`
+	hidden := strings.Replace(schema, "NOT NULL", "NOT NULL HIDDEN", 1)
+	hiddenValue := strings.Replace(schema, "STRING(MAX)", "STRING(MAX) NOT NULL HIDDEN", 1)
+	hiddenComputed := strings.Replace(generatedKeyDDL, "STORED", "STORED HIDDEN", 1)
+	implicit := "CREATE TABLE Singers (Name STRING(MAX));"
 	nullable := strings.Replace(schema, " NOT NULL", "", 1)
 	defaulted := strings.Replace(schema, "NOT NULL", "NOT NULL DEFAULT (42)", 1)
 	for _, tt := range []struct {
@@ -35,6 +39,23 @@ func TestWriteInsertKeys(t *testing.T) {
 		{"explicit key", composite, "upsert", "Tenant, Name, SingerId", "SingerId, Tenant", ""},
 		{"declared key absent from values", composite, "insert", "SingerId, Name", "Tenant, SingerId", "NOT NULL column Tenant"},
 		{"wrong declared key", composite, "upsert", "Name, SingerId", "SingerId", "key must equal the table primary key set"},
+		{"hidden insert missing", hidden, "insert", "Name", "", "NOT NULL column SingerId"},
+		{"hidden replace missing", hidden, "replace", "Name", "", "NOT NULL column SingerId"},
+		{"hidden upsert missing", hidden, "upsert", "Name", "", "missing SingerId"},
+		{"hidden insert supplied", hidden, "insert", "SingerId, Name", "", ""},
+		{"hidden replace supplied", hidden, "replace", "SingerId, Name", "", ""},
+		{"hidden upsert supplied", hidden, "upsert", "SingerId, Name", "", ""},
+		{"hidden non-key missing", hiddenValue, "insert", "SingerId", "", "NOT NULL column Name"},
+		{"hidden non-key supplied", hiddenValue, "upsert", "SingerId, Name", "", ""},
+		{"hidden default", strings.Replace(defaulted, "(42)", "(42) HIDDEN", 1), "insert", "Name", "", ""},
+		{"hidden nullable", strings.Replace(nullable, "INT64,", "INT64 HIDDEN,", 1), "replace", "Name", "", ""},
+		{"hidden nullable upsert", strings.Replace(nullable, "INT64,", "INT64 HIDDEN,", 1), "upsert", "Name", "", "missing SingerId"},
+		{"hidden default upsert", strings.Replace(defaulted, "(42)", "(42) HIDDEN", 1), "upsert", "Name", "", "missing SingerId"},
+		{"hidden computed", hiddenComputed, "upsert", "SingerId, Name", "", ""},
+		{"hidden computed supplied", hiddenComputed, "upsert", "Shard, SingerId, Name", "", "column Shard is not insertable"},
+		{"implicit rowid", implicit, "insert", "Name", "", ""},
+		{"implicit rowid upsert", implicit, "upsert", "Name", "", ""},
+		{"implicit rowid supplied", implicit, "insert", "rowid, Name", "", "column rowid is not insertable"},
 		{"nullable key", nullable, "insert", "Name", "", ""},
 		{"nullable replace", nullable, "replace", "Name", "", ""},
 		{"defaulted key", defaulted, "insert", "Name", "", ""},
@@ -112,6 +133,31 @@ func TestUpsertGeneratedKeyInputs(t *testing.T) {
 		}
 		if got := columnNamesFromColumns(spec.InsertColumns); !slices.Equal(got, want) {
 			t.Fatalf("insert %v yielded columns %v, want %v", columns, got, want)
+		}
+	}
+}
+
+func TestHiddenWriteColumnVisibility(t *testing.T) {
+	dir := t.TempDir()
+	writeTestFile(t, filepath.Join(dir, "schema.sql"), `CREATE TABLE Singers (
+        SingerId INT64 NOT NULL HIDDEN, Name STRING(MAX), Extra INT64 HIDDEN
+    ) PRIMARY KEY(SingerId);`)
+	schemas := map[string]QueryCodegenSchema{"app": {Name: "app", Dialect: "spanner", DDL: "schema.sql"}}
+	for _, tc := range []struct {
+		column, want string
+	}{{"Extra", "Extra"}, {autoAllNonKeyColumns, "Name"}} {
+		spec, err := resolveWriteSpec(schemas, QueryCodegenWrite{
+			Name: "Update", Catalog: "app", Table: "Singers", Operation: "update", InputStruct: "Change",
+			Update: QueryCodegenWriteUpdate{Columns: []string{tc.column}},
+		}, dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := columnNamesFromColumns(spec.UpdateColumns); !slices.Equal(got, []string{tc.want}) {
+			t.Errorf("update %q resolved to %v, want %s", tc.column, got, tc.want)
+		}
+		if got := columnNamesFromColumns(spec.Keys); !slices.Equal(got, []string{"SingerId"}) {
+			t.Errorf("update keys = %v", got)
 		}
 	}
 }
