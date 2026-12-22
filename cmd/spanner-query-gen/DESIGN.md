@@ -232,11 +232,13 @@ update-mask semantics. `INSERT OR UPDATE`, mutation `Replace`, and future
 `ON CONFLICT` support must remain distinct because their unspecified-column and
 conflict-target behavior differs.
 
-For v1alpha `operation: upsert`, the generator emits Spanner
-`INSERT OR UPDATE`. `set(insert.columns)`
-must equal the set of writable primary key columns plus `set(update.columns)`.
-Generated expressions and hidden key columns stay out of `insert.columns` and
-the input struct, while writable nullable and defaulted keys remain required.
+For v1alpha `operation: upsert`, the generator emits Spanner `INSERT OR UPDATE`.
+`set(insert.columns)` must equal the set of writable primary key columns plus
+`set(update.columns)`. Generated columns, including computed expressions and
+implicit `rowid`, stay out of `insert.columns` and the input struct. Writable
+primary keys, including explicitly declared `HIDDEN`, nullable, and defaulted
+keys, remain required just like visible keys, while wildcard query projections
+and automatic non-key update expansion still exclude `HIDDEN` columns.
 Duplicates are rejected. Insert-only non-key columns are rejected because
 Spanner updates every specified non-key column when the row already exists.
 Rendered statements and mutation builders preserve the configured order of

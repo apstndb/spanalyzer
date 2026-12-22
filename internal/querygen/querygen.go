@@ -2571,7 +2571,9 @@ func goResultFieldFromColumn(column *Column) (goResultField, error) {
 }
 
 func columnInsertable(column *Column) bool {
-	return !column.Hidden && column.GeneratedSQL == ""
+	// HIDDEN controls projection. An explicitly named hidden column can
+	// still take a value. The implicit rowid has a generated expression.
+	return column.GeneratedSQL == ""
 }
 
 func columnUpdatable(column *Column) bool {
@@ -2794,13 +2796,9 @@ func validateResolvedWriteColumns(table *Table, operation string, insertColumns,
 func requiredInsertColumns(table *Table) []*Column {
 	out := []*Column{}
 	for _, column := range table.Columns {
-		if !column.NotNull {
-			continue
+		if column.NotNull && column.DefaultSQL == "" && columnInsertable(column) {
+			out = append(out, column)
 		}
-		if column.DefaultSQL != "" || column.GeneratedSQL != "" || column.Hidden {
-			continue
-		}
-		out = append(out, column)
 	}
 	return out
 }
