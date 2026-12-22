@@ -49,6 +49,13 @@ multiple saved pairs.
 
 ## Measure only on an authorized target
 
+Run `spanalyzer observe capture` on an authorized GoogleSQL database to collect
+masked `QUERY_STATS_TOP_*`, sampled `QUERY_PROFILES_TOP_*`, and visible indexes
+without replaying queries. Check per-section statuses and `sql.incomplete` first,
+skip inspection when no profile sample exists, extract one non-null profile for
+`spanalyzer profile inspect`, and reserve `profile compare --capture` for
+intentional replay.
+
 Run `profile compare --help` before a live run. With `--capture <file> --database
 <resource>`, execute read-only pairs on the selected database. A seeded Omni fixture
 can create databases and commit seed writes. Keep DML rollback and explicit commit

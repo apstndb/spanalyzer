@@ -68,12 +68,16 @@ type profileSample struct {
 	Candidate    profileMetrics `json:"candidate"`
 }
 
-type preparedProfilePair struct {
-	profileWorkloadPair
+type boundParameters struct {
 	params map[string]any
 	// values and types hold the same bindings for the low-level write path.
 	values map[string]*structpb.Value
 	types  map[string]*spannerpb.Type
+}
+
+type preparedProfilePair struct {
+	profileWorkloadPair
+	boundParameters
 	// dml is INSERT, UPDATE or DELETE for a write pair and empty for a read
 	// pair.
 	dml string
@@ -277,26 +281,37 @@ func readProfileWorkload(data []byte, writes bool) ([]preparedProfilePair, error
 	return pairs, nil
 }
 
-func prepareProfilePair(pair profileWorkloadPair, writes bool) (preparedProfilePair, error) {
-	out := preparedProfilePair{profileWorkloadPair: pair, params: map[string]any{}, values: map[string]*structpb.Value{}, types: map[string]*spannerpb.Type{}}
-	if strings.TrimSpace(pair.CaseID) == "" || pair.Bindings == nil {
-		return out, errors.New("expected case_id and explicit bindings")
-	}
+func (out *boundParameters) prepare(input profileBindings) (map[string]profilecheck.Bind, error) {
+	out.params = map[string]any{}
+	out.values = map[string]*structpb.Value{}
+	out.types = map[string]*spannerpb.Type{}
 	binds := map[string]profilecheck.Bind{}
-	for name, binding := range pair.Bindings {
+	for name, binding := range input {
 		key := strings.ToLower(name)
 		if _, dup := binds[key]; dup {
-			return out, errors.New("duplicate binding name")
+			return nil, errors.New("duplicate binding name")
 		}
 		typ := new(spannerpb.Type)
 		value := new(structpb.Value)
 		if protojson.Unmarshal(binding.Type, typ) != nil || !profilecheck.ValidType(typ) ||
 			protojson.Unmarshal(binding.Value, value) != nil || !profilecheck.ValidValue(value, typ) {
-			return out, fmt.Errorf("invalid typed binding %q", name)
+			return nil, fmt.Errorf("invalid typed binding %q", name)
 		}
 		binds[key] = profilecheck.Bind{Type: typ}
 		out.params[name] = spanner.GenericColumnValue{Type: typ, Value: value}
 		out.values[name], out.types[name] = value, typ
+	}
+	return binds, nil
+}
+
+func prepareProfilePair(pair profileWorkloadPair, writes bool) (preparedProfilePair, error) {
+	out := preparedProfilePair{profileWorkloadPair: pair}
+	if strings.TrimSpace(pair.CaseID) == "" || pair.Bindings == nil {
+		return out, errors.New("expected case_id and explicit bindings")
+	}
+	binds, err := out.prepare(pair.Bindings)
+	if err != nil {
+		return out, err
 	}
 	texts := []string{pair.Baseline, pair.Candidate}
 	for _, execution := range []struct{ name, sql string }{

@@ -70,6 +70,7 @@ missing, stale, or lacks needed flags.
 | Choose among finite SQL variants | [Closed SQL choices](#closed-sql-choices) |
 | Investigate an application query | [Plan-report investigations](#plan-report-investigations) |
 | Compare seekable key sizes | [Compare seekable key sizes](#compare-seekable-key-sizes) |
+| Mask local SQL or collect a read-only snapshot | [Observe GoogleSQL without replay](#observe-googlesql-without-replay) |
 | Evaluate plan-report contracts | [Plan-report contracts](#plan-report-contracts) |
 | Analyze federated queries | [EXTERNAL_QUERY](#external_query) and [Spanner External Datasets](#spanner-external-datasets) |
 | Generate Mutation API or DML writes | [Writes](#writes) |
@@ -1057,6 +1058,110 @@ SELECT 1 AS value
 +----+------------------------+
 ```
 ````
+
+## Observe GoogleSQL without replay
+
+These preview commands inspect GoogleSQL workloads without replaying sample
+text. `observe mask` runs offline without credentials. For `observe capture`
+and `observe plan`, use a private directory, least-privilege credentials and an
+authorized database. Set `DB` to `projects/P/instances/I/databases/D`. Check
+`SPANNER_EMULATOR_HOST`, which redirects the client, and keep secrets out of
+command-line arguments. Both live commands accept `--database-role ROLE`.
+The first read in a low-priority read-only transaction checks
+`INFORMATION_SCHEMA.DATABASE_OPTIONS` for GoogleSQL. The command gives the
+connection and reads a shared 60-second deadline.
+
+Review masked files locally before sharing. Server-side records may contain
+sensitive literals. Identifiers, timings and fingerprints can remain in the
+output. Treat masked SQL as display text.
+
+### Offline masking
+
+```sh
+umask 077
+printf '%s\n' "SELECT 'example', 42" | spanalyzer observe mask --input -
+spanalyzer observe mask --format profile --input saved-stats.json > masked.json
+spanalyzer plan inspect --input masked.json
+```
+
+`observe mask` (8 MiB max) defaults to GoogleSQL text, strips comments, hides
+literals and quoted identifiers, and stops at the first lexical fault, returning
+`text` and `incomplete` without full parse checking. `--format profile` takes plan
+or stats JSON (including decoded `QUERY_PROFILE`), keeping topology, simple
+identifiers, masked predicates, and selected metrics while omitting raw SQL, rows,
+bindings, advice, and arbitrary metadata. Unknown labels or omissions affect
+inspection.
+
+### Bounded capture
+
+```sh
+spanalyzer observe capture --database "$DB" --interval minute --limit 20 > snapshot.json
+jq '[.query_stats.status, .query_profiles.status, .index_columns.status]' snapshot.json
+if jq -e 'first(.query_profiles.rows[].profile | select(. != null))' snapshot.json > sample.json; then
+  spanalyzer profile inspect --input sample.json
+fi
+```
+
+Check section statuses first and skip `profile inspect` when empty.
+`observe capture` writes a `v1alpha1` snapshot. Each section has a `rows` array.
+
+| Section | What to check |
+| --- | --- |
+| `query_stats` | Masked `TEXT`, `TEXT_TRUNCATED`, execution counts, average CPU, optimizer versions and statistics packages from `QUERY_STATS_TOP_*` |
+| `query_profiles` | Sampled `QUERY_PROFILE` objects from `QUERY_PROFILES_TOP_*`, which has no `TEXT_TRUNCATED` |
+| `index_columns` | Current role-visible primary and regular indexes from `INFORMATION_SCHEMA`, even for a historical window |
+
+`--interval` takes `minute`, `10minute` (default), or `hour` over six completed
+buckets `(after, through]`. Pass an aligned RFC3339 `--end` for an inclusive
+upper bound. The newest bucket comes first. Within each bucket, statistics
+rank by estimated total CPU and profiles by latency. `--limit` applies to each
+`TOP` section across the whole window (1–100, default 20).
+
+- `ok` and `empty` describe the visible rows. The `TOP` views may lag, omit work
+  or include observation queries. Retain interval and signed string fingerprints.
+  A request tag can group distinct SQL under one fingerprint. Check `tagged`
+  before associating samples with statistics.
+- `partial` flags incomplete text or an omitted payload. Stats omit `sql` for
+  missing or oversized text. Check `sql.incomplete` and `omitted` even under
+  `limited`. Caps are 64 KiB per SQL text, 1 MiB per profile, 10,000 index
+  columns and about 8 MiB of rows per section.
+- `limited` means a row or section byte cap cut the result short.
+  `denied` or `error` discards that section's rows and exits 1 while preserving
+  available sections. A failed dialect check writes no snapshot. Check
+  `spanner_sys_reader` for fine-grained access without escalating privileges.
+
+A null ordinal on a named regular index column indicates a stored column.
+`spanner_is_managed` alone cannot identify the foreign key. Use
+`schema inspect --predict-backing-indexes` for predictions.
+
+### Read-only SELECT PLAN and workflow
+
+```sh
+printf '%s\n' '{"sql":"SELECT @n AS sample","bindings":{"n":{"type":{"code":"INT64"},"value":"7"}}}' |
+  spanalyzer observe plan --database "$DB" --input - > select-plan.json
+spanalyzer plan inspect --input select-plan.json
+```
+
+`observe plan` sends one nonlocking `SELECT` and its typed bindings (`{}`
+for none) to the live API for `PLAN`. This leaves the supplied query unexecuted.
+`profile compare --capture` executes reads separately.
+
+Use fixed observation or `SELECT` `PLAN` in production, pinned synthetic Omni in dev, and isolated disposable or restored
+databases in stage or QA with isolated writes. `observe` runs no DML, `PROFILE`,
+DDL, `CommitStats`, or seed writes. For standard DML `PLAN`, use a separate
+read-write transaction and explicitly roll it back. The tested Omni roles needed the relevant table
+permissions. The minimum custom IAM permissions on managed Spanner remain open.
+
+Keep seed DML separate from DDL and commits isolated. Compare full trusted
+captures with matching bindings and results (masked projections never prove
+equivalence), checking selectivity, distribution, statistics freshness, effective
+optimizer, and deleted rows. Count application Mutation API calls separately
+from the per-commit `mutation_count`.
+
+Enumerate allowed dynamic tables, projections, `INSERT` column orders and
+sorts. Use separate result types for branches with different shapes. Avoid
+using `ORDER BY 1` to stand in for an unknown expression. Sorting by the first projected column can add or remove a sort. Write a fresh file
+before merging aliases or front matter.
 
 ## Compare captured PROFILE results
 
