@@ -71,7 +71,17 @@ func EmitGoBuilder(segments []Segment, params []Param, opts BuilderOptions) (str
 	for _, p := range params {
 		byName[p.Name] = p
 	}
+	// Direct callers can emit a builder without running VerifyVariants.
+	// Check every omittable binding here too, before returning Go source.
 	trackBindings := hasSQLChoice(segments)
+	var variants []Variant
+	if gated, _ := segmentAxes(segments); trackBindings || len(gated) > 0 {
+		var err error
+		variants, err = enumerateSegmentVariants(segments, params)
+		if err != nil {
+			return "", err
+		}
+	}
 
 	// Collect all params that appear on a non-fixed segment plus required
 	// bind params, in alphabetical order, so struct field layout is stable.
@@ -173,9 +183,7 @@ func EmitGoBuilder(segments []Segment, params []Param, opts BuilderOptions) (str
 	b.WriteString("\t\tlabel = strings.Join(parts, \"+\")\n")
 	b.WriteString("\t}\n")
 	if trackBindings {
-		if err := emitVariantBindingPruning(&b, segments, params); err != nil {
-			return "", err
-		}
+		emitVariantBindingPruning(&b, variants)
 	}
 	b.WriteString("\treturn b.String(), args, label\n")
 	b.WriteString("}\n")
@@ -235,16 +243,12 @@ func emitChoice(b *strings.Builder, seg Segment, addLabel bool) {
 	fmt.Fprintf(b, "\t}\n")
 }
 
-func emitVariantBindingPruning(b *strings.Builder, segments []Segment, params []Param) error {
+func emitVariantBindingPruning(b *strings.Builder, variants []Variant) {
 	// SQL token context can cross segment boundaries: a trailing -- comment
 	// may hide a fixed segment's @bind. Derive pruning from the complete SQL,
 	// exactly like verification, rather than unioning fragment-local tokens.
 	// Group equal masks to keep the bounded dispatch compact; no lexer runs
 	// in the generated builder.
-	variants, err := enumerateSegmentVariants(segments, params)
-	if err != nil {
-		return err
-	}
 	groups := map[string][]string{}
 	for _, v := range variants {
 		if len(v.AbsentParams) > 0 {
@@ -253,7 +257,7 @@ func emitVariantBindingPruning(b *strings.Builder, segments []Segment, params []
 		}
 	}
 	if len(groups) == 0 {
-		return nil
+		return
 	}
 	b.WriteString("\tswitch label {\n")
 	keys := make([]string, 0, len(groups))
@@ -273,7 +277,6 @@ func emitVariantBindingPruning(b *strings.Builder, segments []Segment, params []
 		}
 	}
 	b.WriteString("\t}\n")
-	return nil
 }
 
 // paramsOnSegments lists param names referenced by omit/empty/orderby

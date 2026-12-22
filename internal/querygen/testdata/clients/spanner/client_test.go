@@ -84,9 +84,11 @@ func TestReadAll(t *testing.T) {
 	})
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
-	for _, value := range []*string{nil, new(name)} {
+	for _, params := range []FindParams{
+		{}, {Name: new(name), Ids: []int64{}}, {Ids: []int64{43}}, {Name: new(name), Ids: []int64{43}},
+	} {
 		tx := client.Single()
-		rows, err := FindAll(ctx, tx, FindParams{Name: value})
+		rows, err := FindAll(ctx, tx, params)
 		tx.Close()
 		if err != nil || len(rows) != 1 {
 			t.Fatalf("FindAll: rows=%v err=%v", rows, err)
@@ -96,9 +98,16 @@ func TestReadAll(t *testing.T) {
 		}
 		select {
 		case req := <-f.queries:
-			arg, bound := req.GetParams().GetFields()["name"]
-			if strings.Contains(req.Sql, "@name") != (value != nil) || bound != (value != nil) || bound && arg.GetStringValue() != name {
-				t.Fatalf("name=%v: SQL=%s params=%v", value, req.Sql, req.Params)
+			args := req.GetParams().GetFields()
+			arg, bound := args["name"]
+			if strings.Contains(req.Sql, "@name") != (params.Name != nil) || bound != (params.Name != nil) || bound && arg.GetStringValue() != name {
+				t.Fatalf("name=%v: SQL=%s params=%v", params.Name, req.Sql, req.Params)
+			}
+			ids, bound := args["ids"]
+			wantIDs := len(params.Ids) > 0
+			values := ids.GetListValue().GetValues()
+			if strings.Contains(req.Sql, "@ids") != wantIDs || bound != wantIDs || bound && (len(values) != 1 || values[0].GetStringValue() != "43") {
+				t.Fatalf("ids=%v: SQL=%s params=%v", params.Ids, req.Sql, req.Params)
 			}
 		default:
 			t.Fatal("missing ExecuteStreamingSql request")

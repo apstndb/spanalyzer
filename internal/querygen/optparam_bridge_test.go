@@ -815,3 +815,40 @@ queries:
 		}
 	}
 }
+
+func TestOptionalParamOutsideBlockRejectedBeforeGeneration(t *testing.T) {
+	dir := t.TempDir()
+	writeTestFile(t, filepath.Join(dir, "schema.sql"), `CREATE TABLE Singers (SingerId INT64 NOT NULL, Name STRING(MAX)) PRIMARY KEY (SingerId);`)
+	cfg, err := ParseQueryCodegenConfigYAML([]byte(`version: v1alpha
+go: {package: audit, out: generated.go}
+catalogs:
+- name: app
+  kind: spanner
+  ddl: schema.sql
+queries:
+- name: Find
+  catalog: app
+  kind: sql
+  sql: |
+    SELECT @name AS n FROM Singers WHERE TRUE /*?optional:name*/ AND Name = @name /*?end*/
+  params:
+  - name: name
+    type: STRING
+    optional: omit_when_null
+  result: {struct: Record}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = `bind parameter "name" must stay inside its own optional block`
+	if code, err := GenerateQueryCode(cfg, dir); err == nil || !strings.Contains(err.Error(), want) || code != "" {
+		t.Fatalf("GenerateQueryCode returned %d bytes and %v", len(code), err)
+	}
+	if _, err := BuildQueryCodegenPlan(cfg, dir); err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("plan error = %v", err)
+	}
+	report := BuildQueryCodegenReportPlan(cfg, dir)
+	if len(report.Queries) != 1 || !strings.Contains(report.Queries[0].PlanningError, want) {
+		t.Fatalf("report targets = %#v", report.Queries)
+	}
+}
