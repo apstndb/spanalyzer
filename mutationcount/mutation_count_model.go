@@ -493,7 +493,7 @@ func mutationBaseWriteCost(t *mutationCountTableModel, op mutationCountOperation
 		if written[k] {
 			continue
 		}
-		if t.Generated[k] != "" || t.Defaults[k] != "" {
+		if t.Generated[k] != "" || t.Defaults[k] != "" || t.Identity[k] {
 			omittedAutomaticKey = true
 			if op.Channel == "mutation" {
 				continue

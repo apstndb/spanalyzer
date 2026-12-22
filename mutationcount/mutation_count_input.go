@@ -190,19 +190,19 @@ func mutationCountOperations(s *mutationCountSchemaModel, m *spannerpb.Mutation)
 	}
 	for _, pk := range mutationPrimaryKeys(t.Table) {
 		k := strings.ToLower(pk)
-		// Update must identify the existing row. A declared default only
-		// supplies an omitted key for writes that can insert a row.
+		// Update must identify the existing row. Defaults and identities
+		// supply omitted keys only for writes that can insert a row.
 		if columns[k] || t.Generated[k] != "" || t.nullableKeyWithoutDefault(pk) {
 			continue
 		}
-		if kind == "update" || t.Defaults[k] == "" {
+		if kind == "update" || (t.Defaults[k] == "" && !t.Identity[k]) {
 			return nil, fmt.Errorf("missing primary key %q", pk)
 		}
 	}
 	if kind == "insert" || kind == "replace" || kind == "upsert" {
 		for _, c := range t.Table.Columns {
 			k := strings.ToLower(c.Name)
-			if c.NotNull && !columns[k] && t.Defaults[k] == "" && t.Generated[k] == "" && !t.Virtual[k] {
+			if c.NotNull && !columns[k] && t.Defaults[k] == "" && t.Generated[k] == "" && !t.Virtual[k] && !t.Identity[k] {
 				return nil, fmt.Errorf("missing NOT NULL column %q", c.Name)
 			}
 		}
