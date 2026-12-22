@@ -1,0 +1,139 @@
+package singers
+
+import (
+	"context"
+	"net"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"cloud.google.com/go/spanner"
+	pb "cloud.google.com/go/spanner/apiv1/spannerpb"
+	"google.golang.org/api/option"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/test/bufconn"
+	"google.golang.org/protobuf/types/known/structpb"
+	"google.golang.org/protobuf/types/known/timestamppb"
+)
+
+type fixture struct {
+	pb.UnimplementedSpannerServer
+	queries chan *pb.ExecuteSqlRequest
+	commits chan *pb.CommitRequest
+	result  *pb.PartialResultSet
+}
+
+func (f *fixture) CreateSession(_ context.Context, req *pb.CreateSessionRequest) (*pb.Session, error) {
+	return &pb.Session{Name: req.Database + "/sessions/one", Multiplexed: true}, nil
+}
+
+func (f *fixture) ExecuteStreamingSql(req *pb.ExecuteSqlRequest, stream pb.Spanner_ExecuteStreamingSqlServer) error {
+	select {
+	case f.queries <- req:
+		return stream.Send(f.result)
+	case <-stream.Context().Done():
+		return stream.Context().Err()
+	}
+}
+
+func (f *fixture) Commit(ctx context.Context, req *pb.CommitRequest) (*pb.CommitResponse, error) {
+	select {
+	case f.commits <- req:
+		return &pb.CommitResponse{CommitTimestamp: timestamppb.Now()}, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func newClient(t *testing.T, result *pb.PartialResultSet) (*spanner.Client, *fixture) {
+	t.Helper()
+	// Skip the client's GCE metadata probes, even when native metrics are
+	// disabled. WithGRPCConn supplies the actual in-memory transport.
+	t.Setenv("SPANNER_EMULATOR_HOST", "fixture.invalid:1")
+	f := &fixture{queries: make(chan *pb.ExecuteSqlRequest, 1), commits: make(chan *pb.CommitRequest, 1), result: result}
+	lis := bufconn.Listen(1 << 20)
+	server := grpc.NewServer()
+	pb.RegisterSpannerServer(server, f)
+	go func() { _ = server.Serve(lis) }()
+	t.Cleanup(server.Stop)
+	conn, err := grpc.NewClient("passthrough:///fixture", grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) { return lis.DialContext(ctx) }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	client, err := spanner.NewClientWithConfig(t.Context(), "projects/example/instances/test/databases/fixture",
+		spanner.ClientConfig{DisableNativeMetrics: true}, option.WithoutAuthentication(), option.WithGRPCConn(conn))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(client.Close)
+	return client, f
+}
+
+func TestReadAll(t *testing.T) {
+	const name = "Maria"
+	client, f := newClient(t, &pb.PartialResultSet{
+		Metadata: &pb.ResultSetMetadata{RowType: &pb.StructType{Fields: []*pb.StructType_Field{
+			{Name: "SingerId", Type: &pb.Type{Code: pb.TypeCode_INT64}},
+			{Name: "Name", Type: &pb.Type{Code: pb.TypeCode_STRING}},
+		}}},
+		Values: []*structpb.Value{structpb.NewStringValue("43"), structpb.NewStringValue(name)},
+	})
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	for _, value := range []*string{nil, new(name)} {
+		tx := client.Single()
+		rows, err := FindAll(ctx, tx, FindParams{Name: value})
+		tx.Close()
+		if err != nil || len(rows) != 1 {
+			t.Fatalf("FindAll: rows=%v err=%v", rows, err)
+		}
+		if got := rows[0]; got.SingerId != 43 || !got.Name.Valid || got.Name.StringVal != name {
+			t.Fatalf("FindAll: %+v", got)
+		}
+		select {
+		case req := <-f.queries:
+			arg, bound := req.GetParams().GetFields()["name"]
+			if strings.Contains(req.Sql, "@name") != (value != nil) || bound != (value != nil) || bound && arg.GetStringValue() != name {
+				t.Fatalf("name=%v: SQL=%s params=%v", value, req.Sql, req.Params)
+			}
+		default:
+			t.Fatal("missing ExecuteStreamingSql request")
+		}
+	}
+}
+
+func TestWrite(t *testing.T) {
+	client, f := newClient(t, nil)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	row := SingerWrite{SingerId: 43, Name: spanner.NullString{StringVal: "Maria", Valid: true}}
+	stmt := row.SaveDMLStatement()
+	if !strings.Contains(stmt.SQL, "@SingerId") || stmt.Params["SingerId"] != row.SingerId || stmt.Params["Name"] != row.Name {
+		t.Fatalf("SaveDMLStatement: %+v", stmt)
+	}
+	m, err := row.SaveMutation()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.Apply(ctx, []*spanner.Mutation{m}, spanner.ApplyAtLeastOnce()); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case req := <-f.commits:
+		if len(req.Mutations) != 1 {
+			t.Fatalf("mutations = %v", req.Mutations)
+		}
+		got := req.Mutations[0].GetInsertOrUpdate()
+		if got.GetTable() != "Singers" || !slices.Equal(got.Columns, []string{"SingerId", "Name"}) ||
+			len(got.Values) != 1 || len(got.Values[0].Values) != 2 ||
+			got.Values[0].Values[0].GetStringValue() != "43" || got.Values[0].Values[1].GetStringValue() != "Maria" {
+			t.Fatalf("SaveMutation: %v", got)
+		}
+	default:
+		t.Fatal("missing Commit request")
+	}
+}

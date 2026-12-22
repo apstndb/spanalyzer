@@ -41,6 +41,21 @@ repository hooks on clone, so the installation step is intentionally explicit.
 `git push --no-verify` can still bypass a local hook; CI remains the
 authoritative shared gate.
 
+### Generated-client offline tests
+
+The `generatedclients` tests exercise generated code against real BigQuery and Spanner Go clients using an in-memory HTTP transport and gRPC listener.
+
+```sh
+GOWORK=off go -C internal/querygen/testdata/clients mod download
+go test -tags=generatedclients -count=1 -run '^TestGeneratedClients$' ./internal/querygen
+```
+
+The first command downloads the fixture's pinned dependencies outside the
+five-module workspace. Once the workspace and fixture dependencies are
+cached, the tests run offline without emulators or credentials. Generated
+files go to a temporary copy of the fixture. CI enables this tag for the
+root tests. Run the commands above separately from `mise run verify-local`.
+
 ## Runtime pins and container checks
 
 When using an active Colima Docker context, pass both the host socket and the

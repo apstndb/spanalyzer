@@ -1,0 +1,4 @@
+CREATE TABLE Singers (
+  SingerId INT64 NOT NULL,
+  Name STRING(MAX)
+) PRIMARY KEY (SingerId);

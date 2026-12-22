@@ -1,0 +1,14 @@
+version: v1alpha
+go:
+  package: analytics
+catalogs:
+- name: warehouse
+  kind: bigquery
+  project: example-project
+queries:
+- name: First
+  catalog: warehouse
+  kind: sql
+  sql: SELECT 1 AS id
+  result:
+    struct: Record

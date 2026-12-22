@@ -1,0 +1,35 @@
+version: v1alpha
+go:
+  package: singers
+emit:
+  spanner:
+    mutations: true
+    dml: true
+catalogs:
+- name: app
+  kind: spanner
+  ddl: schema.sql
+queries:
+- name: Find
+  catalog: app
+  kind: sql
+  sql: |
+    SELECT SingerId, Name FROM Singers WHERE TRUE
+    /*?optional:name*/ AND Name = @name /*?end*/
+  params:
+  - name: name
+    type: STRING
+    optional: omit_when_null
+  result:
+    struct: Singer
+    required:
+      fields: [SingerId]
+writes:
+- name: Save
+  catalog: app
+  table: Singers
+  operation: upsert
+  input: SingerWrite
+  key: [SingerId]
+  insert: {columns: [SingerId, Name]}
+  update: {columns: [Name]}
