@@ -33,6 +33,7 @@ func TestOfflineSkillExamples(t *testing.T) {
 		{"spanalyzer", "analyze --sql 'SELECT @id AS id' --param id=INT64 --output json", []string{`"name":"id"`, `"code":"INT64"`}},
 		{"spanalyzer", "analyze --ddl testdata/order-proto-schema.sql --proto-descriptors-file testdata/protos/order_descriptors.pb --sql 'SELECT OrderInfo.order_number FROM Orders' --output json", []string{`"name":"order_number"`, `"code":"STRING"`}},
 		{"spanalyzer-schema", "schema inspect --ddl " + writes + "schema.sql --table Events --column Id --column Note --column Extra", []string{`"name":"ByActive"`, `"stored":["Note"]`, `"missing":["Extra"]`}},
+		{"spanalyzer-schema", "schema inspect --ddl " + writes + "schema.sql --table Events --sql 'SELECT Active, COUNT(Extra) FROM Events GROUP BY Active'", []string{`"name":"ByActive"`, `"storing_candidates":["Extra"]`}},
 		{"spanalyzer-codegen", "vet --config " + config + " --output json", []string{"{}"}},
 		{"spanalyzer-codegen", "codegen explain --config " + config + " --output json", []string{`"status":"ok"`, `"package":"querydemo"`}},
 		{"spanalyzer-codegen", "codegen generate --config " + config + " --out -", []string{"package querydemo"}},

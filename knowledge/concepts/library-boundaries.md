@@ -209,6 +209,23 @@ regular indexes declared by a DDL script. Add `--table <name>` and repeat
 `--column <name>` to check which referenced columns each index lacks. This check
 cannot establish runtime eligibility or actual access paths.
 
+Use `--table <name> --sql '<query>'` with `schema inspect` for per-index
+`storing_candidates`. Pass one query and supply parameter types with
+`--param name=TYPE` or `--positional-param TYPE`. Each regular index lists
+missing column names in table declaration order, or `[]` for no candidates.
+
+The analyzer skips a `NOT NULL` column used only as the direct argument to
+plain aggregate `COUNT(column)`. It keeps nullable inputs, including the
+null-extended side of an outer join. `COUNT(DISTINCT column)`, window
+functions, a value predicate or `SUM(column)` also prevent this shortcut.
+`--column` checks physical coverage independently.
+
+Inspection rejects queries that read through views or property graphs because
+the resolved scans can hide uses of base columns. Check whether a candidate
+can be stored and whether an expression key already supplies the expression
+you need. The list cannot establish index eligibility, index selection or the
+absence of a back join.
+
 `schema inspect` reports `foreign_keys` (ordered column pairs), `interleave`
 (parent, enforcement, and delete action), `row_deletion_policy` (column and days),
 and global or `interleave_in` placement on regular indexes. Columns carry

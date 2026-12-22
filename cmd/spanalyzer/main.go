@@ -32,7 +32,7 @@ const usage = `Usage: spanalyzer <command> [action] [flags]
   txn inspect          inspect a saved transaction contest offline
   txn compare          compare two saved contests by case and round
   txn measure          run synthetic contention controls on owned Omni
-  schema inspect       inspect declared keys and column coverage in a DDL file
+  schema inspect       inspect keys, column coverage and query STORING candidates
   schema config        print the configuration schema
   schema plan-report   print the plan report schema
   schema plan-contract print the plan contract schema
