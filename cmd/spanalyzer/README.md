@@ -171,6 +171,16 @@ Spanner target, `JSON` uses `spanner.NullJSON` even when marked required. JSON
 results use `NullValue[any]` for the JSON text. Existing write-only input
 types remain unchanged.
 
+Generated field types can change even for previously working readers, so rebuild
+and update consumers after regeneration. For example, a Spanner-only
+`ARRAY<STRING>` listed in `result.required.fields` changes from `[]string` to
+`[]spanner.NullString`. Listing a field in `result.required.fields` does not
+reject every SQL `NULL` at runtime. In a Spanner-only read, a SQL `NULL` `PROTO`
+loads as a nil `[]byte`, and a SQL `NULL` `JSON` loads as `spanner.NullJSON`
+with `Valid` false. A DTO shared by both reads and writes inherits the read
+field types, so use a separate write input when a Spanner write requires a
+different type.
+
 `explain-plan` prints the resolved generation plan as YAML, JSON, or a human
 summary. It continues after individual query/write planning errors, retaining
 later result fields and reporting failures in `planning_errors`. Structured
