@@ -93,7 +93,11 @@ jobs:
         run: mise x -- go vet ./...
 
       - name: Prepare generated client dependencies
-        run: GOWORK=off mise x -- go -C internal/querygen/testdata/clients mod download
+        env:
+          GOWORK: "off"
+        run: |
+          mise x -- go -C internal/querygen/testdata/clients mod tidy -diff
+          mise x -- go -C internal/querygen/testdata/clients mod download
 
       - name: Test
         run: mise x -- go test -race -shuffle=on -tags=generatedclients -count=1 ./...

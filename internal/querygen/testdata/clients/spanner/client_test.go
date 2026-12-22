@@ -49,7 +49,9 @@ func (f *fixture) Commit(ctx context.Context, req *pb.CommitRequest) (*pb.Commit
 
 func newClient(t *testing.T, result *pb.PartialResultSet) (*spanner.Client, *fixture) {
 	t.Helper()
-	t.Setenv("SPANNER_EMULATOR_HOST", "")
+	// Skip the client's GCE metadata probes, even when native metrics are
+	// disabled. WithGRPCConn supplies the actual in-memory transport.
+	t.Setenv("SPANNER_EMULATOR_HOST", "fixture.invalid:1")
 	f := &fixture{queries: make(chan *pb.ExecuteSqlRequest, 1), commits: make(chan *pb.CommitRequest, 1), result: result}
 	lis := bufconn.Listen(1 << 20)
 	server := grpc.NewServer()
