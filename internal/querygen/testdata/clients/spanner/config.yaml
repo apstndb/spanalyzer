@@ -33,12 +33,12 @@ queries:
   sql: |
     SELECT Info, Status, History, Messages, Token, Payload,
            IF(Id = 1, INTERVAL 3 DAY, NULL) AS Span, MaybeToken, MaybePayload,
-           Kind, INTERVAL 3 DAY AS Term
+           Kind, INTERVAL 3 DAY AS Term, IFNULL(History, []) AS Past
     FROM Extended
   result:
     struct: TypedRow
     required:
-      fields: [Token, Payload, Kind, Term]
+      fields: [Token, Payload, Kind, Term, Past]
 writes:
 - name: Save
   catalog: app

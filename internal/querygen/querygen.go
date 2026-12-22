@@ -3378,7 +3378,11 @@ func applyRequiredFields(fields []goResultField, required []string, policy strin
 		if policy != "override" && policy != "strict" {
 			return nil, fmt.Errorf("unsupported required_policy %q", policy)
 		}
-		out[i].Nullable = false
+		// Repeated fields use Nullable for the elements. Requiring the
+		// array itself still permits NULL elements in a Spanner result.
+		if !out[i].Repeated {
+			out[i].Nullable = false
+		}
 		delete(requiredSet, key)
 	}
 	for name := range requiredSet {

@@ -159,6 +159,18 @@ pick up these checks. The generated query helpers allocate a fresh row for
 each result. Calling `Load` directly on an existing row leaves fields omitted
 by the current query untouched.
 
+Regenerate Spanner read DTOs and update consuming code if needed. `PROTO`
+values load as raw wire bytes (`[]byte`), and no generated Go protobuf types
+are needed. Nullable `ENUM` values load as `spanner.NullInt64`, while required
+`ENUM` values load as `int64`. `ARRAY` values preserve element nullability.
+Required `UUID` values load as `uuid.UUID` from `github.com/google/uuid`, and
+nullable `UUID` values load as `spanner.NullUUID`. `INTERVAL` values use
+`spanner.Interval` or `spanner.NullInterval` depending on nullability. For the
+Spanner target, `JSON` uses `spanner.NullJSON` even when marked required. JSON
+`null` is a valid value distinct from SQL `NULL`. Shared Spanner and BigQuery
+results use `NullValue[any]` for the JSON text. Existing write-only input
+types remain unchanged.
+
 `explain-plan` prints the resolved generation plan as YAML, JSON, or a human
 summary. It continues after individual query/write planning errors, retaining
 later result fields and reporting failures in `planning_errors`. Structured

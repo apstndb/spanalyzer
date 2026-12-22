@@ -3,6 +3,7 @@ package singers
 import (
 	"bytes"
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -31,12 +32,13 @@ func TestTypedRead(t *testing.T) {
 		{Name: "MaybePayload", Type: payload},
 		{Name: "Kind", Type: enum},
 		{Name: "Term", Type: &pb.Type{Code: pb.TypeCode_INTERVAL}},
+		{Name: "Past", Type: &pb.Type{Code: pb.TypeCode_ARRAY, ArrayElementType: enum}},
 	}
 	var values []*structpb.Value
 	for _, raw := range []any{
-		"CgF4", "1", []any{"0", nil, "1"}, []any{"CgF4", nil, ""}, id, doc, "P3D", id, doc, "1", "P3D",
-		nil, nil, nil, nil, id, "null", nil, nil, nil, "0", "P3D",
-		"", "0", []any{}, []any{}, id, doc, nil, nil, nil, "1", "P3D",
+		"CgF4", "1", []any{"0", nil, "1"}, []any{"CgF4", nil, ""}, id, doc, "P3D", id, doc, "1", "P3D", []any{"0", nil, "1"},
+		nil, nil, nil, nil, id, "null", nil, nil, nil, "0", "P3D", []any{},
+		"", "0", []any{}, []any{}, id, doc, nil, nil, nil, "1", "P3D", []any{},
 	} {
 		value, err := structpb.NewValue(raw)
 		if err != nil {
@@ -56,6 +58,9 @@ func TestTypedRead(t *testing.T) {
 		t.Fatalf("ReadTypesAll: %v, %v", rows, err)
 	}
 	first, nulls, empty := rows[0], rows[1], rows[2]
+	if !slices.Equal(first.History, first.Past) || nulls.Past == nil || len(nulls.Past) != 0 {
+		t.Fatalf("required ARRAY elements: %#v, %#v", first.Past, nulls.Past)
+	}
 	want := []byte{10, 1, 'x'}
 	if !bytes.Equal(first.Info, want) || !first.Status.Valid || first.Status.Int64 != 1 ||
 		len(first.History) != 3 || !first.History[0].Valid || first.History[0].Int64 != 0 || first.History[1].Valid ||
