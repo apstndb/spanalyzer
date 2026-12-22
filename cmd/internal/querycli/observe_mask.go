@@ -150,7 +150,14 @@ func projectScalars(plan *spannerpb.QueryPlan) map[int32]string {
 		d := "?"
 		switch n.DisplayName {
 		case "Reference":
-			if planVariable.MatchString(strings.TrimPrefix(original, "$")) {
+			// Sort keys can annotate the reference with one direction.
+			name := strings.TrimPrefix(original, "$")
+			if strings.HasSuffix(name, " (ASC)") {
+				name = strings.TrimSuffix(name, " (ASC)")
+			} else {
+				name = strings.TrimSuffix(name, " (DESC)")
+			}
+			if planVariable.MatchString(name) {
 				d = original
 			}
 		case "Function":
@@ -202,7 +209,7 @@ func projectPredicate(n *spannerpb.PlanNode, nodes map[int32]*spannerpb.PlanNode
 		}
 		return "?"
 	case 2:
-		for _, op := range []string{" = ", " != ", " < ", " <= ", " > ", " >= "} {
+		for _, op := range []string{" = ", " != ", " < ", " <= ", " > ", " >= ", " IN "} {
 			if original == "("+raw[0]+op+raw[1]+")" {
 				return "(" + masked[0] + op + masked[1] + ")"
 			}

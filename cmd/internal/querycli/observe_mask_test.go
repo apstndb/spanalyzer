@@ -203,3 +203,33 @@ func TestObservationCacheOnlyAndUnits(t *testing.T) {
 		}
 	}
 }
+
+func TestObservationPlanINAndOrder(t *testing.T) {
+	// Omni renders the whole right-hand side as one linked scalar. The
+	// display spelling differs between an array parameter and a constructor.
+	const data = `{"planNodes":[
+        {"kind":"SCALAR","displayName":"Function","childLinks":[{"childIndex":1},{"childIndex":2}],"shortRepresentation":{"description":"($K IN @_auto_p0_array_(array))"}},
+        {"index":1,"kind":"SCALAR","displayName":"Reference","shortRepresentation":{"description":"$K"}},
+        {"index":2,"kind":"SCALAR","displayName":"Parameter","shortRepresentation":{"description":"@_auto_p0_array_(array)"}},
+        {"index":3,"kind":"SCALAR","displayName":"Function","childLinks":[{"childIndex":1},{"childIndex":4}],"shortRepresentation":{"description":"($K IN ['Canary', 'Other'])"}},
+        {"index":4,"kind":"SCALAR","displayName":"Array Constructor","shortRepresentation":{"description":"['Canary', 'Other']"}},
+        {"index":5,"kind":"SCALAR","displayName":"Reference","shortRepresentation":{"description":"$sort_Seq (DESC)"}},
+        {"index":6,"kind":"SCALAR","displayName":"Reference","shortRepresentation":{"description":"$Seq'2 (ASC)"}},
+        {"index":7,"kind":"SCALAR","displayName":"Reference","shortRepresentation":{"description":"$Seq (DESC) Canary"}},
+        {"index":8,"kind":"SCALAR","displayName":"Reference","shortRepresentation":{"description":"$Seq (ASC) (DESC)"}}
+    ]}`
+	masked, err := maskProfile([]byte(data))
+	if err != nil || bytes.Contains(masked, []byte("Canary")) || bytes.Contains(masked, []byte("_auto_p")) {
+		t.Fatalf("mask: %s %v", masked, err)
+	}
+	stats, err := readStats(masked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []string{"($K IN ?)", "$K", "?", "($K IN ?)", "?", "$sort_Seq (DESC)", "$Seq'2 (ASC)", "?", "?"} {
+		got := stats.QueryPlan.PlanNodes[i].GetShortRepresentation().GetDescription()
+		if got != want {
+			t.Errorf("node %d: got %q, want %q", i, got, want)
+		}
+	}
+}
