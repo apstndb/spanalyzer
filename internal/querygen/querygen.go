@@ -2549,6 +2549,9 @@ func goResultFieldFromColumn(column *Column) (goResultField, error) {
 		return goResultField{}, err
 	}
 	field := gorow.FromSpanner(column.Name, typ)
+	// A write-only input can carry concrete proto values. A shared DTO
+	// gets its decoder requirements from the query in mergeGoResultField.
+	field.SpannerResult = false
 	// NOT NULL on an ARRAY constrains the array, not its elements.
 	// Scalar primary-key nullability follows NOT NULL, not key membership.
 	if !field.Repeated {
@@ -3375,7 +3378,11 @@ func applyRequiredFields(fields []goResultField, required []string, policy strin
 		if policy != "override" && policy != "strict" {
 			return nil, fmt.Errorf("unsupported required_policy %q", policy)
 		}
-		out[i].Nullable = false
+		// Repeated fields use Nullable for the elements. Requiring the
+		// array itself still permits NULL elements in a Spanner result.
+		if !out[i].Repeated {
+			out[i].Nullable = false
+		}
 		delete(requiredSet, key)
 	}
 	for name := range requiredSet {
@@ -3450,6 +3457,7 @@ func mergeGoResultField(existing, next goResultField) (goResultField, error) {
 		return goResultField{}, fmt.Errorf("field %s has conflicting types %s and %s", next.Name, fieldCompatibilityKey(existing), fieldCompatibilityKey(next))
 	}
 	merged := existing
+	merged.SpannerResult = existing.SpannerResult || next.SpannerResult
 	merged.Nullable = existing.Nullable || next.Nullable
 	if len(existing.Fields) > 0 || len(next.Fields) > 0 {
 		fields, err := mergeGoResultFields(existing.Fields, next.Fields)

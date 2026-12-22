@@ -46,11 +46,14 @@ func GenerateGoStructFromSpannerStructType(rowType *spannerpb.StructType, option
 }
 
 type Field struct {
-	Name     string
-	Kind     string
-	Repeated bool
-	Nullable bool // Element nullability when Repeated is true; field nullability otherwise.
-	Fields   []Field
+	// SpannerResult identifies fields that a shared DTO must be able to
+	// decode from a Spanner row, including fields inside ARRAY<STRUCT>.
+	SpannerResult bool
+	Name          string
+	Kind          string
+	Repeated      bool
+	Nullable      bool // Element nullability when Repeated is true; field nullability otherwise.
+	Fields        []Field
 }
 
 type generatedStruct struct {
@@ -100,7 +103,7 @@ func FromSpanner(name string, typ *spannerpb.Type) Field {
 	if typ == nil {
 		return Field{Name: name, Kind: "UNKNOWN", Nullable: true}
 	}
-	field := Field{Name: name, Nullable: true}
+	field := Field{Name: name, Nullable: true, SpannerResult: true}
 	switch typ.Code {
 	case spannerpb.TypeCode_BOOL:
 		field.Kind = "BOOL"
@@ -423,6 +426,16 @@ func (g *goStructGenerator) typeForClient(field Field, client, nestedName, origi
 }
 
 func (g *goStructGenerator) commonType(field Field) goType {
+	if field.SpannerResult {
+		switch field.Kind {
+		case "PROTO", "ENUM", "INTERVAL", "UUID":
+			return g.spannerType(field)
+		case "JSON":
+			// A bare *any cannot decode Spanner JSON. The shared loader
+			// accepts JSON text from either client, even for required fields.
+			return g.nullValue("any")
+		}
+	}
 	switch field.Kind {
 	case "BOOL", "BOOLEAN":
 		if !field.Nullable {
@@ -607,7 +620,8 @@ func (g *goStructGenerator) spannerType(field Field) goType {
 	case "NUMERIC", "BIGNUMERIC":
 		return g.imported("math/big", "*big.Rat")
 	case "JSON":
-		if field.Nullable {
+		// The client needs a typed destination even for required JSON.
+		if field.SpannerResult || field.Nullable {
 			return g.imported("cloud.google.com/go/spanner", "spanner.NullJSON")
 		}
 		return goType{Expr: "any"}
@@ -615,11 +629,33 @@ func (g *goStructGenerator) spannerType(field Field) goType {
 		if field.Nullable {
 			return g.imported("cloud.google.com/go/spanner", "spanner.NullUUID")
 		}
+		if field.SpannerResult {
+			return g.imported("github.com/google/uuid", "uuid.UUID")
+		}
 		return goType{Expr: "string"}
 	case "PROTO":
+		// ToStruct starts with a zero value. NullProtoMessage and
+		// NullProtoEnum need concrete objects before the client can decode.
+		if field.SpannerResult {
+			return goType{Expr: "[]byte"}
+		}
 		return g.imported("cloud.google.com/go/spanner", "spanner.NullProtoMessage")
 	case "ENUM":
-		return g.imported("cloud.google.com/go/spanner", "spanner.NullProtoEnum")
+		if !field.SpannerResult {
+			return g.imported("cloud.google.com/go/spanner", "spanner.NullProtoEnum")
+		}
+		if field.Nullable {
+			return g.imported("cloud.google.com/go/spanner", "spanner.NullInt64")
+		}
+		return goType{Expr: "int64"}
+	case "INTERVAL":
+		if !field.SpannerResult {
+			return goType{Expr: "any"}
+		}
+		if field.Nullable {
+			return g.imported("cloud.google.com/go/spanner", "spanner.NullInterval")
+		}
+		return g.imported("cloud.google.com/go/spanner", "spanner.Interval")
 	default:
 		return goType{Expr: "any"}
 	}

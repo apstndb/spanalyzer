@@ -16,7 +16,7 @@ func TestGeneratedClients(t *testing.T) {
 	if err := os.CopyFS(dir, os.DirFS("testdata/clients")); err != nil {
 		t.Fatal(err)
 	}
-	for _, client := range []string{"bigquery", "spanner"} {
+	for _, client := range []string{"bigquery", "spanner", "shared"} {
 		pkg := filepath.Join(dir, client)
 		path := filepath.Join(pkg, "config.yaml")
 		data, err := os.ReadFile(path)
@@ -27,7 +27,9 @@ func TestGeneratedClients(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", path, err)
 		}
-		code, err := GenerateQueryCode(config, pkg)
+		// Resolve schema inputs against the source fixture so it can reuse
+		// repository descriptor sets. Emit Go only in the temporary module.
+		code, err := GenerateQueryCode(config, filepath.Join("testdata", "clients", client))
 		if err != nil {
 			t.Fatalf("%s: %v", path, err)
 		}

@@ -1,0 +1,30 @@
+version: v1alpha
+go:
+  package: shared
+catalogs:
+- name: analytics
+  kind: bigquery
+  project: example-project
+- name: app
+  kind: spanner
+  ddl: ../spanner/schema.sql
+  proto_descriptors:
+  - ../../../../../testdata/protos/order_descriptors.pb
+  - ../../../../../testdata/protos/complex/complex_descriptors.pb
+queries:
+- name: Document
+  catalog: analytics
+  kind: sql
+  sql: SELECT JSON '{"name":"Maria"}' AS Payload
+  result:
+    struct: DocumentRow
+    required:
+      fields: [Payload]
+- name: ReadDocument
+  catalog: app
+  kind: sql
+  sql: SELECT Payload FROM Extended
+  result:
+    struct: DocumentRow
+    required:
+      fields: [Payload]

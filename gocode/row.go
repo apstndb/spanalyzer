@@ -21,8 +21,12 @@ type Options struct {
 // from a regular GoogleSQL result with a distinct name for every field.
 // Row rejects type annotations, including PostgreSQL annotations in
 // nested fields and array elements.
-// An array preserves the nullability of its elements. Metadata alone cannot
-// establish that a statement runs or a client can decode every value.
+// Metadata alone cannot establish nullability, whether a statement runs,
+// or whether a client can decode every value.
+//
+// The client can decode into zero-valued fields for PROTO ([]byte),
+// ENUM (spanner.NullInt64), and INTERVAL (spanner.NullInterval). Arrays
+// preserve nullable elements and distinguish nil from empty slices.
 //
 // Row never writes a file. It returns no source on invalid metadata or names.
 func Row(row *spannerpb.StructType, opts Options) ([]byte, error) {
@@ -97,7 +101,7 @@ func checkType(t *spannerpb.Type, visiting map[*spannerpb.StructType]bool) error
 		}
 	case spannerpb.TypeCode_BOOL, spannerpb.TypeCode_INT64, spannerpb.TypeCode_FLOAT32, spannerpb.TypeCode_FLOAT64,
 		spannerpb.TypeCode_TIMESTAMP, spannerpb.TypeCode_DATE, spannerpb.TypeCode_STRING, spannerpb.TypeCode_BYTES,
-		spannerpb.TypeCode_NUMERIC, spannerpb.TypeCode_JSON, spannerpb.TypeCode_UUID:
+		spannerpb.TypeCode_NUMERIC, spannerpb.TypeCode_JSON, spannerpb.TypeCode_UUID, spannerpb.TypeCode_INTERVAL:
 	default:
 		return fmt.Errorf("unsupported Spanner type %s", t.GetCode())
 	}
