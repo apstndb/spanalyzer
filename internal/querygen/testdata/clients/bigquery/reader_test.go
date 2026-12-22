@@ -25,15 +25,21 @@ func (queryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if err := json.NewDecoder(req.Body).Decode(&q); err != nil {
 		return nil, err
 	}
-	if q.Query != "SELECT 1 AS id" {
+	var name, value string
+	switch q.Query {
+	case "SELECT 1 AS id":
+		name, value = "id", "1"
+	case "SELECT 2 AS ID":
+		name, value = "ID", "2"
+	default:
 		return nil, fmt.Errorf("unexpected query %q", q.Query)
 	}
-	body := `{
+	body := fmt.Sprintf(`{
 		"jobComplete": true, "totalRows": "1",
 		"jobReference": {"projectId":"example-project","jobId":"fixture","location":"US"},
-		"schema": {"fields":[{"name":"id","type":"INTEGER","mode":"NULLABLE"}]},
-		"rows": [{"f":[{"v":"1"}]}]
-	}`
+		"schema": {"fields":[{"name":%q,"type":"INTEGER","mode":"NULLABLE"}]},
+		"rows": [{"f":[{"v":%q}]}]
+	}`, name, value)
 	return &http.Response{
 		StatusCode: http.StatusOK, Request: req,
 		Header: http.Header{"Content-Type": {"application/json"}},
@@ -54,5 +60,34 @@ func TestReadAll(t *testing.T) {
 	}
 	if id := rows[0].Id; !id.Valid || id.Value != 1 {
 		t.Fatalf("id = %+v, want 1", id)
+	}
+	rows, err = SecondAll(t.Context(), client)
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("SecondAll: rows=%v err=%v", rows, err)
+	}
+	if id := rows[0].Id; !id.Valid || id.Value != 2 {
+		t.Fatalf("ID = %+v, want 2", id)
+	}
+}
+
+func TestLoadSharedRecord(t *testing.T) {
+	var row Record
+	for i, name := range []string{"id", "ID"} {
+		value := int64(i + 1)
+		if err := row.Load([]bigquery.Value{value}, bigquery.Schema{{Name: name}}); err != nil {
+			t.Fatal(err)
+		}
+		if !row.Id.Valid || row.Id.Value != value {
+			t.Fatalf("%q: got %+v, want %d", name, row.Id, value)
+		}
+	}
+}
+
+func TestLoadRejectsUnexpectedSchema(t *testing.T) {
+	for _, schema := range []bigquery.Schema{{{Name: "other"}}, {{Name: "id"}, {Name: "ID"}}, {nil}} {
+		var row Record
+		if err := row.Load(make([]bigquery.Value, len(schema)), schema); err == nil {
+			t.Errorf("Load accepted %v", schema)
+		}
 	}
 }
