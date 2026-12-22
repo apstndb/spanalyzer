@@ -14,24 +14,40 @@ type BackingIndexPrediction struct {
 	Unresolved []UnresolvedBackingIndex `json:"unresolved,omitempty" yaml:"unresolved,omitempty"`
 }
 
+// ForeignKeyRef locates an FK in the final schema, including an unnamed one.
+// ForeignKeyIndex is zero-based in the declaring table's ForeignKeys slice.
+// The reference is local to this schema revision. DROP CONSTRAINT can change
+// later positions. The declaring table is always the child, even for an
+// index on the parent.
+type ForeignKeyRef struct {
+	DeclaringTable  string `json:"declaring_table" yaml:"declaring_table"`
+	ForeignKeyIndex int    `json:"foreign_key_index" yaml:"foreign_key_index"`
+	Side            string `json:"side" yaml:"side"`
+	Constraint      string `json:"constraint,omitempty" yaml:"constraint,omitempty"`
+}
+
 // PredictedBackingIndex has no physical name. Keys are in ascending index
 // order. Implicit lists the remaining base primary key columns separately.
-// Constraints contains selectors for named FKs that can share this layout.
+// Sources includes all FKs that share this layout. Unique identifies the
+// referenced side. Constraints contains only the named selectors, so its
+// positions need not correspond to Sources.
 type PredictedBackingIndex struct {
-	Table        string   `json:"table" yaml:"table"`
-	Keys         []string `json:"keys" yaml:"keys"`
-	Implicit     []string `json:"implicit,omitempty" yaml:"implicit,omitempty"`
-	Unique       bool     `json:"unique" yaml:"unique"`
-	NullFiltered bool     `json:"null_filtered" yaml:"null_filtered"`
-	Constraints  []string `json:"inferred_constraint_selectors,omitempty" yaml:"inferred_constraint_selectors,omitempty"`
+	Table        string          `json:"table" yaml:"table"`
+	Keys         []string        `json:"keys" yaml:"keys"`
+	Implicit     []string        `json:"implicit,omitempty" yaml:"implicit,omitempty"`
+	Unique       bool            `json:"unique" yaml:"unique"`
+	NullFiltered bool            `json:"null_filtered" yaml:"null_filtered"`
+	Constraints  []string        `json:"inferred_constraint_selectors,omitempty" yaml:"inferred_constraint_selectors,omitempty"`
+	Sources      []ForeignKeyRef `json:"sources" yaml:"sources"`
 }
 
 // UnresolvedBackingIndex records why one side of a foreign key was withheld.
 type UnresolvedBackingIndex struct {
-	Table      string `json:"table" yaml:"table"`
-	Constraint string `json:"constraint,omitempty" yaml:"constraint,omitempty"`
-	Side       string `json:"side" yaml:"side"`
-	Reason     string `json:"reason" yaml:"reason"`
+	Table      string        `json:"table" yaml:"table"`
+	Constraint string        `json:"constraint,omitempty" yaml:"constraint,omitempty"`
+	Side       string        `json:"side" yaml:"side"`
+	Reason     string        `json:"reason" yaml:"reason"`
+	Source     ForeignKeyRef `json:"source" yaml:"source"`
 }
 
 // PredictBackingIndexes returns a detached, experimental forecast from the
@@ -50,6 +66,7 @@ func (a *Analyzer) PredictBackingIndexes() BackingIndexPrediction {
 		idx.Keys = slices.Clone(idx.Keys)
 		idx.Implicit = slices.Clone(idx.Implicit)
 		idx.Constraints = slices.Clone(idx.Constraints)
+		idx.Sources = slices.Clone(idx.Sources)
 	}
 	p.Unresolved = slices.Clone(p.Unresolved)
 	return p
@@ -140,17 +157,29 @@ func hasDescendingKey(keys []*catalogmodel.KeyPart) bool {
 	return slices.ContainsFunc(keys, func(k *catalogmodel.KeyPart) bool { return k.Desc })
 }
 
+func (fk mutationCountForeignKey) ref(referenced bool) ForeignKeyRef {
+	return ForeignKeyRef{
+		DeclaringTable: fk.Table, ForeignKeyIndex: fk.Position,
+		Side: fkSideName(referenced), Constraint: fk.Name,
+	}
+}
+
+func (idx *PredictedBackingIndex) addSource(fk mutationCountForeignKey) {
+	src := fk.ref(idx.Unique)
+	idx.Sources = append(idx.Sources, src)
+	if src.Constraint != "" {
+		idx.Constraints = append(idx.Constraints, src.Constraint+":"+src.Side)
+	}
+}
+
 func (p *BackingIndexPrediction) add(fk mutationCountForeignKey, side fkColumns, keys []string, unique bool) {
-	selector := fk.Name + ":" + fkSideName(unique)
 	table := side.table.Name.String()
 	// Only service-managed indexes can be shared. A declared user index
 	// with identical keys remains a separate, additional index.
 	for i := range p.Indexes {
 		idx := &p.Indexes[i]
 		if idx.Table == table && idx.Unique == unique && idx.NullFiltered == side.nullable && slices.Equal(idx.Keys, keys) {
-			if fk.Name != "<unnamed>" {
-				idx.Constraints = append(idx.Constraints, selector)
-			}
+			idx.addSource(fk)
 			return
 		}
 	}
@@ -160,9 +189,7 @@ func (p *BackingIndexPrediction) add(fk mutationCountForeignKey, side fkColumns,
 			idx.Implicit = append(idx.Implicit, pk.Name)
 		}
 	}
-	if fk.Name != "<unnamed>" {
-		idx.Constraints = []string{selector}
-	}
+	idx.addSource(fk)
 	p.Indexes = append(p.Indexes, idx)
 }
 
@@ -171,11 +198,10 @@ func (p *BackingIndexPrediction) unresolved(fk mutationCountForeignKey, referenc
 	if referenced {
 		table = fk.Referenced
 	}
-	u := UnresolvedBackingIndex{Table: table, Side: fkSideName(referenced), Reason: reason}
-	if fk.Name != "<unnamed>" {
-		u.Constraint = fk.Name
-	}
-	p.Unresolved = append(p.Unresolved, u)
+	src := fk.ref(referenced)
+	p.Unresolved = append(p.Unresolved, UnresolvedBackingIndex{
+		Table: table, Side: src.Side, Constraint: src.Constraint, Reason: reason, Source: src,
+	})
 }
 
 func fkSideName(referenced bool) string {

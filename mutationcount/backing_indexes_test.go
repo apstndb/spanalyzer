@@ -30,6 +30,10 @@ ALTER TABLE covered ADD CONSTRAINT fk_covered FOREIGN KEY(owner) REFERENCES p(id
 ALTER TABLE cc ADD CONSTRAINT fk_rev FOREIGN KEY(x,y) REFERENCES pa(b,a);
 ALTER TABLE cc ADD CONSTRAINT fk_fwd FOREIGN KEY(x,y) REFERENCES pb(a,b);`
 
+func fkRef(table string, index int, side, name string) ForeignKeyRef {
+	return ForeignKeyRef{DeclaringTable: table, ForeignKeyIndex: index, Side: side, Constraint: name}
+}
+
 func TestPredictBackingIndexesRetainedLayouts(t *testing.T) {
 	s, err := ddl.Parse("fixture.sql", backingFixture)
 	if err != nil {
@@ -44,13 +48,20 @@ func TestPredictBackingIndexesRetainedLayouts(t *testing.T) {
 	}
 	p := a.PredictBackingIndexes()
 	want := []PredictedBackingIndex{
-		{Table: "p", Keys: []string{"code"}, Implicit: []string{"id"}, Unique: true, NullFiltered: true, Constraints: []string{"fk_p:referenced"}},
-		{Table: "c", Keys: []string{"code"}, Implicit: []string{"id"}, NullFiltered: true, Constraints: []string{"fk_p:referencing", "fk_q:referencing"}},
-		{Table: "q", Keys: []string{"code"}, Implicit: []string{"id"}, Unique: true, NullFiltered: true, Constraints: []string{"fk_q:referenced"}},
-		{Table: "pa", Keys: []string{"a", "b"}, Implicit: []string{"id"}, Unique: true, NullFiltered: true, Constraints: []string{"fk_rev:referenced"}},
-		{Table: "cc", Keys: []string{"y", "x"}, Implicit: []string{"id"}, NullFiltered: true, Constraints: []string{"fk_rev:referencing"}},
-		{Table: "pb", Keys: []string{"a", "b"}, Implicit: []string{"id"}, Unique: true, NullFiltered: true, Constraints: []string{"fk_fwd:referenced"}},
-		{Table: "cc", Keys: []string{"x", "y"}, Implicit: []string{"id"}, NullFiltered: true, Constraints: []string{"fk_fwd:referencing"}},
+		{Table: "p", Keys: []string{"code"}, Implicit: []string{"id"}, Unique: true, NullFiltered: true, Constraints: []string{"fk_p:referenced"},
+			Sources: []ForeignKeyRef{fkRef("c", 0, "referenced", "fk_p")}},
+		{Table: "c", Keys: []string{"code"}, Implicit: []string{"id"}, NullFiltered: true, Constraints: []string{"fk_p:referencing", "fk_q:referencing"},
+			Sources: []ForeignKeyRef{fkRef("c", 0, "referencing", "fk_p"), fkRef("c", 1, "referencing", "fk_q")}},
+		{Table: "q", Keys: []string{"code"}, Implicit: []string{"id"}, Unique: true, NullFiltered: true, Constraints: []string{"fk_q:referenced"},
+			Sources: []ForeignKeyRef{fkRef("c", 1, "referenced", "fk_q")}},
+		{Table: "pa", Keys: []string{"a", "b"}, Implicit: []string{"id"}, Unique: true, NullFiltered: true, Constraints: []string{"fk_rev:referenced"},
+			Sources: []ForeignKeyRef{fkRef("cc", 0, "referenced", "fk_rev")}},
+		{Table: "cc", Keys: []string{"y", "x"}, Implicit: []string{"id"}, NullFiltered: true, Constraints: []string{"fk_rev:referencing"},
+			Sources: []ForeignKeyRef{fkRef("cc", 0, "referencing", "fk_rev")}},
+		{Table: "pb", Keys: []string{"a", "b"}, Implicit: []string{"id"}, Unique: true, NullFiltered: true, Constraints: []string{"fk_fwd:referenced"},
+			Sources: []ForeignKeyRef{fkRef("cc", 1, "referenced", "fk_fwd")}},
+		{Table: "cc", Keys: []string{"x", "y"}, Implicit: []string{"id"}, NullFiltered: true, Constraints: []string{"fk_fwd:referencing"},
+			Sources: []ForeignKeyRef{fkRef("cc", 1, "referencing", "fk_fwd")}},
 	}
 	if len(p.Unresolved) != 0 || !reflect.DeepEqual(p.Indexes, want) {
 		t.Fatalf("layouts = %+v, want %+v", p, want)
@@ -58,6 +69,7 @@ func TestPredictBackingIndexesRetainedLayouts(t *testing.T) {
 	p.Indexes[0].Keys[0] = "changed"
 	p.Indexes[0].Implicit[0] = "changed"
 	p.Indexes[0].Constraints[0] = "changed"
+	p.Indexes[0].Sources[0].DeclaringTable = "changed"
 	p.Indexes[1].Table = "changed"
 	if !reflect.DeepEqual(a.PredictBackingIndexes().Indexes, want) {
 		t.Fatal("returned predictions alias analyzer state")
@@ -104,8 +116,10 @@ CREATE TABLE NS.C(Id INT64 NOT NULL, X INT64 NOT NULL, Y INT64 NOT NULL, Z INT64
   FOREIGN KEY(X,Y,Z) REFERENCES NS.P(C,A,D)) PRIMARY KEY(X,Id);`
 	p := mutationTestAnalyzer(t, ddlText).PredictBackingIndexes()
 	want := []PredictedBackingIndex{
-		{Table: "NS.P", Keys: []string{"A", "D", "C"}, Implicit: []string{"B"}, Unique: true, NullFiltered: true},
-		{Table: "NS.C", Keys: []string{"Y", "Z", "X"}, Implicit: []string{"Id"}},
+		{Table: "NS.P", Keys: []string{"A", "D", "C"}, Implicit: []string{"B"}, Unique: true, NullFiltered: true,
+			Sources: []ForeignKeyRef{fkRef("NS.C", 0, "referenced", "")}},
+		{Table: "NS.C", Keys: []string{"Y", "Z", "X"}, Implicit: []string{"Id"},
+			Sources: []ForeignKeyRef{fkRef("NS.C", 0, "referencing", "")}},
 	}
 	if len(p.Unresolved) != 0 || !reflect.DeepEqual(p.Indexes, want) {
 		t.Fatalf("got %+v, want %+v", p, want)
@@ -122,7 +136,7 @@ CREATE TABLE T(CA INT64 NOT NULL, CB INT64 NOT NULL, CC INT64 NOT NULL,
 	for _, order := range []string{"CC,CA,CB", "CB,CC,CA"} {
 		a := mutationTestAnalyzer(t, fmt.Sprintf(tmpl, "B,C,A", order))
 		p := a.PredictBackingIndexes()
-		want := UnresolvedBackingIndex{Table: "T", Constraint: "F", Side: "referencing", Reason: "cyclic_pk_permutation"}
+		want := UnresolvedBackingIndex{Table: "T", Constraint: "F", Side: "referencing", Reason: "cyclic_pk_permutation", Source: fkRef("T", 0, "referencing", "F")}
 		if len(p.Indexes) != 0 || !slices.Equal(p.Unresolved, []UnresolvedBackingIndex{want}) {
 			t.Fatalf("PK %s: %+v", order, p)
 		}
@@ -198,7 +212,7 @@ CREATE TABLE C(Id INT64 NOT NULL, Kid INT64, CONSTRAINT F FOREIGN KEY(Kid) REFER
 		if tc.table != "" {
 			want = []PredictedBackingIndex{{
 				Table: tc.table, Keys: []string{"Kid"}, Implicit: []string{"Id"},
-				NullFiltered: true, Constraints: []string{"F:referencing"},
+				NullFiltered: true, Constraints: []string{"F:referencing"}, Sources: []ForeignKeyRef{fkRef(tc.table, 0, "referencing", "F")},
 			}}
 		}
 		if len(got.Unresolved) != 0 || !reflect.DeepEqual(got.Indexes, want) {
@@ -266,6 +280,94 @@ CREATE TABLE C(Id INT64 NOT NULL, X INT64 NOT NULL, CONSTRAINT F FOREIGN KEY(X) 
 			if side.Side != tc.unresolved[i] || side.Reason != "descending_primary_key" || side.Constraint != "F" {
 				t.Errorf("for %s got %+v", ddl, side)
 			}
+		}
+	}
+}
+
+func TestForeignKeyRefsInFinalCatalog(t *testing.T) {
+	const ddlText = `CREATE TABLE P(Id INT64, V INT64) PRIMARY KEY(Id);
+CREATE TABLE Q(Id INT64, V INT64) PRIMARY KEY(Id);
+CREATE TABLE R(Id INT64) PRIMARY KEY(Id);
+CREATE TABLE C(Id INT64, X INT64, Y INT64,
+  CONSTRAINT Removed FOREIGN KEY(Y) REFERENCES R(Id),
+  FOREIGN KEY(X) REFERENCES P(V),
+  CONSTRAINT Middle FOREIGN KEY(X) REFERENCES R(Id),
+  FOREIGN KEY(X) REFERENCES Q(V)) PRIMARY KEY(Id);
+ALTER TABLE C DROP CONSTRAINT Removed;
+ALTER TABLE C RENAME TO Child;`
+	a := mutationTestAnalyzer(t, ddlText)
+	p := a.PredictBackingIndexes()
+	want := map[string][]ForeignKeyRef{
+		"P":     {fkRef("Child", 0, "referenced", "")},
+		"Q":     {fkRef("Child", 2, "referenced", "")},
+		"Child": {fkRef("Child", 0, "referencing", ""), fkRef("Child", 1, "referencing", "Middle"), fkRef("Child", 2, "referencing", "")},
+	}
+	if len(p.Indexes) != len(want) || len(p.Unresolved) != 0 {
+		t.Fatalf("unexpected prediction %+v", p)
+	}
+	for _, idx := range p.Indexes {
+		if !slices.Equal(idx.Sources, want[idx.Table]) {
+			t.Errorf("unexpected sources for %s: %+v", idx.Table, idx.Sources)
+		}
+		if idx.Table == "Child" && !slices.Equal(idx.Constraints, []string{"Middle:referencing"}) {
+			t.Errorf("unexpected selectors %+v", idx)
+		}
+	}
+	data, err := json.Marshal(p)
+	if err != nil || !strings.Contains(string(data), `"declaring_table":"Child","foreign_key_index":0`) || strings.Contains(string(data), "unnamed") {
+		t.Fatalf("missing position or invented name: %s %v", data, err)
+	}
+	p.Indexes[1].Sources[1].Constraint = "overwritten"
+	if !slices.Equal(a.PredictBackingIndexes().Indexes[1].Sources, want["Child"]) {
+		t.Fatal("shared sources alias analyzer state")
+	}
+}
+
+func TestUnresolvedForeignKeyRefs(t *testing.T) {
+	const ddlText = `CREATE TABLE T(Id INT64 NOT NULL, A INT64, B INT64, C INT64,
+ FOREIGN KEY(A) REFERENCES T(Id),
+ FOREIGN KEY(B) REFERENCES T(Id),
+ FOREIGN KEY(C) REFERENCES T(Id)) PRIMARY KEY(Id DESC);`
+	got := mutationTestAnalyzer(t, ddlText).PredictBackingIndexes()
+	if len(got.Unresolved) != 6 || len(got.Indexes) != 0 {
+		t.Fatalf("unexpected prediction %+v", got)
+	}
+	for i, u := range got.Unresolved {
+		side := []string{"referenced", "referencing"}[i%2]
+		if u.Source != fkRef("T", i/2, side, "") || u.Side != side || u.Reason != "descending_primary_key" {
+			t.Errorf("entry %d: %+v", i, u)
+		}
+	}
+}
+
+func TestSharedReferencedSourcesAcrossTables(t *testing.T) {
+	const ddlText = `CREATE TABLE P(Id INT64, V INT64) PRIMARY KEY(Id);
+CREATE TABLE Z(Id INT64, X INT64, FOREIGN KEY(X) REFERENCES P(V)) PRIMARY KEY(Id);
+CREATE TABLE A(Id INT64, X INT64, CONSTRAINT F FOREIGN KEY(X) REFERENCES P(V) NOT ENFORCED) PRIMARY KEY(Id);`
+	p := mutationTestAnalyzer(t, ddlText).PredictBackingIndexes()
+	want := []ForeignKeyRef{fkRef("A", 0, "referenced", "F"), fkRef("Z", 0, "referenced", "")}
+	if len(p.Indexes) != 2 || !slices.Equal(p.Indexes[0].Sources, want) || !slices.Equal(p.Indexes[0].Constraints, []string{"F:referenced"}) {
+		t.Fatalf("unexpected sources %+v", p)
+	}
+}
+
+func TestForeignKeyRefsInMutationReport(t *testing.T) {
+	const schema = `CREATE TABLE ParentT(Id INT64 NOT NULL) PRIMARY KEY(Id);
+CREATE TABLE ChildT(Id INT64 NOT NULL, X INT64, Y INT64,
+ FOREIGN KEY(X) REFERENCES ParentT(Id),
+ FOREIGN KEY(Y) REFERENCES ParentT(Id)) PRIMARY KEY(Id DESC);`
+	a := mutationTestAnalyzer(t, schema)
+	report, err := a.AnalyzeDML([]string{"INSERT INTO ChildT(Id,X,Y) VALUES(1,2,3)"}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	prediction := report.BackingIndexPrediction
+	if prediction == nil || len(prediction.Unresolved) != 2 {
+		t.Fatalf("missing unresolved sides: %+v", prediction)
+	}
+	for i, u := range prediction.Unresolved {
+		if u.Source != fkRef("ChildT", i, "referencing", "") {
+			t.Errorf("entry %d: %+v", i, u)
 		}
 	}
 }

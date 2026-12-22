@@ -253,7 +253,11 @@ func estimateMutationCount(s *mutationCountSchemaModel, op mutationCountOperatio
 			for _, f := range s.ForeignKeys {
 				if deletedTables[strings.ToLower(f.Referenced)] && (strings.Contains(f.DeleteAction, "CASCADE") || strings.Contains(f.DeleteAction, "SET NULL")) {
 					r.Count = mutationAdd(r.Count, mutationUncertain(0, nil))
-					r.Reasons = append(r.Reasons, "foreign_key_delete_action:"+f.Name)
+					name := f.Name
+					if name == "" {
+						name = "<unnamed>"
+					}
+					r.Reasons = append(r.Reasons, "foreign_key_delete_action:"+name)
 				}
 			}
 		} else {

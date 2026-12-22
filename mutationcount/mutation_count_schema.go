@@ -54,7 +54,8 @@ type Index struct {
 	Origin           string   `json:"origin" yaml:"origin"`
 }
 type mutationCountForeignKey struct {
-	Table string
+	Table    string
+	Position int
 	catalogmodel.ForeignKey
 }
 
@@ -190,11 +191,8 @@ func modelFromCatalog(c *catalogmodel.Catalog, ddl, adapted string, queues map[t
 			s.Tables[key].Parent = placement.Parent
 			s.Tables[key].Cascade = placement.Enforced && placement.DeleteAction == string(ast.OnDeleteCascade)
 		}
-		for _, fk := range t.ForeignKeys {
-			if fk.Name == "" {
-				fk.Name = "<unnamed>"
-			}
-			s.ForeignKeys = append(s.ForeignKeys, mutationCountForeignKey{Table: name, ForeignKey: fk})
+		for pos, fk := range t.ForeignKeys {
+			s.ForeignKeys = append(s.ForeignKeys, mutationCountForeignKey{Table: name, Position: pos, ForeignKey: fk})
 		}
 	}
 	for _, idx := range c.Indexes {
