@@ -228,7 +228,7 @@ func statRow(row *spanner.Row) (observedStats, bool, error) {
 	if !sql.Valid || len(sql.StringVal) > maxTextBytes {
 		return item, true, nil
 	}
-	text := maskText(sql.StringVal, false)
+	text := maskText(sql.StringVal)
 	text.Incomplete = text.Incomplete || item.Truncated
 	item.SQL = &text
 	return item, text.Incomplete, nil

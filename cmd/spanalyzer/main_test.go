@@ -55,6 +55,11 @@ func TestObserveOffline(t *testing.T) {
 	if code != 0 || diag != "" || !strings.Contains(out, "LogsByNote") {
 		t.Fatalf("mask profile: %d %s %s", code, out, diag)
 	}
+	for _, field := range []string{`"unit":"msecs"`, `"unit":"rows"`, `IS_NOT_DISTINCT_FROM($Note, ?)`} {
+		if !strings.Contains(out, field) {
+			t.Errorf("missing %s from projected profile", field)
+		}
+	}
 	for _, field := range []string{"SELECT ", "bindings", "query_text", "auto_parameters", "request_tag", "result_set"} {
 		if strings.Contains(out, field) {
 			t.Errorf("unexpected %s in projected profile", field)
@@ -151,5 +156,27 @@ func TestPlanInspectScanMetadata(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestObservePreservesBatchedSeek(t *testing.T) {
+	data, err := os.ReadFile("testdata/plan_fixtures/managed_dca_v9.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fixture struct{ Plan json.RawMessage }
+	if err := json.Unmarshal(data, &fixture); err != nil {
+		t.Fatal(err)
+	}
+	raw := string(fixture.Plan)
+	code, masked, diag := invoke(raw, "observe", "mask", "--format", "profile", "--input", "-")
+	if code != 0 || diag != "" || !strings.Contains(masked, `"variable":"FirstName'2"`) {
+		t.Errorf("masked plan lost its primed binding: code=%d, %s", code, diag)
+	}
+	for _, input := range []string{raw, masked} {
+		code, out, diag := invoke(input, "plan", "inspect", "--input", "-")
+		if code != 0 || diag != "" || !strings.Contains(out, `"expression":"($SingerId_1 = $batched_SingerId')"`) || !strings.Contains(out, `"kind":"equality"`) {
+			t.Errorf("batched equality not recovered: code=%d, %s", code, diag)
+		}
 	}
 }

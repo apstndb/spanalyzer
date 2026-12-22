@@ -34,8 +34,9 @@ type observationReader struct {
 
 func openObservation(ctx context.Context, database, role string) (observationReader, error) {
 	client, err := spanner.NewClientWithConfig(ctx, database, spanner.ClientConfig{
-		DatabaseRole: role,
-		QueryOptions: spanner.QueryOptions{Priority: spannerpb.RequestOptions_PRIORITY_LOW},
+		DatabaseRole:         role,
+		DisableNativeMetrics: true,
+		QueryOptions:         spanner.QueryOptions{Priority: spannerpb.RequestOptions_PRIORITY_LOW},
 	})
 	if err != nil {
 		return observationReader{}, err
@@ -72,7 +73,7 @@ func runObserve(action string, args []string, in io.Reader, out, diag io.Writer,
 	switch action {
 	case "mask":
 		fs.StringVar(&input, "input", "", "local GoogleSQL or JSON file, or - for stdin")
-		fs.StringVar(&format, "format", "sql", "sql (GoogleSQL only) or profile (Spanner plan or profile JSON)")
+		fs.StringVar(&format, "format", "sql", "sql (GoogleSQL only; other dialects can expose literals) or profile (Spanner plan or profile JSON)")
 	case "plan":
 		fs.StringVar(&input, "input", "", "local JSON with sql and typed bindings, or - for stdin (SELECT PLAN only)")
 	case "capture":
@@ -128,7 +129,7 @@ func runObserve(action string, args []string, in io.Reader, out, diag io.Writer,
 		}
 		if action == "mask" {
 			if format == "sql" {
-				return emit(maskText(string(data), false))
+				return emit(maskText(string(data)))
 			}
 			result, err := maskProfile(data)
 			if err != nil {

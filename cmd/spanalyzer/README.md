@@ -1069,11 +1069,14 @@ authorized database. Set `DB` to `projects/P/instances/I/databases/D`. Check
 command-line arguments. Both live commands accept `--database-role ROLE`.
 The first read in a low-priority read-only transaction checks
 `INFORMATION_SCHEMA.DATABASE_OPTIONS` for GoogleSQL. The command gives the
-connection and reads a shared 60-second deadline.
+connection and reads a shared 60-second deadline. Native Cloud Monitoring
+export is disabled for this client. The official Emulator is unsupported for
+capture because the required system views and columns can be missing.
 
 Review masked files locally before sharing. Server-side records may contain
 sensitive literals. Identifiers, timings and fingerprints can remain in the
-output. Treat masked SQL as display text.
+output. Treat masked SQL as display text. Offline inputs must be GoogleSQL.
+Different quoting rules in other dialects can expose literals.
 
 ### Offline masking
 
@@ -1089,8 +1092,10 @@ literals and quoted identifiers, and stops at the first lexical fault, returning
 `text` and `incomplete` without full parse checking. `--format profile` takes plan
 or stats JSON (including decoded `QUERY_PROFILE`), keeping topology, simple
 identifiers, masked predicates, and selected metrics while omitting raw SQL, rows,
-bindings, advice, and arbitrary metadata. Unknown labels or omissions affect
-inspection.
+bindings, advice, and arbitrary metadata. Known predicates are rebuilt from
+linked scalar nodes. Unrecognized descriptions become `?` and may lose their
+classification during inspection. Check the `unit` field on execution metrics
+before comparing numeric values.
 
 ### Bounded capture
 
@@ -1125,7 +1130,8 @@ rank by estimated total CPU and profiles by latency. `--limit` applies to each
   missing or oversized text. Check `sql.incomplete` and `omitted` even under
   `limited`. Caps are 64 KiB per SQL text, 1 MiB per profile, 10,000 index
   columns and about 8 MiB of rows per section.
-- `limited` means a row or section byte cap cut the result short.
+- `limited` means a row or section byte cap cut the result short. The newest
+  bucket alone can fill the limit and leave older buckets unseen.
   `denied` or `error` discards that section's rows and exits 1 while preserving
   available sections. A failed dialect check writes no snapshot. Check
   `spanner_sys_reader` for fine-grained access without escalating privileges.
