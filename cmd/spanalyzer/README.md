@@ -149,6 +149,16 @@ Spanner mutations and DML statements. The explicit
 `emit.*.query_methods` config flags are reserved for a future richer method
 surface and are rejected in v1alpha.
 
+For the shared Go target, the generated `Load` method matches aliases
+case-insensitively at every level, just like the schema merger. Aliases such
+as `id` and `ID` across queries share one field. A query may select a subset
+of a merged result. Unknown fields, duplicate field names (including aliases
+that differ only in case), and nil schema entries return an error.
+Use explicit `AS` aliases for expressions. Regenerate existing packages to
+pick up these checks. The generated query helpers allocate a fresh row for
+each result. Calling `Load` directly on an existing row leaves fields omitted
+by the current query untouched.
+
 `explain-plan` prints the resolved generation plan as YAML, JSON, or a human
 summary. It continues after individual query/write planning errors, retaining
 later result fields and reporting failures in `planning_errors`. Structured

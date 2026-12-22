@@ -19,6 +19,15 @@ var generatedClientGoMod string
 //go:embed testdata/spannerclient.sum
 var generatedClientGoSum string
 
+func TestBothTargetRejectsAmbiguousLoadFields(t *testing.T) {
+	_, err := gorow.Generate([]goResultField{
+		{Name: "id", Kind: "INT64"}, {Name: "ID", Kind: "INT64"},
+	}, GoStructOptions{PackageName: "result", StructName: "Row", Target: GoStructTargetBoth})
+	if err == nil || !strings.Contains(err.Error(), `ambiguous BigQuery fields "id" and "ID"`) {
+		t.Fatalf("Generate error = %v", err)
+	}
+}
+
 func TestGeneratedTagsPreserveColumnNames(t *testing.T) {
 	names := []string{"ordinary", "quote\"name", "slash\\name", "tick`name", "line\nname", "carriage\rname", "tab\tname"}
 	fields := make([]goResultField, len(names))
@@ -660,7 +669,7 @@ import (
 func TestLoadStructArray(t *testing.T) {
 	var dst Row
 	values := []bigquery.Value{[]bigquery.Value{[]bigquery.Value{int64(7)}, nil}}
-	schema := bigquery.Schema{{Name: "records", Schema: bigquery.Schema{{Name: "id"}}}}
+	schema := bigquery.Schema{{Name: "RECORDS", Schema: bigquery.Schema{{Name: "ID"}}}}
 	if err := dst.Load(values, schema); err != nil {
 		t.Fatal(err)
 	}

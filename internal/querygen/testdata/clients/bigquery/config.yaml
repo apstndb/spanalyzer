@@ -12,3 +12,9 @@ queries:
   sql: SELECT 1 AS id
   result:
     struct: Record
+- name: Second
+  catalog: warehouse
+  kind: sql
+  sql: SELECT 2 AS ID
+  result:
+    struct: Record

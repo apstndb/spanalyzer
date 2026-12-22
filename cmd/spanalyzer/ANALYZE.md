@@ -369,13 +369,6 @@ go run ./cmd/spanner-analyzer \
 Output excerpt:
 
 ```go
-package main
-
-import (
-	"cloud.google.com/go/bigquery"
-	"fmt"
-)
-
 type QueryRow struct {
 	N NullValue[int64] `bigquery:"n" spanner:"n"`
 }
@@ -384,12 +377,23 @@ func (r *QueryRow) Load(values []bigquery.Value, schema bigquery.Schema) error {
 	if len(values) != len(schema) {
 		return fmt.Errorf("bigquery row has %d values for %d schema fields", len(values), len(schema))
 	}
+	seen := make(map[string]bool, len(schema))
 	for i, field := range schema {
-		switch field.Name {
+		if field == nil {
+			return fmt.Errorf("bigquery schema field %d is nil", i)
+		}
+		name := strings.ToLower(field.Name)
+		if seen[name] {
+			return fmt.Errorf("duplicate bigquery field %q", field.Name)
+		}
+		seen[name] = true
+		switch name {
 		case "n":
 			if err := r.N.LoadBigQuery(values[i]); err != nil {
 				return fmt.Errorf("n: %w", err)
 			}
+		default:
+			return fmt.Errorf("unknown bigquery field %q", field.Name)
 		}
 	}
 	return nil
@@ -398,34 +402,6 @@ func (r *QueryRow) Load(values []bigquery.Value, schema bigquery.Schema) error {
 type NullValue[T any] struct {
 	Value T
 	Valid bool
-}
-
-func (n NullValue[T]) IsNull() bool {
-	return !n.Valid
-}
-
-func (n *NullValue[T]) LoadBigQuery(value bigquery.Value) error {
-	return n.set(value)
-}
-
-func (n *NullValue[T]) DecodeSpanner(input interface{}) error {
-	return n.set(input)
-}
-
-func (n *NullValue[T]) set(value interface{}) error {
-	if value == nil {
-		var zero T
-		n.Value = zero
-		n.Valid = false
-		return nil
-	}
-	typed, ok := value.(T)
-	if !ok {
-		return fmt.Errorf("cannot decode %T", value)
-	}
-	n.Value = typed
-	n.Valid = true
-	return nil
 }
 ```
 

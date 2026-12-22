@@ -177,6 +177,7 @@ func GenerateFile(structs []Struct, options Options, constants []Constant, extra
 	}
 	if gen.needsBigQueryLoad {
 		gen.imports["cloud.google.com/go/bigquery"] = ""
+		gen.imports["strings"] = ""
 		gen.imports["fmt"] = ""
 	}
 	if gen.needsNullValue {
@@ -302,7 +303,17 @@ func (g *goStructGenerator) buildStruct(name, origin string, fields []Field) gen
 	// own generated Load method but do not inherit root write methods.
 	usedFields := ReceiverFieldReservations(g.target, g.reservedReceiverNames)
 	g.reservedReceiverNames = nil
+	// Load and shared result merging both key fields by their lower-case
+	// source name. Direct callers can bypass querygen's schema validation.
+	sources := make(map[string]string)
 	for i, field := range fields {
+		if g.target == TargetBoth && field.Name != "" {
+			key := strings.ToLower(field.Name)
+			if previous, ok := sources[key]; ok && g.err == nil {
+				g.err = fmt.Errorf("%s: ambiguous BigQuery fields %q and %q", origin, previous, field.Name)
+			}
+			sources[key] = field.Name
+		}
 		fieldName := ExportedIdentifier(field.Name, fmt.Sprintf("Field%d", i+1))
 		nestedName := st.Name + fieldName
 		nestedOrigin := origin + " nested struct " + ExportedIdentifier(nestedName, "GeneratedStruct")
@@ -658,13 +669,23 @@ func writeBigQueryLoadMethod(b *bytes.Buffer, st generatedStruct) {
 	b.WriteString("\tif len(values) != len(schema) {\n")
 	b.WriteString("\t\treturn fmt.Errorf(\"bigquery row has %d values for %d schema fields\", len(values), len(schema))\n")
 	b.WriteString("\t}\n")
-	b.WriteString("\tfor i, field := range schema {\n")
-	b.WriteString("\t\tswitch field.Name {\n")
+	b.WriteString(`	seen := make(map[string]bool, len(schema))
+	for i, field := range schema {
+		if field == nil {
+			return fmt.Errorf("bigquery schema field %d is nil", i)
+		}
+		name := strings.ToLower(field.Name)
+		if seen[name] {
+			return fmt.Errorf("duplicate bigquery field %q", field.Name)
+		}
+		seen[name] = true
+		switch name {
+`)
 	for _, field := range st.Fields {
 		if field.SourceName == "" || field.LoadKind == "" {
 			continue
 		}
-		fmt.Fprintf(b, "\t\tcase %q:\n", field.SourceName)
+		fmt.Fprintf(b, "\t\tcase %q:\n", strings.ToLower(field.SourceName))
 		switch field.LoadKind {
 		case "nullable":
 			fmt.Fprintf(b, "\t\t\tif err := r.%s.LoadBigQuery(values[i]); err != nil {\n", field.Name)
@@ -688,6 +709,8 @@ func writeBigQueryLoadMethod(b *bytes.Buffer, st generatedStruct) {
 			b.WriteString("\t\t\t}\n")
 		}
 	}
+	b.WriteString("\t\tdefault:\n")
+	b.WriteString("\t\t\treturn fmt.Errorf(\"unknown bigquery field %q\", field.Name)\n")
 	b.WriteString("\t\t}\n")
 	b.WriteString("\t}\n")
 	b.WriteString("\treturn nil\n")
