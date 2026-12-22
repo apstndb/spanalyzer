@@ -27,20 +27,9 @@ func InspectSchema(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 	fs.BoolVar(&options.expressions, "include-expressions", false, "include column DEFAULT, generated and ON UPDATE SQL (may reveal literals)")
 	fs.BoolVar(&options.overlaps, "check-overlaps", false, "compare declared keys and, with --predict-backing-indexes, predicted FK index keys")
 	fs.BoolVar(&options.backing, "predict-backing-indexes", false, "estimate FK layouts separately from declared indexes (requires a supported mutation schema)")
-	var sql string
-	fs.Func("sql", "one GoogleSQL query to suggest STORING columns for --table", func(query string) error {
-		if sql != "" {
-			return fmt.Errorf("specify --sql only once")
-		}
-		if strings.TrimSpace(query) == "" {
-			return fmt.Errorf("expected a non-empty query")
-		}
-		sql = query
-		return nil
-	})
-	var requested, descriptors, params, positional repeatedStringFlag
-	fs.Var(&params, "param", "named query parameter type as name=TYPE; repeatable")
-	fs.Var(&positional, "positional-param", "positional query parameter TYPE; repeatable")
+	q := &options.queries
+	q.addFlags(fs)
+	var requested, descriptors repeatedStringFlag
 	fs.Var(&requested, "column", "check a referenced column against each index of --table (repeatable)")
 	fs.Var(&descriptors, "proto-descriptors-file", "FileDescriptorSet for declared proto types (repeatable)")
 	if err := fs.Parse(args); err != nil {
@@ -49,19 +38,15 @@ func InspectSchema(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 		}
 		return 2
 	}
-	needsTable := len(requested) > 0 || sql != ""
-	hasParams := len(params)+len(positional) > 0
-	if *path == "" || fs.NArg() != 0 || (needsTable && *table == "") || (hasParams && sql == "") {
+	if *path == "" || fs.NArg() != 0 || (len(requested) > 0 && *table == "") {
 		fs.Usage()
 		return 2
 	}
-	var data []byte
-	var err error
-	if *path == "-" {
-		data, err = io.ReadAll(stdin)
-	} else {
-		data, err = os.ReadFile(*path)
+	if err := q.validate(*table, *path); err != nil {
+		_, _ = fmt.Fprintln(stderr, err)
+		return 2
 	}
+	data, err := readInspectionFile(*path, stdin)
 	if err != nil {
 		return fail(stderr, err)
 	}
@@ -69,9 +54,8 @@ func InspectSchema(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 	if err != nil {
 		return fail(stderr, err)
 	}
-	if sql != "" {
-		options.queryColumns, err = queryColumns(snap, *table, sql, params, positional)
-		if err != nil {
+	if q.file != "" {
+		if err := q.readStatements(stdin); err != nil {
 			return fail(stderr, err)
 		}
 	}
@@ -82,19 +66,30 @@ func InspectSchema(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 	if err := json.NewEncoder(stdout).Encode(report); err != nil {
 		return fail(stderr, err)
 	}
+	if report.Workload != nil && !report.Workload.Complete {
+		return fail(stderr, errors.New("some statements failed, see workload.queries for details"))
+	}
 	return 0
+}
+
+func readInspectionFile(path string, stdin io.Reader) ([]byte, error) {
+	if path == "-" {
+		return io.ReadAll(stdin)
+	}
+	return os.ReadFile(path)
 }
 
 type inspectionOptions struct {
 	expressions, overlaps, backing bool
-	queryColumns                   []string
+	queries                        inspectionQueries
 }
 
 type schemaReport struct {
-	Backing *mutationcount.BackingIndexPrediction `json:"backing_index_prediction,omitempty"`
-	Version string                                `json:"version"`
-	Digest  string                                `json:"schema_sha256"`
-	Tables  []tableInfo                           `json:"tables"`
+	Backing  *mutationcount.BackingIndexPrediction `json:"backing_index_prediction,omitempty"`
+	Version  string                                `json:"version"`
+	Digest   string                                `json:"schema_sha256"`
+	Tables   []tableInfo                           `json:"tables"`
+	Workload *schemaWorkload                       `json:"workload,omitempty"`
 }
 type interleaveInfo struct {
 	Parent       string `json:"parent"`
@@ -147,17 +142,18 @@ type keyInfo struct {
 	Desc       bool   `json:"desc"`
 }
 type indexInfo struct {
-	Name              string          `json:"name"`
-	Keys              []keyInfo       `json:"keys"`
-	Implicit          []keyInfo       `json:"implicit"`
-	Stored            []string        `json:"stored"`
-	Unique            bool            `json:"unique"`
-	NullFiltered      bool            `json:"null_filtered"`
-	Predicate         string          `json:"predicate_sql,omitempty"`
-	Global            bool            `json:"global"`
-	InterleaveIn      string          `json:"interleave_in,omitempty"`
-	Coverage          *columnCoverage `json:"coverage,omitempty"`
-	StoringCandidates []string        `json:"storing_candidates,omitzero"`
+	Name                    string           `json:"name"`
+	Keys                    []keyInfo        `json:"keys"`
+	Implicit                []keyInfo        `json:"implicit"`
+	Stored                  []string         `json:"stored"`
+	Unique                  bool             `json:"unique"`
+	NullFiltered            bool             `json:"null_filtered"`
+	Predicate               string           `json:"predicate_sql,omitempty"`
+	Global                  bool             `json:"global"`
+	InterleaveIn            string           `json:"interleave_in,omitempty"`
+	Coverage                *columnCoverage  `json:"coverage,omitempty"`
+	StoringCandidates       []string         `json:"storing_candidates,omitzero"`
+	StoringCandidateQueries map[string][]int `json:"storing_candidate_queries,omitzero"`
 }
 type columnCoverage struct {
 	Requested []string `json:"requested"`
@@ -238,10 +234,15 @@ func describeSchema(s schema.Snapshot, only string, columns []string, options in
 			if len(columns) > 0 {
 				item.Coverage = &columnCoverage{Requested: columns, Missing: missingColumns(idx, columns)}
 			}
-			if options.queryColumns != nil {
-				item.StoringCandidates = missingColumns(idx, options.queryColumns)
-			}
 			row.Indexes = append(row.Indexes, item)
+		}
+		if options.queries.enabled() {
+			// Both input forms require --table, so there is exactly one row.
+			workload, err := options.queries.inspect(s, table, indexes[name], row.Indexes)
+			if err != nil {
+				return schemaReport{}, err
+			}
+			out.Workload = workload
 		}
 		out.Tables = append(out.Tables, row)
 	}
