@@ -25,7 +25,7 @@ func InspectSchema(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 	table := fs.String("table", "", "exact declared table name (optional)")
 	var options inspectionOptions
 	fs.BoolVar(&options.expressions, "include-expressions", false, "include column DEFAULT, generated and ON UPDATE SQL (may reveal literals)")
-	fs.BoolVar(&options.overlaps, "check-overlaps", false, "compare declared primary and regular index keys and structural differences")
+	fs.BoolVar(&options.overlaps, "check-overlaps", false, "compare declared keys and, with --predict-backing-indexes, predicted FK index keys")
 	fs.BoolVar(&options.backing, "predict-backing-indexes", false, "estimate FK layouts separately from declared indexes (requires a supported mutation schema)")
 	var requested, descriptors repeatedStringFlag
 	fs.Var(&requested, "column", "check a referenced column against each index of --table (repeatable)")
@@ -92,14 +92,16 @@ type foreignKeyInfo struct {
 	DeleteAction     string   `json:"delete_action,omitempty"`
 }
 type tableInfo struct {
-	Name        string           `json:"name"`
-	Columns     []columnInfo     `json:"columns"`
-	PrimaryKey  []keyInfo        `json:"primary_key"`
-	Indexes     []indexInfo      `json:"regular_indexes"`
-	Interleave  *interleaveInfo  `json:"interleave,omitempty"`
-	Policy      *policyInfo      `json:"row_deletion_policy,omitempty"`
-	ForeignKeys []foreignKeyInfo `json:"foreign_keys"`
-	Overlaps    *[]indexOverlap  `json:"index_overlaps,omitempty"`
+	Name              string                 `json:"name"`
+	Columns           []columnInfo           `json:"columns"`
+	PrimaryKey        []keyInfo              `json:"primary_key"`
+	Indexes           []indexInfo            `json:"regular_indexes"`
+	Interleave        *interleaveInfo        `json:"interleave,omitempty"`
+	Policy            *policyInfo            `json:"row_deletion_policy,omitempty"`
+	ForeignKeys       []foreignKeyInfo       `json:"foreign_keys"`
+	Overlaps          *[]indexOverlap        `json:"index_overlaps,omitempty"`
+	BackingOverlaps   *[]backingIndexOverlap `json:"backing_index_overlaps,omitempty"`
+	BackingIncomplete bool                   `json:"backing_index_overlaps_incomplete,omitempty"`
 }
 type columnInfo struct {
 	Name                 string          `json:"name"`
@@ -235,6 +237,17 @@ func describeSchema(s schema.Snapshot, only string, columns []string, options in
 			prediction.Unresolved = slices.DeleteFunc(prediction.Unresolved, func(u mutationcount.UnresolvedBackingIndex) bool {
 				return !strings.EqualFold(u.Table, only)
 			})
+		}
+		if options.overlaps {
+			// Comparison positions address the filtered array that callers see.
+			for i := range out.Tables {
+				row := &out.Tables[i]
+				matches := backingIndexOverlaps(row.Name, indexes[row.Name], prediction.Indexes)
+				row.BackingOverlaps = &matches
+				row.BackingIncomplete = slices.ContainsFunc(prediction.Unresolved, func(u mutationcount.UnresolvedBackingIndex) bool {
+					return strings.EqualFold(u.Table, row.Name)
+				})
+			}
 		}
 		out.Backing = &prediction
 	}

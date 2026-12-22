@@ -232,6 +232,49 @@ separates structural containment from entry-width cost. A uniqueness, filter,
 foreign-key, or local placement difference needs separate analysis. Never infer safe
 `DROP` from flags, and verify with `plan` and `profile`.
 
+Passing both `--check-overlaps` and `--predict-backing-indexes` to `spanalyzer
+schema inspect` adds `tables[].backing_index_overlaps`, kept separate from
+`index_overlaps` and `regular_indexes`. Each entry pairs `declared_index` with a
+zero-based `prediction_index` into `backing_index_prediction.indexes` in the same
+response after any `--table` filter. Its `kind` is `exact_keys`,
+`declared_prefix_of_backing`, or `backing_prefix_of_declared`, matching ordered
+explicit keys including direction and ignoring shared interior columns. An
+unresolved FK side on the table sets `backing_index_overlaps_incomplete` to `true`
+even when `backing_index_overlaps` is empty, pointing callers to
+`backing_index_prediction.unresolved`.
+
+The directional booleans `filter_compatible`, `unique_preserved`,
+`stored_covered`, and `effective_order_prefix` evaluate from the declared index to
+the predicted layout. They describe declared structure and do not guarantee
+runtime behavior. `storing_supported` and `force_index_portable` are always
+`false` because backing indexes cannot add `STORING` and observed physical names
+can change across databases. The overlap check makes no prediction about
+placement, physical names, optimizer use or write cost.
+
+`stored_covered` checks only explicit `STORING` columns on the declared index
+and does not check extra declared key columns. For example, an unfiltered
+`UNIQUE` predicted layout on `(A, B)` that is a strict prefix of a `UNIQUE`
+declared index on `(A, B, Note)` preserves uniqueness while leaving `Note`
+uncovered unless `Note` appears elsewhere in the predicted layout. A `false`
+value for `unique_preserved` means this conservative check did not establish
+uniqueness preservation. An absent `backing_index_overlaps_incomplete` field
+does not show whether the comparison ran, so check for `backing_index_overlaps`
+first.
+
+The comparison uses only table names declared in the supplied schema, and
+`--table` does not expand aliases or synonyms. Use declared table names in
+`REFERENCES` clauses. An unresolved foreign key side with no matching declared
+table name appears only when `--table` is omitted.
+
+Predicted layouts list all contributing constraints in `sources[]`, and each
+unresolved entry records one `source`. Each source carries `declaring_table`,
+zero-based `foreign_key_index`, `side`, and optional `constraint`, locating the
+child table's final `foreign_keys` entry for `schema_sha256` across named and
+unnamed constraints. Under `--table`, `declaring_table` can point outside the
+filtered response, so use the same DDL without `--table` to find the declaration.
+`inferred_constraint_selectors` lists named constraints only and need not align
+with `sources[]`.
+
 PLAN and PROFILE preserve the original `CREATE INDEX` statement text, including
 comments, for a qualified `INTERLEAVE IN` parent to avoid quoting the dot as part
 of one identifier. Other statements use normalized SQL.
