@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/apstndb/spanalyzer/mutationcount"
 	"github.com/apstndb/spanalyzer/schema"
 )
 
@@ -88,4 +89,58 @@ func compareIndex(a, b schema.Index, kind string) indexOverlap {
 		EffectiveOrderPrefix: keyPrefix(slices.Concat(a.Keys, a.Implicit), slices.Concat(b.Keys, b.Implicit)),
 		WiderEntryCaveat:     len(b.Keys) > len(a.Keys) || !a.ContainsColumns(b.StoredColumns...),
 	}
+}
+
+// Compare the declared index to the predicted layout in one direction.
+// Placement and the physical index name cannot be read from this forecast.
+type backingIndexOverlap struct {
+	DeclaredIndex        string `json:"declared_index"`
+	PredictionIndex      int    `json:"prediction_index"`
+	Kind                 string `json:"kind"`
+	UniquePreserved      bool   `json:"unique_preserved"`
+	FilterCompatible     bool   `json:"filter_compatible"`
+	StoredCovered        bool   `json:"stored_covered"`
+	EffectiveOrderPrefix bool   `json:"effective_order_prefix"`
+	StoringSupported     bool   `json:"storing_supported"`
+	ForceIndexPortable   bool   `json:"force_index_portable"`
+}
+
+func backingIndexOverlaps(table string, declared []schema.Index, predicted []mutationcount.PredictedBackingIndex) []backingIndexOverlap {
+	matches := []backingIndexOverlap{}
+	for position, layout := range predicted {
+		if layout.Table != table {
+			continue
+		}
+		// PredictBackingIndexes withholds layouts with descending keys.
+		target := schema.Index{Keys: ascendingKeys(layout.Keys), Implicit: ascendingKeys(layout.Implicit), Unique: layout.Unique, NullFiltered: layout.NullFiltered}
+		for _, idx := range declared {
+			var kind string
+			switch {
+			case len(idx.Keys) == len(target.Keys) && keyPrefix(idx.Keys, target.Keys):
+				kind = "exact_keys"
+			case keyPrefix(idx.Keys, target.Keys):
+				kind = "declared_prefix_of_backing"
+			case keyPrefix(target.Keys, idx.Keys):
+				kind = "backing_prefix_of_declared"
+			default:
+				continue
+			}
+			guards := compareIndex(idx, target, kind)
+			matches = append(matches, backingIndexOverlap{
+				DeclaredIndex: idx.Name, PredictionIndex: position, Kind: kind,
+				UniquePreserved: guards.UniquePreserved, FilterCompatible: guards.FilterCompatible,
+				StoredCovered: guards.StoredCovered, EffectiveOrderPrefix: guards.EffectiveOrderPrefix,
+				StoringSupported: false, ForceIndexPortable: false,
+			})
+		}
+	}
+	return matches
+}
+
+func ascendingKeys(names []string) []schema.Key {
+	keys := make([]schema.Key, len(names))
+	for i, name := range names {
+		keys[i].Name = name
+	}
+	return keys
 }

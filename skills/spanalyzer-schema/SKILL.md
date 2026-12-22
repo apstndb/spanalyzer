@@ -18,8 +18,14 @@ Use `schema inspect --check-overlaps` with its compatibility guards, noting that
 `unique_stricter` or `filter_compatible=false` can block substitution, and never
 infer safe drops from flags alone. Pass `--include-expressions` only when needed
 because normalized defaults, generated SQL, and update expressions can contain
-sensitive literals. Use `--predict-backing-indexes` for inferred foreign-key layouts
-where supported.
+sensitive literals.
+
+Run `spanalyzer schema inspect --ddl schema.sql --check-overlaps
+--predict-backing-indexes` to compare declared indexes with inferred foreign-key
+layouts. Check `backing_index_overlaps`, `backing_index_overlaps_incomplete`, and
+`backing_index_prediction.unresolved`. You cannot add `STORING` to a backing
+index. Its physical name can change across databases. Overlap alone cannot
+establish a safe `DROP`. Verify with `PLAN` and `PROFILE`.
 
 ```sh
 spanalyzer schema inspect \

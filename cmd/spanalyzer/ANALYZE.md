@@ -47,6 +47,30 @@ key-based reader generation remain unsupported. Check the
 [environment observations](../../knowledge/observations/spanner-expression-indexes.md)
 before relying on schema discovery.
 
+To compare declared indexes with foreign-key backing indexes, pass your DDL as `schema.sql`.
+
+```sh
+go run ./cmd/spanalyzer schema inspect \
+  --ddl schema.sql --check-overlaps --predict-backing-indexes
+```
+
+Spanner maintains foreign-key backing indexes separately from declared indexes, so
+matching key columns never implies interchangeability. A plain declared index on a
+nullable foreign key can report `exact_keys` and `filter_compatible=false`
+together. The predicted backing index excludes null keys and the plain index keeps
+them. You cannot add `STORING` columns to a backing index. Its physical name can
+change across databases. Using the constraint name with `FORCE_INDEX` is
+undocumented. Never treat an overlap as a safe `DROP`, and verify access paths
+with `PLAN` and `PROFILE`.
+
+To locate the foreign key behind a predicted layout or a withheld entry in
+`backing_index_prediction.unresolved`, follow `sources[]` or `source`,
+respectively, to the child table's zero-based `foreign_keys` list for the same DDL
+snapshot. Both named and unnamed constraints use this child-table reference even
+when the entry sits on the parent side. If `--table` filtered out that child
+table, re-run the same command without `--table` to inspect its declaration.
+Expression indexes do not support this prediction.
+
 ## Queries and proto bundles
 
 ```sh
