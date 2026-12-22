@@ -241,7 +241,7 @@ func (t *mutationCountTableModel) rejectWriteColumn(c *catalogmodel.Column, kind
 
 func (t *mutationCountTableModel) nullableKeyWithoutDefault(name string) bool {
 	c, _ := t.Table.Column(name)
-	return c != nil && c.PrimaryKey && !c.NotNull && !c.Hidden && c.DefaultSQL == "" && c.GeneratedSQL == ""
+	return c != nil && c.PrimaryKey && !c.NotNull && c.DefaultSQL == "" && c.GeneratedSQL == ""
 }
 
 // An omitted nullable key identifies the same row as an explicit NULL, but
@@ -540,10 +540,17 @@ func mutationDMLOperations(s *mutationCountSchemaModel, sql string) ([]mutationC
 			}
 			op.Values = map[string]interface{}{}
 			for i, e := range row.Exprs {
+				c := n.Columns[i].Name
 				if e.Default {
+					// With no declared default, DEFAULT on a nullable key
+					// writes a NULL cell. Omitting the column targets the
+					// same key without charging that cell on Omni.
+					if t := s.Tables[strings.ToLower(base.Table)]; t != nil && t.nullableKeyWithoutDefault(c) {
+						op.Columns = append(op.Columns, c)
+						op.Values[strings.ToLower(c)] = nil
+					}
 					continue
 				}
-				c := n.Columns[i].Name
 				op.Columns = append(op.Columns, c)
 				if value, ok := mutationLiteralValue(e.Expr); ok {
 					op.Values[strings.ToLower(c)] = value

@@ -210,14 +210,16 @@ fail explicitly. Mutation units do not measure bytes or latency.
 
 The write-cost preview assumes successful writes.
 For insert-like writes and buffered updates, omitting a
-plain nullable primary key column with no default identifies a `NULL` key
-without a written cell, while supplying `NULL` adds one. DML `UPDATE` still
-counts the complete key per matched row. For
+plain nullable primary key column with no declared default identifies a `NULL`
+key without a written cell, while supplying `NULL` adds one. An explicitly
+declared `HIDDEN` nullable primary key column with no default follows this same
+rule. DML `UPDATE` still counts the complete key per matched row. For
 `T(K INT64, Id INT64 NOT NULL, V INT64 NOT NULL) PRIMARY KEY(K, Id)` with no
-other indexes, inserting `Id=17, V=29` counts two base cells and including
-`K=NULL` counts three. Automatic key generation may leave an interval. These
-counts match a local measurement on Spanner Omni `2026.r4-lts.3`. This example
-has not been verified on managed Spanner.
+other indexes, inserting `Id=17, V=29` counts two base cells, while supplying
+`K=NULL` or DML `DEFAULT` for `K` counts three. Automatic key generation may
+leave an interval, including for implicit `rowid`. These counts match local
+measurements on Spanner Omni `2026.r4-lts.3`. This example has not been
+verified on managed Spanner.
 
 A facts file has the following preview shape. Values use Spanner wire encodings,
 including decimal strings for INT64. Each method has its own starting state:

@@ -233,3 +233,45 @@ func TestMutationIdentityDoesNotSupplyOtherColumns(t *testing.T) {
 		}
 	}
 }
+
+func TestMutationNullableKeyVisibilityAndDefaultKeyword(t *testing.T) {
+	for _, visibility := range []string{"", " HIDDEN"} {
+		ddl := strings.Replace(omittedKeyTable, "K INT64,", "K INT64"+visibility+",", 1)
+		a := mutationTestAnalyzer(t, ddl+"CREATE NULL_FILTERED INDEX ByK ON T(K,V);")
+		for _, kind := range []string{"insert", "update"} {
+			t.Run(kind+visibility, func(t *testing.T) {
+				raw := fmt.Sprintf(`[{"%s":{"table":"T","columns":["Id","V"],"values":[["17","29"]]}}]`, kind)
+				opts := Options{Facts: []RowFacts{{Exists: mutationTestBool(kind == "update")}}}
+				r, err := a.AnalyzeMutationsJSON([]byte(raw), opts)
+				if err != nil {
+					t.Fatal(err)
+				}
+				assertMutationInterval(t, r.Effective, 2, mutationTestInt(2))
+				r, err = a.AnalyzeWriteShape(WriteShape{Table: "T", Operation: kind, Columns: []string{"Id", "V"}}, opts)
+				if err != nil {
+					t.Fatal(err)
+				}
+				assertMutationInterval(t, r.Effective, 2, mutationTestInt(2))
+			})
+		}
+		for _, verb := range []string{"INSERT", "INSERT OR UPDATE"} {
+			for _, tc := range []struct {
+				input string
+				want  int64
+			}{
+				{"(Id,V) VALUES(17,29)", 2},
+				{"(K,Id,V) VALUES(NULL,17,29)", 3},
+				{"(K,Id,V) VALUES(DEFAULT,17,29)", 3},
+			} {
+				t.Run(verb+visibility+tc.input, func(t *testing.T) {
+					opts := Options{Facts: []RowFacts{{Exists: mutationTestBool(false)}}}
+					r, err := a.AnalyzeDML([]string{verb + " INTO T" + tc.input}, opts)
+					if err != nil {
+						t.Fatal(err)
+					}
+					assertMutationInterval(t, r.Effective, tc.want, mutationTestInt(tc.want))
+				})
+			}
+		}
+	}
+}
