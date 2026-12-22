@@ -347,6 +347,41 @@ To avoid selecting an older build of the nested module
 `github.com/apstndb/spanalyzer/cmd/spanner-query-gen`, install the unified CLI
 at an explicit revision.
 
+### Build a matched bundle
+
+Run `tools/spanalyzer-bundle` from the repository root in a clean checkout of
+the chosen revision with Git, Go, and the compiler required for a normal build,
+writing the archive to a fresh path outside the checkout.
+
+```sh
+out=$(mktemp -d)
+go run ./tools/spanalyzer-bundle -o "$out/spanalyzer.tar.gz"
+tar -xzf "$out/spanalyzer.tar.gz" -C "$out"
+cd "$out/spanalyzer"
+shasum -a 256 -c SHA256SUMS
+./bin/spanalyzer version
+```
+
+The tool compiles `spanalyzer` from a temporary local Git clone of the selected
+clean revision using the committed `go.work` and host toolchain. It excludes
+Git-ignored sources and overrides `GOFLAGS` for the CLI build. The initial
+`go run` still uses your environment. Go may fetch missing modules and checksums.
+Choose a fresh output path on a filesystem that supports hard links.
+
+The unpacked `spanalyzer/` subtree contains the host build at `bin/spanalyzer`,
+all eight `skills/<name>/SKILL.md` files, `LICENSE`, relative example inputs, an
+experimental `manifest.json` recording the Git revision and target OS and
+architecture, and `SHA256SUMS` covering every file except `SHA256SUMS` itself.
+Compare `.vcs.revision` from `./bin/spanalyzer version` against the manifest
+revision and require `.vcs.modified` to be `false`. To run examples from the
+unpacked directory without changing personal skill installations, set
+`PATH="$PWD/bin:$PATH"` or invoke `./bin/spanalyzer` together with that bundle's
+`skills` directory.
+
+Use only trusted input. Local checksums detect damage or version mixups and
+cannot authenticate an archive. Building a bundle does not install skills, start
+a database or publish a release.
+
 ## Sequence and exit criteria
 
 1. Record a case for each current action, including failure paths and side
@@ -362,8 +397,18 @@ at an explicit revision.
 
 ### Retire each wrapper independently
 
-Check each replacement as soon as the dispatcher lands. Library restructuring
-can continue after a command has retired.
+- Keep the three wrappers in the source tree during the preview. Retire each in
+  a separate PR once its migration checks pass.
+- Validate `cmd/spanner-analyzer` against `spanalyzer analyze` and
+  `cmd/spanner-function-catalog` against `spanalyzer functions` offline using
+  success and error cases alongside a consumer inventory.
+- Keep `cmd/spanner-query-gen` (mapped across `codegen`, `vet`, `plan`,
+  `profile`, and `schema` in [Replace the commands](#replace-the-commands))
+  until runtime side effects and failure paths also pass, including generated
+  output checks, no partial writes, and owned Omni cleanup.
+
+Library restructuring can continue after a command has retired. Before removal,
+verify each replacement against the existing command.
 
 - Verify installation against published dependencies, including the module
   path and version. Pin a working prior revision for rollback.
