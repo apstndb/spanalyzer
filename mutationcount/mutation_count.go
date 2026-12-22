@@ -75,8 +75,12 @@ type Report struct {
 }
 
 // WriteShape describes a homogeneous, independent write scenario.
-// Omitted values remain unknown; they are not NULL. A nil Rows means one row
-// for insert/update/upsert/replace and zero or one matched row for a delete key.
+// Missing values for listed columns remain unknown. In
+// insert-like writes and buffered updates, an omitted plain nullable primary
+// key column without a default identifies a NULL key without writing a cell,
+// while supplying that NULL adds one. DML UPDATE still counts the complete key
+// per matched row. A nil Rows means one row for insert/update/upsert/replace
+// and zero or one matched row for a delete key.
 // Values uses wire scalar encodings, including decimal strings for INT64.
 // It does not validate application values or prove that the write succeeds.
 type WriteShape struct {
@@ -211,7 +215,7 @@ func (a *Analyzer) AnalyzeWriteShape(shape WriteShape, options Options) (Report,
 		if c == nil {
 			return Report{}, fmt.Errorf("unknown write column %q", name)
 		}
-		if t.Generated[key] != "" || t.Virtual[key] {
+		if t.rejectWriteColumn(c, op.Kind) {
 			return Report{}, fmt.Errorf("generated column %q is not writable", name)
 		}
 	}
@@ -280,6 +284,7 @@ func (a *Analyzer) analyze(ops []mutationCountOperation, inputSHA, scope string,
 	}
 	oldRows := false
 	for n := range ops {
+		ops[n].inferOmittedKeys(a.schema.Tables[strings.ToLower(ops[n].Table)])
 		if len(options.Facts) > 0 {
 			f := options.Facts[n]
 			if err := validateMutationRowFacts(a.schema, ops[n], &f); err != nil {

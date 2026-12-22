@@ -184,20 +184,25 @@ func mutationCountOperations(s *mutationCountSchemaModel, m *spannerpb.Mutation)
 		if c == nil {
 			return nil, fmt.Errorf("unknown column %q", name)
 		}
-		if _, ok := t.Generated[k]; ok || t.Virtual[k] {
+		if t.rejectWriteColumn(c, kind) {
 			return nil, fmt.Errorf("cannot write generated column %q", name)
 		}
 	}
 	for _, pk := range mutationPrimaryKeys(t.Table) {
 		k := strings.ToLower(pk)
-		if !columns[k] && t.Defaults[k] == "" && t.Generated[k] == "" {
+		// Update must identify the existing row. Defaults and identities
+		// supply omitted keys only for writes that can insert a row.
+		if columns[k] || t.Generated[k] != "" || t.nullableKeyWithoutDefault(pk) {
+			continue
+		}
+		if kind == "update" || (t.Defaults[k] == "" && !t.Identity[k]) {
 			return nil, fmt.Errorf("missing primary key %q", pk)
 		}
 	}
 	if kind == "insert" || kind == "replace" || kind == "upsert" {
 		for _, c := range t.Table.Columns {
 			k := strings.ToLower(c.Name)
-			if c.NotNull && !columns[k] && t.Defaults[k] == "" && t.Generated[k] == "" && !t.Virtual[k] {
+			if c.NotNull && !columns[k] && t.Defaults[k] == "" && t.Generated[k] == "" && !t.Virtual[k] && !t.Identity[k] {
 				return nil, fmt.Errorf("missing NOT NULL column %q", c.Name)
 			}
 		}
@@ -225,6 +230,33 @@ func mutationCountOperations(s *mutationCountSchemaModel, m *spannerpb.Mutation)
 		out = append(out, op)
 	}
 	return out, nil
+}
+
+// An Update mutation can identify an existing row by its stored computed
+// key. An UPDATE statement uses the same selector in WHERE, never in SET.
+func (t *mutationCountTableModel) rejectWriteColumn(c *catalogmodel.Column, kind string) bool {
+	key := strings.ToLower(c.Name)
+	selector := kind == "update" && c.PrimaryKey
+	return t.Virtual[key] || (t.Generated[key] != "" && !selector)
+}
+
+func (t *mutationCountTableModel) nullableKeyWithoutDefault(name string) bool {
+	c, _ := t.Table.Column(name)
+	return c != nil && c.PrimaryKey && !c.NotNull && c.DefaultSQL == "" && c.GeneratedSQL == ""
+}
+
+// An omitted nullable key identifies the same row as an explicit NULL, but
+// does not put a cell in the write. A listed column without a known value
+// stays unknown. DML UPDATE instead identifies rows with its predicate.
+func (op *mutationCountOperation) inferOmittedKeys(t *mutationCountTableModel) {
+	if t == nil || t.Queue || op.Kind == "delete" || op.Kind == "delete_range" || (op.Kind == "update" && op.Channel == "dml") {
+		return
+	}
+	for _, pk := range t.Table.PrimaryKey {
+		if !mutationContainsFold(op.Columns, pk.Name) && t.nullableKeyWithoutDefault(pk.Name) {
+			op.Values[strings.ToLower(pk.Name)] = nil
+		}
+	}
 }
 
 func validateMutationKey(t *mutationCountTableModel, key *structpb.ListValue) error {
@@ -509,10 +541,17 @@ func mutationDMLOperations(s *mutationCountSchemaModel, sql string) ([]mutationC
 			}
 			op.Values = map[string]interface{}{}
 			for i, e := range row.Exprs {
+				c := n.Columns[i].Name
 				if e.Default {
+					// With no declared default, DEFAULT on a nullable key
+					// writes a NULL cell. Omitting the column targets the
+					// same key without charging that cell on Omni.
+					if t := s.Tables[strings.ToLower(base.Table)]; t != nil && t.nullableKeyWithoutDefault(c) {
+						op.Columns = append(op.Columns, c)
+						op.Values[strings.ToLower(c)] = nil
+					}
 					continue
 				}
-				c := n.Columns[i].Name
 				op.Columns = append(op.Columns, c)
 				if value, ok := mutationLiteralValue(e.Expr); ok {
 					op.Values[strings.ToLower(c)] = value
