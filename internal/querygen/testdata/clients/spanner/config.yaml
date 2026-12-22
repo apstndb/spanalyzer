@@ -19,10 +19,14 @@ queries:
   sql: |
     SELECT SingerId, Name FROM Singers WHERE TRUE
     /*?optional:name*/ AND Name = @name /*?end*/
+    /*?empty:ids*/ AND SingerId IN UNNEST(@ids) /*?end*/
   params:
   - name: name
     type: STRING
     optional: omit_when_null
+  - name: ids
+    type: ARRAY<INT64>
+    optional: omit_when_empty
   result:
     struct: Singer
     required:

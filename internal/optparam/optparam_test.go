@@ -167,3 +167,50 @@ WHERE TRUE
 		t.Fatalf("expected row type mismatch error, got %v", err)
 	}
 }
+
+func TestOmittedBindScope(t *testing.T) {
+	p := Param{Name: "p", Type: "STRING", Mode: ModeOmitWhenNull}
+	q := Param{Name: "q", Type: "STRING", Mode: ModeOmitWhenNull}
+	list := Param{Name: "ids", Type: "ARRAY<INT64>", Mode: ModeOmitWhenEmpty}
+	order := Param{Name: "sort", Mode: ModeOrderByChoice, Default: "id", Choices: map[string]string{"id": " ORDER BY SingerId", "bad": " ORDER BY @p"}}
+	for _, tc := range []struct {
+		name, sql string
+		params    []Param
+		want      string
+	}{
+		{"fixed", "SELECT @P /*?optional:p*/ || @p /*?end*/", []Param{p}, "p"},
+		{"other block", "SELECT 1 /*?optional:q*/ + LENGTH(@p) + LENGTH(@q) /*?end*/ /*?optional:p*/ + LENGTH(@p) /*?end*/", []Param{p, q}, "p"},
+		{"empty list", "SELECT ARRAY_LENGTH(@ids) /*?empty:ids*/ + ARRAY_LENGTH(@ids) /*?end*/", []Param{list}, "ids"},
+		{"order choice", "SELECT SingerId FROM Singers WHERE TRUE /*?optional:p*/ AND FirstName=@p /*?end*/ /*?orderby:sort*/ ORDER BY SingerId /*?end*/", []Param{p, order}, "p"},
+		{"joined tokens", "SELECT @/*?optional:p*/p || @/*?end*/p", []Param{p}, "p"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			want := fmt.Sprintf("bind parameter %q must stay inside its own optional block", tc.want)
+			if variants, err := EnumerateVariants(tc.sql, tc.params); err == nil || !strings.Contains(err.Error(), want) || len(variants) > 0 {
+				t.Fatalf("EnumerateVariants = %v, %v, want %q", variants, err, want)
+			}
+			segments, err := SegmentTemplate(tc.sql, tc.params)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if src, err := EmitGoBuilder(segments, tc.params, BuilderOptions{Package: "db", FuncName: "Find"}); err == nil || !strings.Contains(err.Error(), want) || src != "" {
+				t.Fatalf("EmitGoBuilder produced %d bytes, error = %v, want %q", len(src), err, want)
+			}
+		})
+	}
+}
+
+func TestOmittedBindScopeUsesCompleteSQL(t *testing.T) {
+	params := []Param{
+		{Name: "p", Type: "STRING", Mode: ModeOmitWhenNull},
+		{Name: "tenant", Type: "INT64"},
+		{Name: "name", Type: "STRING", Mode: ModeNullIsNull},
+	}
+	sql := "SELECT '@p' AS `@p` FROM Singers WHERE SingerId=@tenant AND @name IS NULL\n" +
+		"-- /*?optional:p*/ ignored /*?end*/ @P\n" +
+		"/*?optional:p*/ AND FirstName=@P /*?end*/ /* @p */"
+	variants, err := EnumerateVariants(sql, params)
+	if err != nil || len(variants) != 2 || strings.Join(variants[0].AbsentParams, ",") != "p" || len(variants[1].AbsentParams) != 0 {
+		t.Fatalf("EnumerateVariants = %v, %v", variants, err)
+	}
+}

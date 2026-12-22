@@ -449,6 +449,7 @@ func enumerateSegmentVariants(segments []Segment, params []Param) ([]Variant, er
 	}
 	total := presenceTotal * choiceTotal
 
+	pruneBindings := hasSQLChoice(segments)
 	variants := make([]Variant, 0, total)
 	for mask := range presenceTotal {
 		present := map[string]bool{}
@@ -477,22 +478,10 @@ func enumerateSegmentVariants(segments []Segment, params []Param) ([]Variant, er
 					v.AbsentParams = append(v.AbsentParams, name)
 				}
 			}
-			if hasSQLChoice(segments) {
-				bound, err := bindingNames(v.SQL, params)
-				if err != nil {
+			if pruneBindings || len(gateable) > 0 {
+				if err := v.checkBindings(params, pruneBindings); err != nil {
 					return nil, fmt.Errorf("variant %s: %w", v.Key(), err)
 				}
-				used := map[string]bool{}
-				for _, name := range bound {
-					used[name] = true
-				}
-				v.AbsentParams = nil
-				for _, p := range params {
-					if p.Mode != ModeOrderByChoice && p.Mode != ModeSQLChoice && !used[p.Name] {
-						v.AbsentParams = append(v.AbsentParams, p.Name)
-					}
-				}
-				sort.Strings(v.AbsentParams)
 			}
 			variants = append(variants, v)
 		}
@@ -501,6 +490,35 @@ func enumerateSegmentVariants(segments []Segment, params []Param) ([]Variant, er
 		return variants[i].Key() < variants[j].Key()
 	})
 	return variants, nil
+}
+
+// Check the complete SQL. Removing a block can join tokens or move a
+// reference into a comment. The analyzer alone cannot catch a missing
+// argument because it knows every declared parameter in every variant.
+func (v *Variant) checkBindings(params []Param, prune bool) error {
+	bound, err := bindingNames(v.SQL, params)
+	if err != nil {
+		return err
+	}
+	used := make(map[string]bool, len(bound))
+	for _, name := range bound {
+		used[name] = true
+	}
+	for _, name := range v.AbsentParams {
+		if used[name] {
+			return fmt.Errorf("bind parameter %q must stay inside its own optional block", name)
+		}
+	}
+	if prune {
+		v.AbsentParams = nil
+		for _, p := range params {
+			if p.Mode != ModeOrderByChoice && p.Mode != ModeSQLChoice && !used[p.Name] {
+				v.AbsentParams = append(v.AbsentParams, p.Name)
+			}
+		}
+		sort.Strings(v.AbsentParams)
+	}
+	return nil
 }
 
 func variantLimitError() error {

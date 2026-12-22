@@ -1951,6 +1951,22 @@ projection lists and INSERT columns need an explicit finite allowlist before
 they can be verified this way. Use separate named queries when row types
 differ. Row-count DML and BigQuery optional variants remain unsupported.
 
+Both `omit_when_null` and `omit_when_empty` omit the bound parameter along with
+its optional fragment. Every reference to that parameter must appear inside a
+block for the same parameter, even in a template without `sql_choice`. The
+generator rejects any fixed reference or any reference inside another optional
+parameter's block. The following query is invalid because the projected `@name`
+sits outside that parameter's block.
+
+```sql
+SELECT @name AS n FROM Singers WHERE TRUE
+/*?optional:name*/ AND Name = @name /*?end*/
+```
+
+Keep the predicate inside the block and project `Name` instead if that is the
+intended value. These options apply to bound values only and do not provide
+arbitrary dynamic SQL.
+
 ## Plan-report contracts
 
 `plan-report` also has an experimental contract check mode. Plan contracts live
