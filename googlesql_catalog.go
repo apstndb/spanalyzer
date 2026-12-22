@@ -328,8 +328,9 @@ func (c *GoogleSQLCatalog) addTable(table *Table) error {
 		if err := parentCatalog.AddTable(gsTable); err != nil {
 			return err
 		}
+		// Graph elements look up the same qualified name in both catalogs.
+		// A leaf alias for app.T would overwrite the table T in the default schema.
 		c.tables[tableName] = gsTable
-		c.tables[leafName] = gsTable
 		for _, synonym := range table.Synonyms {
 			if err := c.SimpleCatalog.AddTable2(synonym, gsTable); err != nil {
 				return err
