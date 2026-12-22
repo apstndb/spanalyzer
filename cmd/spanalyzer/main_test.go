@@ -16,7 +16,7 @@ func invoke(input string, args ...string) (int, string, string) {
 }
 
 func TestHelp(t *testing.T) {
-	for _, action := range []string{"analyze", "functions", "codegen generate", "codegen check", "codegen explain", "vet", "plan inspect", "plan report", "plan compare", "profile inspect", "profile compare", "profile assess", "schema inspect", "schema config", "schema plan-contract", "schema plan-report"} {
+	for _, action := range []string{"analyze", "functions", "codegen generate", "codegen check", "codegen explain", "vet", "plan inspect", "plan report", "plan compare", "observe mask", "observe capture", "observe plan", "profile inspect", "profile compare", "profile assess", "schema inspect", "schema config", "schema plan-contract", "schema plan-report"} {
 		t.Run(action, func(t *testing.T) {
 			code, out, diag := invoke("", append(strings.Fields(action), "--help")...)
 			if code != 0 || !strings.Contains(out+diag, "Usage of spanalyzer "+action+":") {
@@ -24,7 +24,7 @@ func TestHelp(t *testing.T) {
 			}
 		})
 	}
-	for _, command := range [][]string{nil, {"missing"}, {"plan"}, {"plan", "generate"}, {"codegen generate"}, {"profile", "compare extra"}, {"plan", "inspect"}, {"profile", "inspect", "--input", "-", "extra"}} {
+	for _, command := range [][]string{nil, {"missing"}, {"plan"}, {"observe"}, {"observe", "profile"}, {"observe", "plan", "--input", "-"}, {"observe", "mask", "--database", "prod"}, {"plan", "generate"}, {"codegen generate"}, {"profile", "compare extra"}, {"plan", "inspect"}, {"profile", "inspect", "--input", "-", "extra"}} {
 		if code, out, diag := invoke("", command...); code != 2 || out != "" || diag == "" {
 			t.Errorf("%v: status=%d, stdout=%q, stderr=%q", command, code, out, diag)
 		}
@@ -43,6 +43,33 @@ func TestNoWritesOnArgumentFailure(t *testing.T) {
 	got, err := os.ReadFile(path)
 	if err != nil || string(got) != "prior" {
 		t.Fatalf("output=%q, err=%v", got, err)
+	}
+}
+
+func TestObserveOffline(t *testing.T) {
+	code, out, diag := invoke("SELECT 'private", "observe", "mask", "--input", "-")
+	if code != 0 || diag != "" || strings.TrimSpace(out) != `{"text":"SELECT ?","incomplete":true}` {
+		t.Fatalf("mask sql: %d %s %s", code, out, diag)
+	}
+	code, out, diag = invoke("", "observe", "mask", "--format", "profile", "--input", "testdata/profile_compare/omni_select_base_r4lts3.json")
+	if code != 0 || diag != "" || !strings.Contains(out, "LogsByNote") {
+		t.Fatalf("mask profile: %d %s %s", code, out, diag)
+	}
+	for _, field := range []string{`"unit":"msecs"`, `"unit":"rows"`, `IS_NOT_DISTINCT_FROM($Note, ?)`} {
+		if !strings.Contains(out, field) {
+			t.Errorf("missing %s from projected profile", field)
+		}
+	}
+	for _, field := range []string{"SELECT ", "bindings", "query_text", "auto_parameters", "request_tag", "result_set"} {
+		if strings.Contains(out, field) {
+			t.Errorf("unexpected %s in projected profile", field)
+		}
+	}
+	for _, cmd := range []string{"plan", "profile"} {
+		code, report, diag := invoke(out, cmd, "inspect", "--input", "-")
+		if code != 0 || diag != "" || !strings.Contains(report, "LogsByNote") {
+			t.Fatalf("%s inspect: %d %s %s", cmd, code, report, diag)
+		}
 	}
 }
 
@@ -129,5 +156,27 @@ func TestPlanInspectScanMetadata(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestObservePreservesBatchedSeek(t *testing.T) {
+	data, err := os.ReadFile("testdata/plan_fixtures/managed_dca_v9.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fixture struct{ Plan json.RawMessage }
+	if err := json.Unmarshal(data, &fixture); err != nil {
+		t.Fatal(err)
+	}
+	raw := string(fixture.Plan)
+	code, masked, diag := invoke(raw, "observe", "mask", "--format", "profile", "--input", "-")
+	if code != 0 || diag != "" || !strings.Contains(masked, `"variable":"FirstName'2"`) {
+		t.Errorf("masked plan lost its primed binding: code=%d, %s", code, diag)
+	}
+	for _, input := range []string{raw, masked} {
+		code, out, diag := invoke(input, "plan", "inspect", "--input", "-")
+		if code != 0 || diag != "" || !strings.Contains(out, `"expression":"($SingerId_1 = $batched_SingerId')"`) || !strings.Contains(out, `"kind":"equality"`) {
+			t.Errorf("batched equality not recovered: code=%d, %s", code, diag)
+		}
 	}
 }

@@ -79,6 +79,11 @@ bytes, latency, or commit success. See the
 [mutation-count feature map](knowledge/concepts/mutation-count-analysis.md) for
 library, CLI, transaction, queue, and measurement workflows.
 
+For offline SQL and profile masking, bounded `SPANNER_SYS` and index capture, or
+nonlocking `SELECT` `PLAN` checks on an authorized GoogleSQL database without
+replaying queries, see
+[read-only observation](cmd/spanalyzer/README.md#observe-googlesql-without-replay).
+
 ### Agent skill (experimental)
 
 Choose one or more workflows. Each directory under [skills](skills/) is

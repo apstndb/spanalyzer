@@ -23,6 +23,9 @@ const usage = `Usage: spanalyzer <command> [action] [flags]
   plan inspect         read a local QueryPlan or result and report access paths
   plan report          obtain structural plans on Omni
   plan compare         compare plans for two schemas on Omni
+  observe capture      read masked query statistics, sampled profiles and index columns
+  observe plan         request a masked read-only GoogleSQL SELECT plan
+  observe mask         mask GoogleSQL or project a saved plan or profile offline
   profile inspect      read counters from one local result
   profile compare      compare saved captures or measure a workload
   profile assess       check isolation and resource pressure offline
@@ -57,6 +60,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return querycli.Run("spanalyzer vet", args, stdout, stderr)
 	}
 	if len(args) >= 2 {
+		if args[0] == "observe" && (args[1] == "capture" || args[1] == "plan" || args[1] == "mask") {
+			return querycli.Observe(args[1], args[2:], stdin, stdout, stderr)
+		}
 		if args[0] == "profile" && args[1] == "assess" {
 			return querycli.AssessProfile(args[2:], stdout, stderr)
 		}
@@ -77,7 +83,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		if leaf, ok := actions[[2]string{args[0], args[1]}]; ok {
 			return querycli.Run("spanalyzer "+args[0]+" "+args[1], append([]string{leaf}, args[2:]...), stdout, stderr)
 		}
-		if (args[1] == "--help" || args[1] == "-h") && (args[0] == "txn" || hasGroup(args[0])) {
+		if (args[1] == "--help" || args[1] == "-h") && (args[0] == "txn" || args[0] == "observe" || hasGroup(args[0])) {
 			return writeUsage(stdout)
 		}
 	}

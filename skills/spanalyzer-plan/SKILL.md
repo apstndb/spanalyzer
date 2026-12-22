@@ -34,6 +34,11 @@ A zero `seekable_key_size` alone cannot establish a full scan. Avoid sharing pre
 
 ## Collect a PLAN only when needed
 
+Use `spanalyzer observe mask` offline without credentials for saved GoogleSQL.
+Use `--format profile` for JSON plans. Review retained identifiers before sharing. For authorized
+live databases, run `spanalyzer observe plan` with typed bindings (`{}` for none)
+and inspect with `spanalyzer plan inspect`.
+
 For an authorized Omni run, use `plan report --config <file> --output json`. This can
 create a database on an attached endpoint (`SPANEMUBOOST_ENDPOINT_FILE` or
 `SPANEMUBOOST_OMNI_URI`) or start pinned Omni via Docker. Attached databases remain by
