@@ -109,20 +109,30 @@ func validateVersion(b []byte, commit string) error {
 	return nil
 }
 
-func build(bin, commit string) error {
-	root, err := os.Getwd()
-	if err != nil {
-		return err
+// A local clone excludes ignored source files and gives Go a real .git
+// directory. In a nested linked worktree Go can stamp the outer checkout.
+// Borrow objects only during the build. Never export checkout-specific Git
+// variables to module downloads.
+func snapshot(dst string) error {
+	cmd := exec.Command("git", "clone", "--quiet", "--local", "--shared", "--no-tags", "--", ".", dst)
+	cmd.Stderr = os.Stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("copy committed sources: %w", err)
 	}
-	dir, err := git("rev-parse", "--absolute-git-dir")
-	if err != nil {
+	return nil
+}
+
+func build(bin, commit string) error {
+	root := filepath.Join(filepath.Dir(bin), "source")
+	if err := snapshot(root); err != nil {
 		return err
 	}
 	cmd := exec.Command("go", "build", "-trimpath", "-buildvcs=true", "-o", bin, "./cmd/spanalyzer")
-	// Go's VCS search can find the enclosing checkout instead of a nested
-	// linked worktree. Scope the Git override to this build and check its stamp.
-	cmd.Env = append(os.Environ(), "GIT_DIR="+dir, "GIT_WORK_TREE="+root,
-		"GOWORK="+filepath.Join(root, "go.work"), "GOOS="+runtime.GOOS, "GOARCH="+runtime.GOARCH, "GOFLAGS=")
+	cmd.Dir = root
+	// Empty GOFLAGS would fall back to a persisted go env setting, which
+	// could inject build tags or an overlay into the matched binary.
+	cmd.Env = append(cmd.Environ(), "GOWORK="+filepath.Join(root, "go.work"),
+		"GOOS="+runtime.GOOS, "GOARCH="+runtime.GOARCH, "GOFLAGS=-trimpath")
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("build spanalyzer: %w", err)
@@ -164,7 +174,9 @@ func bundle(dst string) error {
 	}
 	// Use the same immutable revision for all examples and skills.
 	args := append([]string{"archive", "--format=tar", commit, "--"}, inputs...)
-	src, err := exec.Command("git", args...).Output()
+	archive := exec.Command("git", args...)
+	archive.Stderr = os.Stderr
+	src, err := archive.Output()
 	if err != nil {
 		return fmt.Errorf("read bundle inputs: %w", err)
 	}
@@ -181,7 +193,10 @@ func bundle(dst string) error {
 		return err
 	}
 	// Publish the complete file without overwriting a concurrent writer.
-	return os.Link(out.Name(), dst)
+	if err := os.Link(out.Name(), dst); err != nil {
+		return fmt.Errorf("publish archive with a hard link: %w", err)
+	}
+	return nil
 }
 
 func pack(out io.Writer, bin, commit string, src io.Reader) error {

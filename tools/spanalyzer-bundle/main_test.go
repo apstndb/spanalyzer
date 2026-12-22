@@ -9,7 +9,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -146,14 +148,130 @@ func TestCheckoutInputs(t *testing.T) {
 			t.Errorf("missing or non-regular input %q: %v", name, err)
 		}
 	}
-	skills, err := filepath.Glob(filepath.Join(root, "skills", "*", "SKILL.md"))
-	if err != nil || len(skills) == 0 {
-		t.Fatalf("no skills: %v", err)
-	}
-	for _, file := range skills {
+	// Skills can grow supporting files or refer to additional examples.
+	// Report drift for review, never add files to a release automatically.
+	example := regexp.MustCompile(`(?:cmd/spanalyzer/)?testdata/[a-zA-Z0-9_./-]+`)
+	err := filepath.WalkDir(filepath.Join(root, "skills"), func(file string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() || strings.HasPrefix(d.Name(), ".") {
+			return err
+		}
 		name, err := filepath.Rel(root, file)
 		if err != nil || !slices.Contains(inputs, filepath.ToSlash(name)) {
-			t.Errorf("unbundled skill %q: %v", file, err)
+			t.Errorf("unbundled skill file %q: %v", file, err)
 		}
+		if d.Name() != "SKILL.md" {
+			return nil
+		}
+		b, err := os.ReadFile(file)
+		if err != nil {
+			return err
+		}
+		for _, path := range example.FindAllString(string(b), -1) {
+			checkExample(t, root, name, strings.TrimSuffix(path, "."))
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func checkExample(t *testing.T, root, skill, path string) {
+	t.Helper()
+	file := filepath.Join(root, filepath.FromSlash(path))
+	info, err := os.Stat(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !info.IsDir() {
+		if !slices.Contains(inputs, path) {
+			t.Errorf("%s needs unbundled example %s", skill, path)
+		}
+		return
+	}
+	// The experiment examples set a shell variable to a fixture directory.
+	entries, err := os.ReadDir(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if !slices.Contains(inputs, path+"/"+entry.Name()) {
+			t.Errorf("%s references a directory with an unbundled entry %s/%s", skill, path, entry.Name())
+		}
+	}
+}
+
+func TestCleanRevision(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("requires git")
+	}
+	// Keep the fixture independent of global ignore files and commit hooks.
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	for _, key := range []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"} {
+		if _, ok := os.LookupEnv(key); ok {
+			t.Setenv(key, "")
+			if err := os.Unsetenv(key); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	t.Chdir(t.TempDir())
+	run := func(args ...string) string {
+		t.Helper()
+		out, err := git(args...)
+		if err != nil {
+			t.Fatalf("git %v: %v", args, err)
+		}
+		return out
+	}
+	write := func(name, value string) {
+		t.Helper()
+		if err := os.WriteFile(name, []byte(value), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run("init", "-q", "--template=")
+	write(".gitignore", "ignored.go\n")
+	run("add", ".gitignore")
+	run("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "fixture")
+	write("ignored.go", "invalid")
+	want := run("rev-parse", "HEAD")
+	if got, err := revision(); err != nil || got != want {
+		t.Fatalf("clean checkout got %s, %v", got, err)
+	}
+	dst := filepath.Join(t.TempDir(), "source")
+	if err := snapshot(dst); err != nil {
+		t.Fatal(err)
+	}
+	if got := run("-C", dst, "rev-parse", "HEAD"); got != want {
+		t.Fatalf("snapshot got revision %s", got)
+	}
+	if _, err := os.Lstat(filepath.Join(dst, "ignored.go")); !os.IsNotExist(err) {
+		t.Fatalf("snapshot should exclude ignored source: %v", err)
+	}
+	t.Run("subdirectory", func(t *testing.T) {
+		if err := os.Mkdir("subdir", 0700); err != nil {
+			t.Fatal(err)
+		}
+		t.Chdir("subdir")
+		if _, err := revision(); err == nil || !strings.Contains(err.Error(), "root") {
+			t.Errorf("subdirectory: %v", err)
+		}
+	})
+	write("extra", "untracked")
+	if _, err := revision(); err == nil {
+		t.Fatal("accepted untracked file")
+	}
+	if err := os.Remove("extra"); err != nil {
+		t.Fatal(err)
+	}
+	write(".gitignore", "new contents")
+	if _, err := revision(); err == nil {
+		t.Fatal("accepted dirty checkout")
+	}
+	run("add", ".gitignore")
+	if _, err := revision(); err == nil {
+		t.Fatal("accepted staged changes")
 	}
 }
