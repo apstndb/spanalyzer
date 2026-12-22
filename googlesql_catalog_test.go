@@ -64,3 +64,32 @@ CREATE PROPERTY GRAPH MyGraph NODE TABLES (T LABEL LocalNode PROPERTIES (V));`
 		})
 	}
 }
+
+// Views are registered after base tables. This exercises the public catalog
+// builder with a deterministic collision regardless of table iteration order.
+func TestGraphTableAndNamedView(t *testing.T) {
+	const ddl = `CREATE SCHEMA app;
+CREATE TABLE T (id INT64 NOT NULL, V STRING(MAX)) PRIMARY KEY(id);
+CREATE VIEW app.T SQL SECURITY INVOKER AS SELECT 1 AS id;
+CREATE PROPERTY GRAPH MyGraph NODE TABLES (T LABEL LocalNode PROPERTIES (V));`
+	c, err := BuildGoogleSQLCatalogFromDDL("graph.sql", ddl, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := c.SpannerCatalog.PropertyGraphs["MyGraph"]
+	if g == nil || len(g.NodeTables) != 1 {
+		t.Fatalf("expected one graph node table, got %+v", g)
+	}
+	state := propertyGraphBuildState{catalog: c}
+	input, _, err := state.inputTable(g.NodeTables[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	full, err := input.FullName()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if full != "T" {
+		t.Fatalf("graph input = %s, want T", full)
+	}
+}
