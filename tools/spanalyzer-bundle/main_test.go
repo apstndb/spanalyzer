@@ -195,6 +195,9 @@ func checkExample(t *testing.T, root, skill, path string) {
 		t.Fatal(err)
 	}
 	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name(), ".") {
+			continue
+		}
 		if !slices.Contains(inputs, path+"/"+entry.Name()) {
 			t.Errorf("%s references a directory with an unbundled entry %s/%s", skill, path, entry.Name())
 		}

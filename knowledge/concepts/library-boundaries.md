@@ -364,9 +364,9 @@ shasum -a 256 -c SHA256SUMS
 
 The tool compiles `spanalyzer` from a temporary local Git clone of the selected
 clean revision using the committed `go.work` and host toolchain. It excludes
-Git-ignored sources and overrides `GOFLAGS` for the CLI build. The initial `go
-run` still uses your environment. Go may fetch missing modules. Choose a fresh
-output path on a filesystem that supports hard links.
+Git-ignored sources and overrides `GOFLAGS` for the CLI build. The initial
+`go run` still uses your environment. Go may fetch missing modules and checksums.
+Choose a fresh output path on a filesystem that supports hard links.
 
 The unpacked `spanalyzer/` subtree contains the host build at `bin/spanalyzer`,
 all eight `skills/<name>/SKILL.md` files, `LICENSE`, relative example inputs, an
