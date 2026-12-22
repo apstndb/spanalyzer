@@ -2234,8 +2234,9 @@ YAML does not expose a `conflict` block.
 For `insert` and `replace`, include every `NOT NULL` column, including primary
 keys, unless the catalog supplies a default or generates the column. Declaring
 `key` does not supply column values. Omit computed and hidden columns from
-`insert.columns`. For example, with a computed `Shard` in `PRIMARY KEY (Shard,
-SingerId)`, the input still includes `SingerId` and omits `Shard`.
+`insert.columns`. For example, with a computed `Shard` in
+`PRIMARY KEY (Shard, SingerId)`, the input still includes `SingerId` and
+omits `Shard`.
 
 For `upsert`, the generator requires `insert.columns` to equal the exact set
 of writable primary key columns plus `update.columns`, including writable
