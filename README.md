@@ -22,6 +22,11 @@ Build the experimental unified command from this checkout with
 [command migration table](knowledge/concepts/library-boundaries.md#replace-the-commands).
 During this preview, the three original entry points share the same handlers.
 
+To package a preview `spanalyzer` binary alongside its eight matched skill
+folders from one clean revision without changing personal skill installations,
+see
+[Build a matched bundle](knowledge/concepts/library-boundaries.md#build-a-matched-bundle).
+
 Install the public preview from outside a checkout with
 `go install github.com/apstndb/spanalyzer/cmd/spanalyzer@main`. For a
 reproducible build, use `@<commit>` in place of `@main`.
@@ -79,7 +84,7 @@ library, CLI, transaction, queue, and measurement workflows.
 Choose one or more workflows. Each directory under [skills](skills/) is
 self-contained. Copy the whole directory, including `SKILL.md`, to a search
 path below, replacing `spanalyzer` in the example paths and invocations with the
-chosen skill name. Run the CLI from the same checkout.
+chosen skill name. Run the CLI from the same checkout or bundle.
 
 | Skill | When to use it |
 | --- | --- |
