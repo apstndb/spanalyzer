@@ -21,7 +21,7 @@ type mutationCountSchemaModel struct {
 	// DeclaredIndexUnique records known uniqueness by fully qualified DDL index name.
 	DeclaredIndexUnique map[string]bool
 	ForeignKeys         []mutationCountForeignKey
-	backing             BackingIndexPrediction
+	backing             backingIndexForecast
 	SourceSHA256        string
 	IndexSource         string
 }
@@ -363,24 +363,25 @@ func (s *mutationCountSchemaModel) withObservedIndexes(indexes []IndexObservatio
 	return &clone, nil
 }
 
-func (s *mutationCountSchemaModel) potentialManaged(table string) int64 {
+func (s *mutationCountSchemaModel) potentialManaged(table string) (count int64, cyclic bool) {
 	if s.IndexSource != "ddl_declared_only" {
-		return 0
+		return 0, false
 	}
-	// A shared prediction contributes once. Each unresolved side retains
-	// its own upper bound. Neither can establish actual index membership.
-	var n int64
+	// Count shared predictions once. Keep a separate upper bound for
+	// unresolved sides and for cycles without a successful write sample.
+	count = s.backing.cyclicPrefixes[strings.ToLower(table)]
+	cyclic = count > 0
 	for _, idx := range s.backing.Indexes {
 		if strings.EqualFold(idx.Table, table) {
-			n++
+			count++
 		}
 	}
 	for _, side := range s.backing.Unresolved {
 		if strings.EqualFold(side.Table, table) {
-			n++
+			count++
 		}
 	}
-	return n
+	return count, cyclic
 }
 
 func mutationPrimaryKeys(t *catalogmodel.Table) []string {

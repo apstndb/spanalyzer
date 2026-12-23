@@ -71,6 +71,14 @@ when the entry sits on the parent side. If `--table` filtered out that child
 table, re-run the same command without `--table` to inspect its declaration.
 Expression indexes do not support this prediction.
 
+In DDL-only schema inspection, `--predict-backing-indexes` forecasts catalog
+layout and does not establish insert success. Some tested cyclic foreign keys
+had no child index even when matching inserts failed. In DDL-only `analyze
+--mode mutation_count`, `cyclic_pk_permutation` in `uncertainties` marks
+conservative headroom in bounds and row-image estimates for inserts, upserts,
+updates, and deletes. The four-column study tested matching inserts only. A
+complete observed snapshot overrides DDL-only index accounting.
+
 ## Queries and proto bundles
 
 ```sh
