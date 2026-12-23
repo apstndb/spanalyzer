@@ -56,13 +56,27 @@ func TestWritePlanMutationCountBounds(t *testing.T) {
 
 func TestWritePlanKeepsUnavailableCountDiagnostic(t *testing.T) {
 	dir := t.TempDir()
-	writeTestFile(t, filepath.Join(dir, "schema.sql"), `CREATE TABLE T(Id INT64 NOT NULL,V STRING(MAX)) PRIMARY KEY(Id); CREATE TABLE IF NOT EXISTS T(Id INT64 NOT NULL,V STRING(MAX)) PRIMARY KEY(Id);`)
+	// The first T is the sole effective declaration. Only genuinely
+	// conflicting final names should make the count unavailable.
+	const ddl = `CREATE TABLE T(Id INT64 NOT NULL,V STRING(MAX)) PRIMARY KEY(Id);
+CREATE TABLE IF NOT EXISTS T(Id INT64 NOT NULL,V STRING(MAX)) PRIMARY KEY(Id);`
+	writeTestFile(t, filepath.Join(dir, "schema.sql"), ddl)
 	config := QueryCodegenConfig{Package: "db", Client: GoStructTargetSpanner, Schemas: []QueryCodegenSchema{{Name: "app", DDL: "schema.sql"}}, Writes: []QueryCodegenWrite{{Name: "Insert", Catalog: "app", Table: "T", Operation: "insert", InputStruct: "Input", Insert: QueryCodegenWriteInsert{Columns: []string{"Id", "V"}}, Methods: []string{"mutation"}}}}
 	plan, err := BuildQueryCodegenPlan(config, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(plan.Writes) != 1 || plan.Writes[0].MutationCountError == "" {
+	if len(plan.Writes) != 1 || plan.Writes[0].MutationCountError != "" || len(plan.Writes[0].MutationCounts) == 0 {
+		t.Fatal("a skipped declaration must not prevent mutation accounting")
+	}
+	writeTestFile(t, filepath.Join(dir, "schema.sql"), ddl+`
+CREATE TABLE Other(Id INT64 NOT NULL) PRIMARY KEY(Id);
+CREATE TABLE other(Id INT64 NOT NULL) PRIMARY KEY(Id);`)
+	plan, err = BuildQueryCodegenPlan(config, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Writes) != 1 || !strings.Contains(plan.Writes[0].MutationCountError, "ambiguous table spelling") {
 		t.Fatal("unsupported count catalog must remain explicit without breaking valid DTO planning")
 	}
 }
