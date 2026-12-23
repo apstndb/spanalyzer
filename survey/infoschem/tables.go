@@ -156,8 +156,8 @@ type DatabaseOption struct {
 }
 
 // Index represents INFORMATION_SCHEMA.INDEXES (real superset).
-// Emulator v1.5.53+ exposes FILTER, but SEARCH_PARTITION_BY, SEARCH_ORDER_BY,
-// and SEARCH_UNNEST are still absent from Emulator v1.5.56.
+// Emulator 1.5.59 exposes SEARCH_PARTITION_BY and SEARCH_ORDER_BY.
+// SEARCH_UNNEST is available on managed Spanner and recent Omni releases.
 type Index struct {
 	TableCatalog      string   `spanner:"TABLE_CATALOG"`
 	TableSchema       string   `spanner:"TABLE_SCHEMA"`
@@ -170,9 +170,9 @@ type Index struct {
 	IndexState        *string  `spanner:"INDEX_STATE"`
 	Filter            *string  `spanner:"FILTER"`
 	SpannerIsManaged  bool     `spanner:"SPANNER_IS_MANAGED"`
-	SearchPartitionBy []string `spanner:"SEARCH_PARTITION_BY"` // real only
-	SearchOrderBy     []string `spanner:"SEARCH_ORDER_BY"`     // real only
-	SearchUnnest      []string `spanner:"SEARCH_UNNEST"`       // real and newer Omni only
+	SearchPartitionBy []string `spanner:"SEARCH_PARTITION_BY"`
+	SearchOrderBy     []string `spanner:"SEARCH_ORDER_BY"`
+	SearchUnnest      []string `spanner:"SEARCH_UNNEST"` // real and newer Omni only
 }
 
 // IndexColumn represents INFORMATION_SCHEMA.INDEX_COLUMNS.

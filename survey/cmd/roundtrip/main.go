@@ -2,7 +2,7 @@
 //  1. Start a Spanner emulator via spanemuboost (testcontainers)
 //  2. Create a database with sample DDL
 //  3. Query INFORMATION_SCHEMA via astconv.LoadSchema
-//  4. Convert to memefish AST → generate SQL
+//  4. Export SQL with Schema.ToDDLStrings
 package main
 
 import (
@@ -102,7 +102,7 @@ func main() {
 	printSchemaSummary(schema)
 
 	// Convert to DDL
-	ddls, err := schema.ToDDLStatements()
+	ddls, err := schema.ToDDLStrings()
 	if err != nil {
 		log.Fatalf("Failed to convert to DDL: %v", err)
 	}
@@ -110,7 +110,7 @@ func main() {
 	fmt.Println("=== Generated DDL ===")
 	fmt.Println()
 	for _, d := range ddls {
-		fmt.Println(d.SQL() + ";")
+		fmt.Println(d + ";")
 		fmt.Println()
 	}
 }

@@ -106,6 +106,14 @@ value is retained. Groups listed in `Schema.LocalityGroups` survive even when
 they have no explicit options. With option rows alone, a group needs at least
 one row that survives the inheritance check. See the [managed catalog observations](https://github.com/apstndb/spanalyzer-research/blob/bb55d33460bcf39caf39e5a7a35653aea38c7bcf/knowledge/research/runtime-verification/managed-information-schema-is-inherited-rollout-20260916.md).
 
+### Search indexes partitioned by array elements
+
+Use `Schema.ToDDLStrings()` to export a GoogleSQL search index with `UNNEST(Tracks) AS Track PARTITION BY Track`. The exporter reads the source column and alias from `INDEXES.SEARCH_UNNEST`. Because memefish v0.9.0 has no field for this clause, `ToDDLStatements()` reports the index name and returns an error for the entire typed export. Ordinary search indexes work with both APIs.
+
+`INDEX_COLUMNS.ORDINAL_POSITION` orders token columns, which can have `NULL` `COLUMN_ORDERING`. Stored columns have `NULL` ordinals, so their original `STORING` order cannot be recovered from the catalog. `SEARCH_PARTITION_BY` and `SEARCH_ORDER_BY` identify physical keys, and `INDEX_COLUMNS.COLUMN_ORDERING` supplies sort direction for order keys. For earlier AST snapshots, the base table column type can identify a token key, and the exporter returns an error if an `ASC` key lacks both its type and a partition or sort role.
+
+The [managed receipt](https://github.com/apstndb/spanalyzer-research/blob/28b05ee7622be6ebdc4a0f93fa4279ad6a05ff1b/knowledge/research/runtime-verification/evidence/managed-recheck-20261127/receipt.json#L517-L523) records a single unquoted pair. Defensive decoding tests cover quoted pairs.
+
 ### Scalar-expression indexes
 
 Managed Spanner and the pinned Spanner Omni runtime accepted GoogleSQL index

@@ -30,6 +30,8 @@ func TestDatabaseIDFromResource(t *testing.T) {
 	}
 }
 
+const loaderSearchIndex = "CREATE SEARCH INDEX AccountsByMemo ON Accounts(MemoTokens) STORING (Memo) ORDER BY Balance DESC"
+
 var loaderSampleDDLs = []string{
 	"CREATE SCHEMA app",
 
@@ -64,8 +66,12 @@ var loaderSampleDDLs = []string{
 	`CREATE TABLE Accounts (
   AccountId INT64 NOT NULL,
   Balance INT64 NOT NULL,
+  Memo STRING(MAX),
+  MemoTokens TOKENLIST AS (TOKENIZE_FULLTEXT(Memo)) HIDDEN,
   CONSTRAINT BalancePositive CHECK (Balance >= 0),
 ) PRIMARY KEY (AccountId)`,
+
+	loaderSearchIndex,
 
 	`CREATE TABLE app.Parents (
   ParentId INT64 NOT NULL,
@@ -163,8 +169,11 @@ func TestLoadSchema_EmulatorRoundtrip(t *testing.T) {
 	views := make(map[string]*ast.CreateView)
 	sequences := make(map[string]*ast.CreateSequence)
 	var changeStream *ast.CreateChangeStream
+	var searchIndexSQL string
 	for _, d := range ddls {
 		switch ddl := d.(type) {
+		case *ast.CreateSearchIndex:
+			searchIndexSQL = ddl.SQL()
 		case *ast.CreateTable:
 			tables[ddl.Name.SQL()] = ddl
 		case *ast.CreateIndex:
@@ -202,6 +211,9 @@ func TestLoadSchema_EmulatorRoundtrip(t *testing.T) {
 		}
 	}
 
+	if searchIndexSQL != loaderSearchIndex {
+		t.Errorf("reconstructed search index = %q, want %q", searchIndexSQL, loaderSearchIndex)
+	}
 	accounts := tables["Accounts"]
 	if accounts == nil || len(accounts.TableConstraints) != 1 || accounts.TableConstraints[0].Constraint == nil || !strings.Contains(accounts.TableConstraints[0].Constraint.SQL(), "Balance >= 0") {
 		t.Errorf("reconstructed Accounts check constraint = %#v", accounts)

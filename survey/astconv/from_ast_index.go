@@ -151,7 +151,14 @@ func fromCreateSearchIndex(s *Schema, csi *ast.CreateSearchIndex) error {
 
 	if csi.OrderBy != nil {
 		for _, item := range csi.OrderBy.Items {
-			idx.SearchOrderBy = append(idx.SearchOrderBy, item.SQL())
+			// This snapshot has no separate INDEX_COLUMNS row for a sort
+			// key. Preserve the default so a missing live row cannot turn
+			// an unknown direction into an implicit ASC on export.
+			key := item.SQL()
+			if item.Dir == "" {
+				key += " ASC"
+			}
+			idx.SearchOrderBy = append(idx.SearchOrderBy, key)
 		}
 	}
 
@@ -185,7 +192,7 @@ func fromCreateSearchIndex(s *Schema, csi *ast.CreateSearchIndex) error {
 			IndexType:       "SEARCH",
 			ColumnName:      tlp.Name,
 			OrdinalPosition: &ordinal,
-			ColumnOrdering:  new("ASC"),
+			SpannerType:     new("TOKENLIST"),
 		})
 	}
 
