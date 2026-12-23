@@ -435,6 +435,8 @@ type planReportQuery struct {
 	NormalizedOperators   []planReportOperator                      `json:"normalized_operators,omitempty" yaml:"normalized_operators,omitempty"`
 	OperatorEdges         []planReportOperatorEdge                  `json:"operator_edges,omitempty" yaml:"operator_edges,omitempty"`
 	AccessPaths           []planReportAccessPath                    `json:"access_paths,omitempty" yaml:"access_paths,omitempty"`
+	ReferenceOrigins      []planReportReferenceOrigin               `json:"reference_origins,omitempty" yaml:"reference_origins,omitempty"`
+	ComputedFields        []planReportComputedField                 `json:"computed_fields,omitempty" yaml:"computed_fields,omitempty"`
 	Plan                  string                                    `json:"plan,omitempty" yaml:"plan,omitempty"`
 	Error                 string                                    `json:"error,omitempty" yaml:"error,omitempty"`
 	OptimizerNotPinned    bool                                      `json:"optimizer_not_pinned,omitempty" yaml:"optimizer_not_pinned,omitempty"`
@@ -464,6 +466,8 @@ type serializedPlanReportQuery struct {
 	NormalizedOperators   []planReportOperator                      `json:"normalized_operators,omitempty" yaml:"normalized_operators,omitempty"`
 	OperatorEdges         interface{}                               `json:"operator_edges,omitempty" yaml:"operator_edges,omitempty"`
 	AccessPaths           interface{}                               `json:"access_paths,omitempty" yaml:"access_paths,omitempty"`
+	ReferenceOrigins      []planReportReferenceOrigin               `json:"reference_origins,omitempty" yaml:"reference_origins,omitempty"`
+	ComputedFields        []planReportComputedField                 `json:"computed_fields,omitempty" yaml:"computed_fields,omitempty"`
 	Plan                  string                                    `json:"plan,omitempty" yaml:"plan,omitempty"`
 	Error                 string                                    `json:"error,omitempty" yaml:"error,omitempty"`
 	OptimizerNotPinned    bool                                      `json:"optimizer_not_pinned,omitempty" yaml:"optimizer_not_pinned,omitempty"`
@@ -514,6 +518,8 @@ func (q planReportQuery) serialized() serializedPlanReportQuery {
 		NormalizedOperators:   q.NormalizedOperators,
 		OperatorEdges:         operatorEdges,
 		AccessPaths:           accessPaths,
+		ReferenceOrigins:      q.ReferenceOrigins,
+		ComputedFields:        q.ComputedFields,
 		Plan:                  q.Plan,
 		Error:                 q.Error,
 		OptimizerNotPinned:    q.OptimizerNotPinned,
@@ -854,6 +860,7 @@ func buildPlanReportWithAnalyzer(ctx context.Context, config querygen.QueryCodeg
 				report.Queries = append(report.Queries, reportQuery)
 				continue
 			}
+			reportQuery.ReferenceOrigins, reportQuery.ComputedFields = planReportReferenceDetails(queryPlan, accessPaths)
 		}
 
 		reportQuery.NormalizedOperators = normalizedOperators
@@ -1745,6 +1752,8 @@ func writePlanReportMarkdown(w io.Writer, report planReport) error {
 			continue
 		}
 		fmt.Fprintf(&b, "```text\n%s\n```\n\n", query.Plan)
+		writeReferenceOriginsMarkdown(&b, query.ReferenceOrigins)
+		writeComputedFieldsMarkdown(&b, query.ComputedFields)
 	}
 	if len(report.ContractEvaluations) > 0 {
 		fmt.Fprintf(&b, "## Contract Evaluations\n\n")

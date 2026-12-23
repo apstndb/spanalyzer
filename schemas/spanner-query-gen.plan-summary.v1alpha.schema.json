@@ -1905,14 +1905,13 @@
           "type": "string"
         },
         "child_indexes": {
-          "description": "Direct child PlanNode indexes from child_links.",
+          "description": "PlanNode indexes in child_links order. Separate links may reference the same node.",
           "items": {
             "description": "PlanNode index.",
             "minimum": 0,
             "type": "integer"
           },
-          "type": "array",
-          "uniqueItems": true
+          "type": "array"
         },
         "descendant_indexes": {
           "description": "Transitive child PlanNode indexes reachable through child_links.",

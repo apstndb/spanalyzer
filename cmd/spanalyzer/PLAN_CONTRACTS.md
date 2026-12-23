@@ -1118,6 +1118,18 @@ their raw metadata strings, and absent metadata stays absent.
 The annotation uses the pinned stock renderer and needs no external workspace
 replacement.
 
+### Tracing sort keys and struct fields
+
+In full JSON and YAML reports, `queries[].reference_origins` links a scalar `reference_index` to the `consumer_index` that reads it and the `operator_index` that provides evidence. Markdown renders these diagnostics below the plan.
+
+- For `descending_key` and `ascending_key`, an exact name match wins. In observed ordering positions, ` (DESC)` and ` (ASC NULLS FIRST)` can qualify a unique output on the input branch. Only a direct reference chain identifies the scan column.
+- `struct_fields` groups a whole value such as `$v1` with `v1.Pid` and `v1.N` on a single Compute Struct. Output scalar indices stay distinct even when names repeat (`duplicate_name`).
+- For `field_access`, read `field_path` outward from the base. A field named `S.Pid1` is one step, while accessing `S` then `Pid1` is two steps. Zero-based `ordinal` appears only when Field metadata supplies the index. Use `source` for a unique constructor output and `candidates` for repeated names. Because two SQL offsets can produce identical public plans, keep both the expression and input type to tell them apart.
+- A CTE read can rename a value. Follow `spool.reference_index` to the SpoolBuild input for the matching SpoolScan slot, where the number identifies a projected value, and follow `spool_projection` across another materialization. `spool_struct_fields` names the constructor when all valid one-to-one assignments agree, and `spool_slot_context` lists remaining candidate operators on a tie.
+- `input_reference` identifies an Array Unnest input when an enclosing Create Batch reuses its name. A Split Range can still list both operators under `ambiguous_name_context`. The remaining context kinds (`batch_order_context`, `empty_struct_context`, and `change_stream_context`) identify a nearby operator only.
+
+When Field reads a Function result, `queries[].computed_fields` groups input references by argument. An IF condition can affect the result without supplying its value. Summary and contract reports omit both diagnostics, leaving `reference_candidates`, `unresolved_references`, `seek_columns`, CEL inputs, and plan digests unchanged.
+
 ## Partial reports
 
 Static per-query analysis errors, catalog/DDL setup failures, parameter encoding

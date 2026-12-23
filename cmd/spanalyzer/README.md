@@ -999,6 +999,8 @@ queries. It acquires all optional SQL variants, DML queries configured with
 DML collection is PLAN-only and explicitly rolls back. `row_count` needs no
 result struct; other result modes retain their row-struct requirement.
 
+Full `plan-report` output traces sort keys, STRUCT fields, and materialized CTEs. See [reference origins](PLAN_CONTRACTS.md#tracing-sort-keys-and-struct-fields) when a variable has no exact match or has multiple candidates.
+
 Reports and CEL expose scan-local `access_paths` with seek and residual
 expressions, proven local column references, and catalog key facts. Full and
 summary JSON and YAML reports also list each condition's
