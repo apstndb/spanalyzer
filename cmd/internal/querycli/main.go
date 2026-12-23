@@ -641,7 +641,11 @@ func runVet(name string, args []string, stdout, stderr io.Writer) error {
 		}
 		return err
 	}
-	inspection := buildInspectionPlan(config, filepath.Dir(*configPath))
+	inspect := buildInspectionPlan
+	if *planOnly {
+		inspect = inspectPlanOnly
+	}
+	inspection := inspect(config, filepath.Dir(*configPath))
 	report := vetReportFromPlan(inspection.Plan)
 	if *planOnly {
 		for i := range report.Diagnostics {
@@ -716,6 +720,7 @@ type vetReport struct {
 }
 
 type vetDiagnostic struct {
+	NotEvaluated []string        `json:"not_evaluated,omitempty" yaml:"not_evaluated,omitempty"`
 	ID           string          `json:"id,omitempty" yaml:"id,omitempty"`
 	Stage        string          `json:"stage,omitempty" yaml:"stage,omitempty"`
 	Subject      string          `json:"subject,omitempty" yaml:"subject,omitempty"`
@@ -907,6 +912,11 @@ func writeVetReportText(w io.Writer, report vetReport) error {
 		if diagnostic.Severity == "error" && !diagnostic.Suppressible && !diagnostic.Suppressed {
 			if _, err := fmt.Fprintf(w, "error: %s %s: %s: %s\n", diagnostic.Scope, diagnostic.Name, diagnostic.Rule, diagnostic.Message); err != nil {
 				return err
+			}
+			if len(diagnostic.NotEvaluated) > 0 {
+				if _, err := io.WriteString(w, unevaluatedSummary(diagnostic.NotEvaluated)); err != nil {
+					return err
+				}
 			}
 		}
 	}
