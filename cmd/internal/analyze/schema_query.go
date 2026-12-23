@@ -2,6 +2,8 @@ package analyze
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/apstndb/spanalyzer"
@@ -10,17 +12,22 @@ import (
 	googlesql "github.com/goccy/go-googlesql"
 )
 
-// A workload shares its immutable schema, catalog and parameter types. Each
-// AnalyzeStatement call has its own resolved column IDs and hint scope.
-type queryInspector struct {
-	design   *indexDesignReport
-	table    schema.Table
-	indexes  []schema.Index
-	frontend *spanalyzer.GoogleSQLCatalog
-	respect  bool
+// One frontend per workload. Named bindings in a config are reset before
+// each target. The CLI uses this object sequentially.
+type workloadInspector struct {
+	frontend               *spanalyzer.GoogleSQLCatalog
+	tables                 map[string]*queryInspector
+	only                   string
+	respect, skipUnrelated bool
 }
 
-func newQueryInspector(s schema.Snapshot, table schema.Table, indexes []schema.Index, q inspectionQueries) (*queryInspector, error) {
+type queryInspector struct {
+	design  *indexDesignReport
+	table   schema.Table
+	indexes []schema.Index
+}
+
+func newWorkloadInspector(s schema.Snapshot, only string, indexes map[string][]schema.Index, q inspectionQueries) (*workloadInspector, error) {
 	catalog, err := catalogmodel.ForAnalysis(s)
 	if err != nil {
 		return nil, err
@@ -38,46 +45,79 @@ func newQueryInspector(s schema.Snapshot, table schema.Table, indexes []schema.I
 			return nil, err
 		}
 	}
-	return &queryInspector{table: table, indexes: indexes, frontend: frontend, respect: q.mode == "respect"}, nil
+	a := &workloadInspector{frontend: frontend, tables: make(map[string]*queryInspector), only: only, respect: q.mode == "respect", skipUnrelated: q.skip}
+	for _, name := range s.TableNames() {
+		if only != "" && name != only && !q.skip {
+			continue
+		}
+		t, ok := s.Table(name)
+		if !ok {
+			return nil, fmt.Errorf("unknown table %q", name)
+		}
+		info := &queryInspector{table: t, indexes: indexes[name]}
+		if q.suggest && (only == "" || name == only) {
+			info.design = &indexDesignReport{Queries: []queryDesign{}, Candidates: []indexCandidate{}}
+		}
+		a.tables[name] = info
+	}
+	return a, nil
 }
 
-func (a *queryInspector) analyze(sql string, ordinal int) (map[string][]string, error) {
+// Resolve each statement once, including joins. Keep scan-specific hints and
+// required columns on their own table. The effective index names of a given
+// catalog are unique, so the flat indexes map retains its original meaning.
+func (a *workloadInspector) analyze(sql string, ordinal int) (map[string][]string, []string, error) {
 	out, err := a.frontend.Helper().AnalyzeStatement(sql)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	stmt, err := out.ResolvedStatement()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	query, ok := stmt.(*googlesql.ResolvedQueryStmt)
 	if !ok {
-		return nil, fmt.Errorf("schema inspect requires a query")
+		return nil, nil, fmt.Errorf("schema inspect requires a query")
 	}
-	uses := columnUses{
-		inspector: a, scanned: make(map[string]map[int32]string), countOnly: make(map[int32]bool),
-	}
+	uses := statementUses{inspector: a, tables: make(map[string]*columnUses), countOnly: make(map[int32]bool)}
 	if a.respect {
 		uses.statementIndex, err = forceIndex(query.HintList())
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if uses.statementIndex != "" && !strings.EqualFold(uses.statementIndex, baseTableIndex) {
-			return nil, fmt.Errorf("statement FORCE_INDEX must be %s", baseTableIndex)
+			return nil, nil, fmt.Errorf("statement FORCE_INDEX must be %s", baseTableIndex)
 		}
 	}
 	if err := uses.visit(query, false); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	if len(uses.scanned) == 0 {
-		return nil, fmt.Errorf("query does not scan table %q", a.table.Name)
+	names := slices.Sorted(maps.Keys(uses.tables))
+	if len(names) == 0 && a.only != "" && !a.skipUnrelated {
+		return nil, nil, fmt.Errorf("query does not scan table %q", a.only)
 	}
-	if a.design != nil {
-		if err := a.design.add(ordinal, query, &uses); err != nil {
-			return nil, err
+	// Resolve all designs first so an error on a later table cannot leave a
+	// partial recommendation from a failed statement in the workload.
+	designs := make(map[string]*designQuery)
+	for _, name := range names {
+		u := uses.tables[name]
+		if u.inspector.design != nil {
+			d, err := resolveDesign(query, u)
+			if err != nil {
+				return nil, nil, err
+			}
+			designs[name] = d
 		}
 	}
-	return uses.candidates(), nil
+	candidates := make(map[string][]string)
+	for _, name := range names {
+		u := uses.tables[name]
+		maps.Copy(candidates, u.candidates())
+		if d := designs[name]; d != nil {
+			u.inspector.design.add(ordinal, d, u)
+		}
+	}
+	return candidates, names, nil
 }
 
 // Group by the index of each scan, so a forced self-join cannot attribute
@@ -115,13 +155,19 @@ func (u *columnUses) candidates() map[string][]string {
 // outputs. Start with the pruned scan list so that SELECT * and direct
 // projections are included even when they have no ResolvedColumnRef.
 type columnUses struct {
-	inspector      *queryInspector
+	inspector *queryInspector
+	scanned   map[string]map[int32]string
+	countOnly map[int32]bool
+}
+
+type statementUses struct {
+	inspector      *workloadInspector
 	statementIndex string
-	scanned        map[string]map[int32]string
+	tables         map[string]*columnUses
 	countOnly      map[int32]bool
 }
 
-func (u *columnUses) visit(n googlesql.ResolvedNode, directCount bool) error {
+func (u *statementUses) visit(n googlesql.ResolvedNode, directCount bool) error {
 	if u.inspector.respect {
 		if err := checkForceIndexScope(n); err != nil {
 			return err
@@ -180,7 +226,7 @@ func (u *columnUses) visit(n googlesql.ResolvedNode, directCount bool) error {
 	return nil
 }
 
-func (u *columnUses) recordScan(scan *googlesql.ResolvedTableScan) error {
+func (u *statementUses) recordScan(scan *googlesql.ResolvedTableScan) error {
 	table, err := scan.Table()
 	if err != nil {
 		return err
@@ -194,8 +240,12 @@ func (u *columnUses) recordScan(scan *googlesql.ResolvedTableScan) error {
 	if _, ok := u.inspector.frontend.SpannerCatalog.Views[name]; ok {
 		return fmt.Errorf("cannot infer STORING candidates through view %q", name)
 	}
-	if !strings.EqualFold(name, u.inspector.table.Name) {
-		return nil
+	owner := u.inspector.tables[name]
+	if owner == nil {
+		if u.inspector.only != "" && !u.inspector.skipUnrelated {
+			return nil
+		}
+		return fmt.Errorf("cannot inspect scan outside the declared tables: %q", name)
 	}
 	target := ""
 	if u.inspector.respect {
@@ -206,14 +256,23 @@ func (u *columnUses) recordScan(scan *googlesql.ResolvedTableScan) error {
 		if hint == "" {
 			hint = u.statementIndex
 		}
-		target, err = u.inspector.indexName(hint)
+		target, err = owner.indexName(hint)
 		if err != nil {
 			return err
 		}
 	}
+	// A skipped statement must still be a valid read, including hints.
+	if u.inspector.only != "" && u.inspector.only != name {
+		return nil
+	}
+	cols := u.tables[name]
+	if cols == nil {
+		cols = &columnUses{inspector: owner, scanned: make(map[string]map[int32]string), countOnly: u.countOnly}
+		u.tables[name] = cols
+	}
 	// Register even a column-free scan, for example COUNT(*).
-	if u.scanned[target] == nil {
-		u.scanned[target] = make(map[int32]string)
+	if cols.scanned[target] == nil {
+		cols.scanned[target] = make(map[int32]string)
 	}
 	columns, err := scan.ColumnList()
 	if err != nil {
@@ -224,7 +283,7 @@ func (u *columnUses) recordScan(scan *googlesql.ResolvedTableScan) error {
 		if err != nil {
 			return err
 		}
-		if u.scanned[target][id], err = col.Name(); err != nil {
+		if cols.scanned[target][id], err = col.Name(); err != nil {
 			return err
 		}
 	}
@@ -252,7 +311,7 @@ func plainCount(call *googlesql.ResolvedAggregateFunctionCall, children []google
 }
 
 // A NOT NULL declaration does not cover the missing side of an outer join.
-func (u *columnUses) nullExtended(side googlesql.ResolvedScanNode, err error) error {
+func (u *statementUses) nullExtended(side googlesql.ResolvedScanNode, err error) error {
 	if err != nil {
 		return err
 	}

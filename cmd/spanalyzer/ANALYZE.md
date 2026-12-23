@@ -79,6 +79,46 @@ conservative headroom in bounds and row-image estimates for inserts, upserts,
 updates, and deletes. The four-column study tested matching inserts only. A
 complete observed snapshot overrides DDL-only index accounting.
 
+### Workloads across tables
+
+Keep `--sql` paired with `--table`. Omit `--table` with `--sql-file` to inspect
+direct schema scans once per statement, or pass `--table T --skip-unrelated` to
+mark analyzed reads without a matching scan as `unrelated` (strict `--sql-file
+--table` keeps its prior shape and fails on unrelated queries). Both `--sql-file`
+and `--config` support `--table T --skip-unrelated`, `--suggest-indexes`, and
+`--force-index-mode` (`ignore` or `respect`). Invalid SQL, unknown forced indexes
+on a mixed path in `respect` mode, views, graphs, and unsupported scans fail.
+
+Pair `--config` with `--catalog` to inspect one named GoogleSQL Spanner catalog
+at a time (omitting `--ddl`, `--sql`, `--sql-file`, `--param`, and
+`--proto-descriptors-file`). It validates config shape, resolves relative DDL and
+descriptors, expands `sql`, `table`, and `index` queries with optional variants,
+permits per-declaration parameter types, and performs static read analysis only
+(skipping DTO generation, uniform result-type checks, and optimizer-choice
+claims).
+
+Read analysis marks declared writes `excluded` (skipping write planning), checks
+the query shape, parameter declarations, and templates on `row_count` queries
+before marking them `excluded` (failing invalid shapes), and marks
+`external_query` inner reads routed to this Spanner catalog `excluded` with
+reason `external_query` and a `target_id` ending in `#inner`.
+BigQuery SQL reads through `spanner_external_datasets` fall outside this Spanner
+inspection and are omitted.
+
+```sh
+spanalyzer schema inspect --config internal/querygen/testdata/clients/spanner/config.yaml --catalog app
+```
+
+This example reports `workload.counts` of `included` 6, `unrelated` 1
+(`ReadShadow` has no base scan), `excluded` 5 (writes), and `failed` 0, expanding
+`Find` to `(none)`, `ids`, `ids+name`, and `name`. Use the one-based `ordinal` in
+`workload.queries[]` to follow
+`tables[].regular_indexes[].storing_candidate_queries` back to each read, its
+`scanned_tables` and indexes. Config entries include `target_id` (`PLAN`
+identity), optional `variant_label`, and one-based `query_number` or
+`write_number`. Failed targets set `workload.complete=false`, preserve good rows,
+and exit nonzero.
+
 ## Queries and proto bundles
 
 ```sh

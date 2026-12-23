@@ -7,7 +7,6 @@ import (
 
 	"github.com/apstndb/spanalyzer/schema"
 	"github.com/cloudspannerecosystem/memefish/token"
-	googlesql "github.com/goccy/go-googlesql"
 )
 
 type indexDesignReport struct {
@@ -37,11 +36,7 @@ type indexCandidate struct {
 	CreateIndexSQL          string           `json:"create_index_sql,omitempty"`
 }
 
-func (r *indexDesignReport) add(ordinal int, stmt *googlesql.ResolvedQueryStmt, u *columnUses) error {
-	q, err := resolveDesign(stmt, u)
-	if err != nil {
-		return err
-	}
+func (r *indexDesignReport) add(ordinal int, q *designQuery, u *columnUses) {
 	row := queryDesign{Ordinal: ordinal, Equality: describeKeys(q.equality), Range: describeKeys(q.ranges),
 		OrderBy: describeKeys(q.order), GroupBy: describeKeys(q.group),
 		UnhandledPredicates: q.unhandledPredicates, UnhandledOrder: q.unhandledOrder, UnhandledGroup: q.unhandledGroup}
@@ -56,7 +51,6 @@ func (r *indexDesignReport) add(ordinal int, stmt *googlesql.ResolvedQueryStmt, 
 		row.Skipped = r.suggest(q, u, ordinal)
 	}
 	r.Queries = append(r.Queries, row)
-	return nil
 }
 
 // Terms in the equality prefix can move within that prefix. Only ORDER BY

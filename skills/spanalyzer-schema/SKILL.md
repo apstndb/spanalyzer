@@ -73,7 +73,25 @@ third statement forces `_BASE_TABLE`. With the default mode
 `workload.complete` before acting on the results. Because this is a static
 column check, verify actual plans before changing an index.
 
-Add `--suggest-indexes` with `--sql` or `--sql-file` to propose new index keys
+Use `spanalyzer schema inspect --sql-file` without `--table` to inspect direct
+scans across the schema, or pair `--config` with `--catalog` to inspect one named
+GoogleSQL Spanner catalog at a time.
+
+Config read analysis marks declared writes `excluded` (skipping write planning),
+checks the query shape, parameter declarations, and templates on `row_count`
+queries before excluding them (failing invalid shapes), and marks
+`external_query` inner reads targeting that catalog `excluded` (reason
+`external_query`, `target_id` ending in `#inner`).
+
+Add `--table T --skip-unrelated` to mark analyzed reads with no matching scan as
+`unrelated`, optionally passing `--suggest-indexes` or `--force-index-mode`
+(`ignore` or `respect`). Inspect `workload.counts` and `workload.queries[]`
+(`ordinal` linking `tables[].regular_indexes[].storing_candidate_queries`,
+`target_id`, `variant_label`, `query_number` or `write_number`), treating
+`workload.complete=false` and a nonzero exit as partial results without assuming
+optimizer index selection.
+
+Add `--suggest-indexes` with `--sql`, `--sql-file` or `--config` to propose new index keys
 even when the table has no declared secondary indexes.
 
 ```sh
@@ -92,7 +110,7 @@ Inspect `tables[].index_design.queries` for unhandled predicates, ordering, and
 grouping. Restricting a primary key column to a list of possible values can
 cause the analyzer to withhold a competing design.
 
-Omit `--table`, `--column`, `--sql` and `--sql-file` to list declared tables.
+Omit `--table`, `--column`, `--sql`, `--sql-file` and `--config` to list declared tables.
 Pass the exact table name when checking columns, `--ddl -` for stdin, or
 `--proto-descriptors-file` for a referenced proto bundle. Record `schema_sha256`
 to identify the DDL bytes.
