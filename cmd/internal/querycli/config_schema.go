@@ -187,6 +187,11 @@ func planReportJSONSchema() map[string]interface{} {
 	const scanTypeDescription = "Normalized scan_type metadata, for example table_scan, index_scan, batch_scan, " +
 		"search_index_scan, vector_index_metadata_scan, vector_index_root_scan, vector_index_leaf_scan, or filter_scan."
 
+	// Serialize Result can link one Array Subquery as both a value and
+	// a Scalar. Child indexes follow the links, while descendants form a set.
+	children := integerListSchema("PlanNode indexes in child_links order. Separate links may reference the same node.")
+	delete(children, "uniqueItems")
+
 	return map[string]interface{}{
 		"$schema":              "https://json-schema.org/draft/2020-12/schema",
 		"$id":                  "https://github.com/apstndb/spanalyzer/schemas/spanner-query-gen.plan-report.v1alpha.schema.json",
@@ -331,7 +336,7 @@ func planReportJSONSchema() map[string]interface{} {
 				"tvf_name":              stringSchema("Raw table-valued function name for TVF operators."),
 				"scalar_aggregate":      boolSchema("Whether a stream aggregate consumes its full input before emitting one scalar result."),
 				"full_scan":             boolSchema("Whether the PlanNode metadata marks a full scan."),
-				"child_indexes":         integerListSchema("Direct child PlanNode indexes from child_links."),
+				"child_indexes":         children,
 				"descendant_indexes":    integerListSchema("Transitive child PlanNode indexes reachable through child_links."),
 				"subtree_family_counts": completeOperatorFamilyIntegerMapSchema("Complete operator family counts for this PlanNode subtree, including the operator itself. Contains every operator_family enum value; absent families are represented by 0."),
 			}),
@@ -453,6 +458,8 @@ func planReportQueryJSONSchema() map[string]interface{} {
 		"normalized_operators":    arraySchemaAllowEmpty(map[string]interface{}{"$ref": "#/$defs/operator"}),
 		"operator_edges":          arraySchemaAllowEmpty(map[string]interface{}{"$ref": "#/$defs/operator_edge"}),
 		"access_paths":            arraySchemaAllowEmpty(map[string]interface{}{"$ref": "#/$defs/access_path"}),
+		"reference_origins":       arraySchema(planReferenceOriginJSONSchema()),
+		"computed_fields":         arraySchema(planComputedFieldJSONSchema()),
 		"variant":                 map[string]interface{}{"$ref": "#/$defs/variant"},
 		"seek_comparison": objectSchema([]interface{}{"source_target_id", "force_index", "requested_size"}, map[string]interface{}{
 			"source_target_id": targetIDSchema("Target ID of the registered SQL shape used for the comparison."),
@@ -498,6 +505,8 @@ func planReportQuerySuccessOnlyFields() []string {
 		"normalized_operators",
 		"operator_edges",
 		"access_paths",
+		"reference_origins",
+		"computed_fields",
 		"plan",
 		"classification_warnings",
 	}

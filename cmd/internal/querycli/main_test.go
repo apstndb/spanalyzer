@@ -1237,6 +1237,8 @@ func TestPlanReportSchemaErrorAndSkippedQueriesForbidPlanFields(t *testing.T) {
 		"normalized_operators",
 		"operator_edges",
 		"access_paths",
+		"reference_origins",
+		"computed_fields",
 		"plan",
 		"classification_warnings",
 	}
@@ -3665,6 +3667,7 @@ func TestPlanReportOperatorsClassifySubqueryJoinHintOperators(t *testing.T) {
 }
 
 type planReportOperatorFixture struct {
+	SQL          string            `json:"sql"`
 	Plan         json.RawMessage   `json:"plan"`
 	WantFamilies map[string]string `json:"want_families"`
 }

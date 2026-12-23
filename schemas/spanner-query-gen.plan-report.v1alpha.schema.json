@@ -1905,14 +1905,13 @@
           "type": "string"
         },
         "child_indexes": {
-          "description": "Direct child PlanNode indexes from child_links.",
+          "description": "PlanNode indexes in child_links order. Separate links may reference the same node.",
           "items": {
             "description": "PlanNode index.",
             "minimum": 0,
             "type": "integer"
           },
-          "type": "array",
-          "uniqueItems": true
+          "type": "array"
         },
         "descendant_indexes": {
           "description": "Transitive child PlanNode indexes reachable through child_links.",
@@ -2692,6 +2691,16 @@
                 },
                 {
                   "required": [
+                    "reference_origins"
+                  ]
+                },
+                {
+                  "required": [
+                    "computed_fields"
+                  ]
+                },
+                {
+                  "required": [
                     "plan"
                   ]
                 },
@@ -2753,6 +2762,16 @@
                 },
                 {
                   "required": [
+                    "reference_origins"
+                  ]
+                },
+                {
+                  "required": [
+                    "computed_fields"
+                  ]
+                },
+                {
+                  "required": [
                     "plan"
                   ]
                 },
@@ -2786,6 +2805,100 @@
           "items": {
             "$ref": "#/$defs/diagnostic"
           },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "computed_fields": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "expression_index": {
+                "description": "Function PlanNode that supplies the field operand.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "field": {
+                "additionalProperties": false,
+                "not": {
+                  "required": [
+                    "name",
+                    "ordinal"
+                  ]
+                },
+                "oneOf": [
+                  {
+                    "required": [
+                      "name"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "ordinal"
+                    ]
+                  }
+                ],
+                "properties": {
+                  "index": {
+                    "description": "Scalar Field PlanNode index.",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "name": {
+                    "description": "Field name recorded in metadata.",
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "ordinal": {
+                    "description": "Zero-based offset when Field metadata supplies an index.",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "index"
+                ],
+                "type": "object"
+              },
+              "inputs": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "argument_index": {
+                      "description": "PlanNode at the root of this function argument.",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "reference": {
+                      "description": "Input symbol as displayed in the plan.",
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "reference_index": {
+                      "description": "Scalar Reference inside the argument.",
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "argument_index",
+                    "reference_index",
+                    "reference"
+                  ],
+                  "type": "object"
+                },
+                "minItems": 1,
+                "type": "array",
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "field",
+              "expression_index",
+              "inputs"
+            ],
+            "type": "object"
+          },
+          "minItems": 1,
           "type": "array",
           "uniqueItems": true
         },
@@ -3345,6 +3458,311 @@
           "minLength": 1,
           "pattern": "^[a-f0-9]{64}$",
           "type": "string"
+        },
+        "reference_origins": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "candidate_operator_indices": {
+                "items": {
+                  "description": "Candidate operator with no uniquely assigned source.",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "minItems": 2,
+                "type": "array",
+                "uniqueItems": true
+              },
+              "consumer_index": {
+                "description": "PlanNode index with the link to the reference.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "field_path": {
+                "items": {
+                  "additionalProperties": false,
+                  "not": {
+                    "required": [
+                      "name",
+                      "ordinal"
+                    ]
+                  },
+                  "oneOf": [
+                    {
+                      "not": {
+                        "required": [
+                          "source",
+                          "candidates"
+                        ]
+                      },
+                      "required": [
+                        "name"
+                      ]
+                    },
+                    {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "required": [
+                              "source"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "candidates"
+                            ]
+                          }
+                        ]
+                      },
+                      "required": [
+                        "ordinal"
+                      ]
+                    }
+                  ],
+                  "properties": {
+                    "candidates": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "child_index": {
+                            "description": "Scalar expression for this field.",
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "operator_index": {
+                            "description": "Compute Struct containing the field output.",
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "variable": {
+                            "description": "Complete output name on the constructor.",
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "operator_index",
+                          "variable",
+                          "child_index"
+                        ],
+                        "type": "object"
+                      },
+                      "minItems": 2,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "index": {
+                      "description": "Scalar Field PlanNode index.",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "name": {
+                      "description": "Field name recorded in metadata.",
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "ordinal": {
+                      "description": "Zero-based offset when Field metadata supplies an index.",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "source": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "child_index": {
+                          "description": "Scalar expression for this field.",
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "operator_index": {
+                          "description": "Compute Struct containing the field output.",
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "variable": {
+                          "description": "Complete output name on the constructor.",
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "operator_index",
+                        "variable",
+                        "child_index"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "index"
+                  ],
+                  "type": "object"
+                },
+                "minItems": 1,
+                "type": "array",
+                "uniqueItems": true
+              },
+              "kind": {
+                "description": "Evidence for a sort key, struct field access, related field outputs or operator context.",
+                "enum": [
+                  "descending_key",
+                  "ascending_key",
+                  "struct_fields",
+                  "spool_struct_fields",
+                  "spool_projection",
+                  "input_reference",
+                  "ambiguous_name_context",
+                  "spool_slot_context",
+                  "field_access",
+                  "batch_order_context",
+                  "empty_struct_context",
+                  "change_stream_context"
+                ]
+              },
+              "operator": {
+                "description": "Display name of the operator carrying the evidence.",
+                "minLength": 1,
+                "type": "string"
+              },
+              "operator_index": {
+                "description": "PlanNode index for the observed evidence.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "outputs": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "child_index": {
+                      "description": "Scalar output PlanNode index.",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "duplicate_name": {
+                      "description": "The same field name occurs on another child of this Compute Struct.",
+                      "type": "boolean"
+                    },
+                    "expression": {
+                      "description": "Scalar node display name.",
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "input_reference": {
+                      "description": "Verbatim input symbol for a direct slot reference.",
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "scan": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "column": {
+                          "description": "Column read through a chain of direct references.",
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "index": {
+                          "description": "Scan PlanNode index.",
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "target": {
+                          "description": "Scan target in the captured plan.",
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "index",
+                        "target",
+                        "column"
+                      ],
+                      "type": "object"
+                    },
+                    "spool": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "build_index": {
+                          "description": "Matching SpoolBuild index.",
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "reference": {
+                          "description": "Verbatim reference on SpoolBuild.",
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "reference_index": {
+                          "description": "Scalar reference at the observed slot ordinal.",
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "scan_index": {
+                          "description": "SpoolScan PlanNode index.",
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "slot": {
+                          "description": "Slot read by SpoolScan.",
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "slot_index": {
+                          "description": "Scalar slot PlanNode index on SpoolScan.",
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "scan_index",
+                        "slot_index",
+                        "slot",
+                        "build_index",
+                        "reference_index",
+                        "reference"
+                      ],
+                      "type": "object"
+                    },
+                    "variable": {
+                      "description": "Verbatim output link variable.",
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "variable",
+                    "child_index",
+                    "expression"
+                  ],
+                  "type": "object"
+                },
+                "minItems": 1,
+                "type": "array",
+                "uniqueItems": true
+              },
+              "reference": {
+                "description": "Verbatim reference including any sort direction.",
+                "minLength": 1,
+                "type": "string"
+              },
+              "reference_index": {
+                "description": "Scalar Reference PlanNode index.",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "reference_index",
+              "reference",
+              "consumer_index",
+              "kind",
+              "operator_index",
+              "operator"
+            ],
+            "type": "object"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
         },
         "scope": {
           "description": "Plan-report target scope.",
