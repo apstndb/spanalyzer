@@ -38,6 +38,12 @@ func analyzeCodegenQuerySpannerVariants(ddlPath, ddl string, schema QueryCodegen
 	if err != nil {
 		return nil, nil, false, err
 	}
+	// The table and index builders emit their own null-safe key predicates.
+	if query.Table == "" && query.Index == "" {
+		if err := optparam.ValidateNullComparisons(variants, opParams); err != nil {
+			return nil, nil, false, err
+		}
+	}
 	if err := optparam.VerifyBuilderRoundTrip(segments, variants); err != nil {
 		return nil, nil, false, err
 	}

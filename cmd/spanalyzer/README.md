@@ -2067,13 +2067,25 @@ axes. Independent `omit_when_null` and `omit_when_empty` blocks still compose
 with choices; the total is limited to 4,096 variants. Plan reports retain each
 choice assignment, SQL digest and omitted binding list.
 
-`null_is_null` retains a predicate and compares NULL safely. Use
-`omit_when_null` to remove that predicate when no value is supplied. SQL choice
-does not change either meaning, and `orderby_choice` remains available for
-closed ORDER BY clauses. Open runtime ORDER BY expressions, table names,
-projection lists and INSERT columns need an explicit finite allowlist before
-they can be verified this way. Use separate named queries when row types
-differ. Row-count DML and BigQuery optional variants remain unsupported.
+For `kind: sql`, `optional: null_is_null` keeps the predicate when a parameter
+is `NULL`. Placing `/*?null_is_null:name*/ AND Name = @name /*?end*/` after
+`WHERE TRUE` rewrites the equality to `Name IS NOT DISTINCT FROM @name`, or you
+can write `Name IS NOT DISTINCT FROM @name` directly. In every expanded variant,
+the statement must parse in `memefish`, the parameter must appear, and each
+occurrence must be a direct operand on either side of `IS NOT DISTINCT FROM`,
+allowing parentheses. `vet`, `generate`, and `check` reject `Name = @name` for
+that parameter, including when another predicate compares it safely or when the
+SQL uses `Name = @name OR (Name IS NULL AND @name IS NULL)`. This syntactic
+check does not prove equivalence for arbitrary SQL.
+
+For generated `kind: table` and `kind: index` key predicates, the generator
+already supplies that comparison. Use `omit_when_null` when an absent value
+should omit the predicate altogether. SQL choice does not change either meaning,
+and `orderby_choice` remains available for closed ORDER BY clauses.
+Open runtime ORDER BY expressions, table names, projection lists and INSERT
+columns need an explicit finite allowlist before they can be verified this
+way. Use separate named queries when row types differ. Row-count DML and
+BigQuery optional variants remain unsupported.
 
 Both `omit_when_null` and `omit_when_empty` omit the bound parameter along with
 its optional fragment. Every reference to that parameter must appear inside a
