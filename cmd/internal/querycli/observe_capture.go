@@ -31,6 +31,7 @@ LIMIT @take`
 )
 
 type observeOptions struct {
+	mask     sqlMask
 	database string
 	interval string
 	limit    int
@@ -157,7 +158,7 @@ func captureObservation(ctx context.Context, opts observeOptions, at time.Time, 
 	profiles := top("LATENCY_SECONDS,IF(BYTE_LENGTH(QUERY_PROFILE)<=@maxBytes,QUERY_PROFILE,NULL)",
 		"QUERY_PROFILES", "LATENCY_SECONDS", maxProfileBytes)
 	indexes := spanner.Statement{SQL: indexSnapshotSQL, Params: map[string]any{"take": int64(maxIndexColumns + 1)}}
-	obs.Stats = collectSection(ctx, read, stats, opts.limit, statRow)
+	obs.Stats = collectSection(ctx, read, stats, opts.limit, opts.mask.statRow)
 	obs.Profiles = collectSection(ctx, read, profiles, opts.limit, profileRow)
 	obs.Indexes = collectSection(ctx, read, indexes, maxIndexColumns, indexRow)
 	return obs, nil
@@ -212,7 +213,7 @@ func collectSection[T any](ctx context.Context, read observationRead, stmt spann
 	return out
 }
 
-func statRow(row *spanner.Row) (observedStats, bool, error) {
+func (mode sqlMask) statRow(row *spanner.Row) (observedStats, bool, error) {
 	var item observedStats
 	var sql spanner.NullString
 	err := row.Columns(&item.End, &item.Fingerprint, &sql, &item.Truncated, &item.Tagged, &item.Executions,
@@ -228,8 +229,7 @@ func statRow(row *spanner.Row) (observedStats, bool, error) {
 	if !sql.Valid || len(sql.StringVal) > maxTextBytes {
 		return item, true, nil
 	}
-	text := maskText(sql.StringVal)
-	text.Incomplete = text.Incomplete || item.Truncated
+	text := mode.text(sql.StringVal, item.Truncated)
 	item.SQL = &text
 	return item, text.Incomplete, nil
 }

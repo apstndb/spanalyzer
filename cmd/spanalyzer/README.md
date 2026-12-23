@@ -1099,6 +1099,14 @@ linked scalar nodes. Unrecognized descriptions become `?` and may lose their
 classification during inspection. Check the `unit` field on execution metrics
 before comparing numeric values.
 
+Pass `--sql-mask structural` to `spanalyzer observe mask` (GoogleSQL, default `--format sql`) or `spanalyzer observe capture` (`query_stats.rows[].sql` only) to opt in from the unchanged `strict` default. In `structural` mode, masked output includes `"sql_mask":"structural"` and preserves simple single-component ASCII backtick identifiers (`[A-Za-z_][A-Za-z0-9_]*`), `TRUE`, `FALSE`, and `NULL`. Brace blocks (including hints), complex or escaped quoted names, and string, byte, and numeric literals are masked. Comments are stripped, and lexical errors stop masking. When a server sample touches a known truncation boundary, `structural` mode also masks the final token, and the sample remains incomplete. Server-side fingerprints and `PROFILE` outputs stay unchanged. Retained identifiers and booleans can be sensitive.
+
+```sh
+printf '%s\n' 'SELECT `Id` FROM `Events` WHERE `Removed` IS NULL AND `Active` = TRUE AND `N` = 12' \
+  | spanalyzer observe mask --sql-mask structural --input -
+# Masked SQL becomes SELECT `Id` FROM `Events` WHERE `Removed` IS NULL AND `Active` = TRUE AND `N` = ?
+```
+
 ### Bounded capture
 
 ```sh

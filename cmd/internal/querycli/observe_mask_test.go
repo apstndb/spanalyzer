@@ -9,6 +9,23 @@ import (
 	"cloud.google.com/go/spanner/apiv1/spannerpb"
 )
 
+func TestObservationStructuralPrefixes(t *testing.T) {
+	for _, sql := range []string{
+		"SELECT 'Canary9824', \"Canary9824\", b'Canary9824', r'Canary9824'",
+		"SELECT /* Canary9824 */ `a.Canary9824`, `a\\x41Canary9824`, `a Canary9824`",
+		"SELECT * FROM `Events`@{X={a:Canary9824}, FORCE_INDEX=`Canary9824`}",
+		"SELECT 1abc Canary9824", "SELECT '\\q' Canary9824", "SELECT '\xffCanary9824'",
+	} {
+		for i := 1; i <= len(sql); i++ {
+			for _, cut := range []bool{false, true} {
+				if got := structuralMask.text(sql[:i], cut); strings.Contains(got.Text, "Canary9824") || cut && !got.Incomplete {
+					t.Fatalf("structural prefix %q (cut=%v): %+v", sql[:i], cut, got)
+				}
+			}
+		}
+	}
+}
+
 func TestObservationMask(t *testing.T) {
 	const marker = "Canary9824"
 	for _, sql := range []string{
@@ -25,16 +42,16 @@ func TestObservationMask(t *testing.T) {
 		// A system table may truncate in a comment, escape, raw prefix or
 		// opening delimiter. No suffix of a partial literal may be re-lexed.
 		for i := 0; i <= len(sql); i++ {
-			m := maskText(sql[:i])
+			m := sqlMask("").text(sql[:i], false)
 			if strings.Contains(m.Text, marker) || strings.Contains(m.Text, "9876") || strings.Contains(m.Text, "9328") || strings.Contains(m.Text, "765") {
 				t.Fatalf("prefix %q leaked: %+v", sql[:i], m)
 			}
 		}
 	}
-	if got := maskText("select/*gone*/K, @x FROM T WHERE Name = 'unfinished"); got.Text != "SELECT K, @x FROM T WHERE Name = ?" || !got.Incomplete {
+	if got := sqlMask("").text("select/*gone*/K, @x FROM T WHERE Name = 'unfinished", false); got.Text != "SELECT K, @x FROM T WHERE Name = ?" || !got.Incomplete {
 		t.Fatalf("masked prefix = %+v", got)
 	}
-	if got := maskText("SELECT TRUE, NULL, 123, 0xA, .4e6, b'r', r'''ok'''"); got.Text != "SELECT ?, ?, ?, ?, ?, ?, ?" || got.Incomplete {
+	if got := sqlMask("").text("SELECT TRUE, NULL, 123, 0xA, .4e6, b'r', r'''ok'''", false); got.Text != "SELECT ?, ?, ?, ?, ?, ?, ?" || got.Incomplete {
 		t.Fatalf("literal kinds = %+v", got)
 	}
 }

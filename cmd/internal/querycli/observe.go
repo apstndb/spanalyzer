@@ -70,6 +70,19 @@ func runObserve(action string, args []string, in io.Reader, out, diag io.Writer,
 			return nil
 		})
 	}
+	var maskSet bool
+	if action == "mask" || action == "capture" {
+		fs.Func("sql-mask", "strict (default) or structural (also show simple quoted identifiers and TRUE, FALSE, NULL in SQL)", func(s string) error {
+			if maskSet || s != "strict" && s != string(structuralMask) {
+				return errors.New("expected one SQL mask mode")
+			}
+			maskSet = true
+			if s == string(structuralMask) {
+				opt.mask = structuralMask
+			}
+			return nil
+		})
+	}
 	switch action {
 	case "mask":
 		fs.StringVar(&input, "input", "", "local GoogleSQL or JSON file, or - for stdin")
@@ -92,6 +105,10 @@ func runObserve(action string, args []string, in io.Reader, out, diag io.Writer,
 		usage(out)
 		return 0
 	} else if err != nil || fs.NArg() != 0 || action != "mask" && !observationDatabase.MatchString(opt.database) {
+		usage(diag)
+		return 2
+	}
+	if maskSet && action == "mask" && format != "sql" {
 		usage(diag)
 		return 2
 	}
@@ -129,7 +146,7 @@ func runObserve(action string, args []string, in io.Reader, out, diag io.Writer,
 		}
 		if action == "mask" {
 			if format == "sql" {
-				return emit(maskText(string(data)))
+				return emit(opt.mask.text(string(data), false))
 			}
 			result, err := maskProfile(data)
 			if err != nil {
