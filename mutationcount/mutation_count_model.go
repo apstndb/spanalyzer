@@ -193,6 +193,7 @@ func estimateMutationCount(s *mutationCountSchemaModel, op mutationCountOperatio
 		r.Count = mutationMultiply(mutationFixed(cost), op.Rows)
 		r.Expression = fmt.Sprintf("rows * %d (shape baseline)", cost)
 	case "bounds", "row-image":
+		potential, cyclic := s.potentialManaged(op.Table)
 		if strategy == "row-image" {
 			r.Assumptions = append(r.Assumptions, "supplied old-row assertions; experimental index-delta model, not a database read")
 			if (op.Kind == "update" || op.Kind == "upsert") && len(s.Indexes[strings.ToLower(op.Table)]) > 0 {
@@ -227,7 +228,7 @@ func estimateMutationCount(s *mutationCountSchemaModel, op mutationCountOperatio
 				r.Count = mutationAdd(r.Count, n)
 				r.IndexEffects = append(r.IndexEffects, IndexEffect{Index: i.Name, Table: i.Table, Count: n})
 			}
-			if potential := s.potentialManaged(op.Table); potential > 0 {
+			if potential > 0 {
 				r.Count = mutationAdd(r.Count, mutationMultiply(mutationUncertain(0, &potential), op.Rows))
 				r.Reasons = append(r.Reasons, "managed_fk_indexes_not_reconciled")
 			}
@@ -245,7 +246,9 @@ func estimateMutationCount(s *mutationCountSchemaModel, op mutationCountOperatio
 						r.Reasons = append(r.Reasons, "interleaved_child_index_entries:"+i.Name)
 					}
 				}
-				if s.potentialManaged(child.Table.Name.String()) > 0 || len(child.Unknown) > 0 {
+				childPotential, childCyclic := s.potentialManaged(child.Table.Name.String())
+				cyclic = cyclic || childCyclic
+				if childPotential > 0 || len(child.Unknown) > 0 {
 					r.Count = mutationAdd(r.Count, mutationUncertain(0, nil))
 					r.Reasons = append(r.Reasons, "cascade_child_effects_not_reconciled")
 				}
@@ -359,7 +362,7 @@ func estimateMutationCount(s *mutationCountSchemaModel, op mutationCountOperatio
 						r.Reasons = append(r.Reasons, "index_predicate_not_evaluated:"+i.Name)
 					}
 				}
-				if potential := s.potentialManaged(op.Table); potential > 0 {
+				if potential > 0 {
 					extra := potential
 					if present {
 						extra *= 2
@@ -398,6 +401,11 @@ func estimateMutationCount(s *mutationCountSchemaModel, op mutationCountOperatio
 			r.Count = mutationAdd(r.Count, mutationUncertain(0, nil))
 			r.Reasons = append(r.Reasons, t.Unknown...)
 			r.MutationLimitedBatchRows = nil
+		}
+		// Attribute the same conservative allowance to all affected
+		// operations. Only inserts have measured failure evidence.
+		if cyclic && (op.Rows.Upper == nil || *op.Rows.Upper > 0) {
+			r.Reasons = append(r.Reasons, "cyclic_pk_permutation")
 		}
 		if t.Queue {
 			r.Count = mutationUncertain(0, nil)

@@ -117,14 +117,26 @@ uncertain layouts separately. Predictions supply no generated index name, do
 not replace a catalog snapshot, and do not turn a mutation count into an
 observed value.
 
-DDL-only mutation reports for schemas with foreign keys include
-`backing_index_prediction`. For example, `FOREIGN KEY (x,y) REFERENCES P(b,a)`
-and a parent key `(a,b)` give a child key `(y,x)`. Check `unresolved` before
-concluding that no index is needed. A three-column cycle can defeat a
-primary-key prefix check. In that case `cyclic_pk_permutation` preserves
-the possibility of an extra index in the upper bound. The predictor covers
-ascending keys. It reports `descending_primary_key` when a candidate layout
-depends on descending primary key metadata.
+For schemas with foreign keys, the DDL-only mutation report includes
+`backing_index_prediction`. Check `unresolved` before treating an empty
+list as complete. Descending keys that affect the layout still appear as
+`descending_primary_key`.
+
+A two-column swap is its own inverse. A cycle can give two different orders.
+For a parent key `(A,B,C)` and `FOREIGN KEY (CA,CB,CC) REFERENCES P(B,C,A)`,
+the referenced columns occupy positions 2, 3 and 1. The child primary key
+`(CB,CC,CA)` follows those positions and produced no child secondary index.
+The child primary key `(CC,CA,CB)` follows the inverse order, pairing each
+parent key column with its child column. Spanner created a secondary index
+on `(CC,CA,CB)` even though it matched that primary key.
+
+Matching inserts into the first layout failed with `INTERNAL` on managed
+Spanner and Omni. The forecast describes the layout. The DDL-only estimate
+still allows for an extra index in its upper bound. Affected writes, including
+updates, upserts and deletes, report `cyclic_pk_permutation` under
+`uncertainties`. The warning explains that allowance. Only inserts were tested.
+The [four-column study](https://github.com/apstndb/spanalyzer-research/blob/a4efb09cf663a34f1b119338750625787800ace2/knowledge/research/runtime-verification/fk-key-permutations-20261221.md)
+found the same distinction across 216 cases.
 
 Spanner can use a foreign key's [backing
 index](https://docs.cloud.google.com/spanner/docs/foreign-keys/overview#backing-indexes)

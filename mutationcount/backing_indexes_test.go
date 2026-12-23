@@ -126,39 +126,270 @@ CREATE TABLE NS.C(Id INT64 NOT NULL, X INT64 NOT NULL, Y INT64 NOT NULL, Z INT64
 	}
 }
 
-// Both PK orders below contradict a prefix-only test on managed Spanner
-// and Omni. The inverse case did not yield a successful CommitStats sample.
+// For a cycle the PK which suppresses the child index differs from the
+// order of an index actually built for that FK. The first layout failed at
+// DML execution on both engines, so it has no successful count to calibrate.
 // https://github.com/apstndb/spanalyzer-research/blob/6da7ab2e39129d4339d2e87b8875ca1b53a877e7/knowledge/research/runtime-verification/evidence/fk-backing-index-20261112/managed.jsonl
 func TestPredictBackingIndexesPKPermutation(t *testing.T) {
 	const tmpl = `CREATE TABLE P(A INT64 NOT NULL,B INT64 NOT NULL,C INT64 NOT NULL) PRIMARY KEY(A,B,C);
 CREATE TABLE T(CA INT64 NOT NULL, CB INT64 NOT NULL, CC INT64 NOT NULL,
  CONSTRAINT F FOREIGN KEY(CA,CB,CC) REFERENCES P(%s)) PRIMARY KEY(%s);`
-	for _, order := range []string{"CC,CA,CB", "CB,CC,CA"} {
-		a := mutationTestAnalyzer(t, fmt.Sprintf(tmpl, "B,C,A", order))
+	for _, tc := range []struct {
+		order         string
+		indexed, risk bool
+	}{
+		{"CB,CC,CA", false, true},
+		{"CC,CA,CB", true, false},
+		{"CA,CB,CC", true, false},
+	} {
+		a := mutationTestAnalyzer(t, fmt.Sprintf(tmpl, "B,C,A", tc.order))
 		p := a.PredictBackingIndexes()
-		want := UnresolvedBackingIndex{Table: "T", Constraint: "F", Side: "referencing", Reason: "cyclic_pk_permutation", Source: fkRef("T", 0, "referencing", "F")}
-		if len(p.Indexes) != 0 || !slices.Equal(p.Unresolved, []UnresolvedBackingIndex{want}) {
-			t.Fatalf("PK %s: %+v", order, p)
+		want := []PredictedBackingIndex{}
+		if tc.indexed {
+			want = append(want, PredictedBackingIndex{Table: "T", Keys: []string{"CC", "CA", "CB"}, Constraints: []string{"F:referencing"},
+				Sources: []ForeignKeyRef{fkRef("T", 0, "referencing", "F")}})
 		}
-		p.Unresolved[0].Reason = "changed"
+		if len(p.Unresolved) != 0 || !reflect.DeepEqual(p.Indexes, want) {
+			t.Errorf("PK %s: %+v, want %+v", tc.order, p, want)
+		}
 		report, err := a.AnalyzeDML([]string{"INSERT INTO T(CA,CB,CC) VALUES(2,3,1)"}, Options{})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if report.BackingIndexPrediction == nil || !slices.Equal(report.BackingIndexPrediction.Unresolved, []UnresolvedBackingIndex{want}) {
-			t.Fatalf("report %v", report.BackingIndexPrediction)
+		if !reflect.DeepEqual(report.BackingIndexPrediction, &p) || len(report.Indexes) != 0 {
+			t.Fatalf("unexpected catalog %+v", report)
+		}
+		if got := report.Bounds.Results[0].Reasons; slices.Contains(got, "cyclic_pk_permutation") != tc.risk {
+			t.Errorf("PK %s: reasons %v, want risk %t", tc.order, got, tc.risk)
 		}
 		assertMutationInterval(t, report.Bounds.Count, 3, mutationTestInt(4))
 	}
-	// A known physical index still resolves to its FK, even when DDL
-	// alone cannot tell whether the referencing PK covers it.
+	// Observed selectors follow the actual key, not the PK omission test.
 	checkFKSelectors(t, fmt.Sprintf(tmpl, "B,C,A", "CC,CA,CB"), []IndexObservation{
 		observedFKIndex("T", "physical", false, false, "CC", "CA", "CB"),
 	}, map[string][]string{"physical": {"F:referencing"}})
-	// A simple swap is its own inverse and can be covered.
 	swap := mutationTestAnalyzer(t, fmt.Sprintf(tmpl, "B,A,C", "CB,CA,CC")).PredictBackingIndexes()
 	if len(swap.Unresolved)+len(swap.Indexes) != 0 {
 		t.Fatalf("swap: %+v", swap)
+	}
+}
+
+func TestCyclicPKRiskScope(t *testing.T) {
+	const schema = `CREATE TABLE P(A INT64 NOT NULL,B INT64 NOT NULL,C INT64 NOT NULL) PRIMARY KEY(A,B,C);
+CREATE TABLE T(X INT64 NOT NULL,Y INT64 NOT NULL,Z INT64 NOT NULL,
+ FOREIGN KEY(X,Y,Z) REFERENCES P(B,C,A)) PRIMARY KEY(Y,Z,X);`
+	a := mutationTestAnalyzer(t, schema)
+	// This snapshot describes a catalog with no secondary indexes. Counts
+	// remain conditional on success for both sources of schema data.
+	observed, err := a.WithObservedIndexes(a.SchemaSHA256(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		analyzer *Analyzer
+		target   string
+		risk     bool
+		upper    int64
+	}{
+		{a, "t (X,Y,Z)", true, 4},
+		{a, "P (A,B,C)", false, 3},
+		{observed, "T (X,Y,Z)", false, 3},
+	} {
+		sql := "INSERT INTO " + tc.target + " VALUES(2,3,1)"
+		r, err := tc.analyzer.AnalyzeDML([]string{sql}, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := r.Bounds.Results[0].Reasons; slices.Contains(got, "cyclic_pk_permutation") != tc.risk {
+			t.Errorf("%s: reasons %v, want risk %t", sql, got, tc.risk)
+		}
+		assertMutationInterval(t, r.Bounds.Count, 3, mutationTestInt(tc.upper))
+	}
+}
+
+func TestCyclicPKAllowanceReasons(t *testing.T) {
+	const schema = `CREATE TABLE P(A INT64 NOT NULL,B INT64 NOT NULL,C INT64 NOT NULL) PRIMARY KEY(A,B,C);
+CREATE TABLE TopLevel(Y INT64 NOT NULL) PRIMARY KEY(Y);
+CREATE TABLE T(X INT64 NOT NULL,Y INT64 NOT NULL,Z INT64 NOT NULL,Id INT64 NOT NULL,
+ FOREIGN KEY(X,Y,Z) REFERENCES P(B,C,A)) PRIMARY KEY(Y,Z,X), INTERLEAVE IN PARENT TopLevel ON DELETE CASCADE;`
+	a := mutationTestAnalyzer(t, schema)
+	observed, err := a.WithObservedIndexes(a.SchemaSHA256(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const reason = "cyclic_pk_permutation"
+	check := func(target string, r Report, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatalf("%s: %v", target, err)
+		}
+		if !slices.Contains(r.Bounds.Results[0].Reasons, reason) {
+			t.Errorf("%s: no cycle allowance reason in %v", target, r.Bounds.Results[0].Reasons)
+		}
+	}
+	for _, sql := range []string{
+		"INSERT OR UPDATE INTO T(X,Y,Z,Id) VALUES(2,3,1,42)",
+		"UPDATE T SET Id=41 WHERE X=2 AND Y=3 AND Z=1",
+		"DELETE FROM T WHERE X=2 AND Y=3 AND Z=1",
+		"DELETE FROM TopLevel WHERE Y=3",
+	} {
+		r, err := a.AnalyzeDML([]string{sql}, Options{})
+		check(sql, r, err)
+	}
+	// If the old row is absent, the refined estimate of this DML
+	// update is zero and no cycle allowance applies.
+	for _, exists := range []bool{false, true} {
+		r, err := a.AnalyzeDML([]string{"UPDATE T SET Id=41 WHERE X=2 AND Y=3 AND Z=1"},
+			Options{Facts: []RowFacts{{Exists: &exists}}})
+		check("update with existence assertion", r, err)
+		if r.OldRows == nil || slices.Contains(r.OldRows.Results[0].Reasons, reason) != exists {
+			t.Errorf("exists=%t: unexpected row image result %+v", exists, r.OldRows)
+		}
+	}
+	for _, kind := range []string{"insert", "insertOrUpdate", "update", "replace", "delete"} {
+		data := []byte(`[{"` + kind + `":{"table":"T","columns":["X","Y","Z","Id"],"values":[["2","3","1","42"]]}}]`)
+		if kind == "delete" {
+			data = []byte(`[{"delete":{"table":"T","keySet":{"keys":[["3","1","2"]]}}}]`)
+		}
+		r, err := a.AnalyzeMutationsJSON(data, Options{})
+		check(kind, r, err)
+		physical, err := observed.AnalyzeMutationsJSON(data, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if slices.Contains(physical.Bounds.Results[0].Reasons, reason) || r.Bounds.Count.Upper == nil || physical.Bounds.Count.Upper == nil || *r.Bounds.Count.Upper <= *physical.Bounds.Count.Upper {
+			t.Errorf("%s: expected extra allowance only for DDL, got %+v and %+v", kind, r.Bounds, physical.Bounds)
+		}
+	}
+}
+
+// Each pair is (positions in the parent key, observed child index order).
+// Use letters for ordinals so the same 24 observations apply to all three
+// parent layouts. The two PK variants coincide on ten of the 24 permutations.
+// https://github.com/apstndb/spanalyzer-research/blob/a4efb09cf663a34f1b119338750625787800ace2/knowledge/research/runtime-verification/fk-key-permutations-20261221.md
+func TestPredictBackingIndexesFourColumnMatrix(t *testing.T) {
+	const ddlText = `CREATE TABLE P(A INT64 NOT NULL,B INT64 NOT NULL,C INT64 NOT NULL,D INT64 NOT NULL) PRIMARY KEY(%s);
+CREATE TABLE T(CA INT64 NOT NULL,CB INT64 NOT NULL,CC INT64 NOT NULL,CD INT64 NOT NULL,Id INT64 NOT NULL,
+ FOREIGN KEY(CA,CB,CC,CD) REFERENCES P(%s)) PRIMARY KEY(%s);`
+	childColumns := func(order string) []string {
+		cols := strings.Split(order, "")
+		for i := range cols {
+			cols[i] = "C" + cols[i]
+		}
+		return cols
+	}
+	layouts := []struct{ positions, index string }{
+		{"ABCD", "ABCD"}, {"ABDC", "ABDC"}, {"ACBD", "ACBD"}, {"ACDB", "ADBC"},
+		{"ADBC", "ACDB"}, {"ADCB", "ADCB"}, {"BACD", "BACD"}, {"BADC", "BADC"},
+		{"BCAD", "CABD"}, {"BCDA", "DABC"}, {"BDAC", "CADB"}, {"BDCA", "DACB"},
+		{"CABD", "BCAD"}, {"CADB", "BDAC"}, {"CBAD", "CBAD"}, {"CBDA", "DBAC"},
+		{"CDAB", "CDAB"}, {"CDBA", "DCAB"}, {"DABC", "BCDA"}, {"DACB", "BDCA"},
+		{"DBAC", "CBDA"}, {"DBCA", "DBCA"}, {"DCAB", "CDBA"}, {"DCBA", "DCBA"},
+	}
+	for _, parent := range []string{"A,B,C", "A,B,C,D", "D,A,B,C"} {
+		physical := strings.Split(parent, ",")
+		var base []PredictedBackingIndex
+		if len(physical) == 3 {
+			physical = append(physical, "D")
+			base = []PredictedBackingIndex{{Table: "P", Keys: physical, Unique: true,
+				Sources: []ForeignKeyRef{fkRef("T", 0, "referenced", "")}}}
+		}
+		for _, order := range layouts {
+			var refs []string
+			for _, p := range order.positions {
+				refs = append(refs, physical[p-'A'])
+			}
+			index := PredictedBackingIndex{Table: "T", Keys: childColumns(order.index),
+				Sources: []ForeignKeyRef{fkRef("T", 0, "referencing", "")}}
+			surrogate := index
+			surrogate.Implicit = []string{"Id"}
+			var inverse *PredictedBackingIndex
+			if order.positions != order.index {
+				inverse = &index
+			}
+			for _, child := range []struct {
+				pk    string
+				extra *PredictedBackingIndex
+			}{
+				{strings.Join(childColumns(order.positions), ","), nil},
+				{strings.Join(index.Keys, ","), inverse},
+				{"Id", &surrogate},
+			} {
+				ddl := fmt.Sprintf(ddlText, parent, strings.Join(refs, ","), child.pk)
+				got := mutationTestAnalyzer(t, ddl).PredictBackingIndexes()
+				want := append([]PredictedBackingIndex{}, base...)
+				if child.extra != nil {
+					want = append(want, *child.extra)
+				}
+				if len(got.Unresolved) != 0 || !reflect.DeepEqual(got.Indexes, want) {
+					t.Fatalf("P(%s) references %v child PK(%s): got %+v, want %+v", parent, refs, child.pk, got, want)
+				}
+			}
+		}
+	}
+}
+
+func TestPredictBackingIndexesChildDeclarationOrder(t *testing.T) {
+	const schema = `CREATE TABLE P(A INT64 NOT NULL,B INT64 NOT NULL,C INT64 NOT NULL) PRIMARY KEY(A,B,C);
+CREATE TABLE T(Id INT64 NOT NULL,X INT64 NOT NULL,Y INT64 NOT NULL,Z INT64 NOT NULL,
+ FOREIGN KEY(z,x,y) REFERENCES P(b,c,a)) PRIMARY KEY(%s);`
+	// The order of the child FK list (Z,X,Y), not the table declaration,
+	// supplies the slots. A trailing PK column does not affect coverage.
+	for _, tc := range []struct {
+		pk   string
+		want []PredictedBackingIndex
+	}{
+		{"X,Y,Z,Id", []PredictedBackingIndex{}},
+		{"Y,Z,X,Id", []PredictedBackingIndex{{Table: "T", Keys: []string{"Y", "Z", "X"}, Implicit: []string{"Id"},
+			Sources: []ForeignKeyRef{fkRef("T", 0, "referencing", "")}}}},
+		{"X,Id,Y,Z", []PredictedBackingIndex{{Table: "T", Keys: []string{"Y", "Z", "X"}, Implicit: []string{"Id"},
+			Sources: []ForeignKeyRef{fkRef("T", 0, "referencing", "")}}}},
+	} {
+		got := mutationTestAnalyzer(t, fmt.Sprintf(schema, tc.pk)).PredictBackingIndexes()
+		if len(got.Unresolved) != 0 || !reflect.DeepEqual(got.Indexes, tc.want) {
+			t.Errorf("PK %s: %+v", tc.pk, got)
+		}
+	}
+}
+
+// On fresh Omni tables, a user index in the physical key order did not
+// reproduce the effect of reordering the same FK pairs (2026.r4-lts.3).
+func TestPredictBackingIndexesPairOrder(t *testing.T) {
+	const tables = `CREATE TABLE P(A INT64 NOT NULL,B INT64 NOT NULL,C INT64 NOT NULL) PRIMARY KEY(A,B,C);
+CREATE TABLE T(CA INT64 NOT NULL,CB INT64 NOT NULL,CC INT64 NOT NULL,Id INT64 NOT NULL) PRIMARY KEY(CB,CC,CA);`
+	const cycle = "ALTER TABLE T ADD CONSTRAINT F FOREIGN KEY(CA,CB,CC) REFERENCES P(B,C,A);"
+	const ordered = "ALTER TABLE T ADD CONSTRAINT F FOREIGN KEY(CC,CA,CB) REFERENCES P(A,B,C);"
+	const index = "CREATE INDEX IX ON T(CC,CA,CB);"
+	for _, tc := range []struct {
+		ddl      string
+		declared int
+		risk     bool
+	}{
+		{cycle, 0, true},
+		{index + cycle, 1, true},
+		{cycle + index, 1, true},
+		{ordered, 0, false},
+	} {
+		a := mutationTestAnalyzer(t, tables+tc.ddl)
+		report, err := a.AnalyzeDML([]string{"INSERT INTO T(CA,CB,CC,Id) VALUES(2,3,1,100)"}, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := report.BackingIndexPrediction
+		want := []PredictedBackingIndex{}
+		if !tc.risk {
+			want = append(want, PredictedBackingIndex{Table: "T", Keys: []string{"CC", "CA", "CB"}, Constraints: []string{"F:referencing"},
+				Sources: []ForeignKeyRef{fkRef("T", 0, "referencing", "F")}})
+		}
+		if got == nil || len(got.Unresolved) != 0 || !reflect.DeepEqual(got.Indexes, want) {
+			t.Errorf("%s: forecast %+v, want %+v", tc.ddl, got, want)
+		}
+		if len(report.Indexes) != tc.declared {
+			t.Errorf("%s: declared indexes %+v", tc.ddl, report.Indexes)
+		}
+		if reasons := report.Bounds.Results[0].Reasons; slices.Contains(reasons, "cyclic_pk_permutation") != tc.risk {
+			t.Errorf("%s: reasons %v, want risk %t", tc.ddl, reasons, tc.risk)
+		}
 	}
 }
 
@@ -328,7 +559,8 @@ func TestUnresolvedForeignKeyRefs(t *testing.T) {
  FOREIGN KEY(A) REFERENCES T(Id),
  FOREIGN KEY(B) REFERENCES T(Id),
  FOREIGN KEY(C) REFERENCES T(Id)) PRIMARY KEY(Id DESC);`
-	got := mutationTestAnalyzer(t, ddlText).PredictBackingIndexes()
+	a := mutationTestAnalyzer(t, ddlText)
+	got := a.PredictBackingIndexes()
 	if len(got.Unresolved) != 6 || len(got.Indexes) != 0 {
 		t.Fatalf("unexpected prediction %+v", got)
 	}
@@ -337,6 +569,10 @@ func TestUnresolvedForeignKeyRefs(t *testing.T) {
 		if u.Source != fkRef("T", i/2, side, "") || u.Side != side || u.Reason != "descending_primary_key" {
 			t.Errorf("entry %d: %+v", i, u)
 		}
+	}
+	got.Unresolved[0].Reason = "changed"
+	if a.PredictBackingIndexes().Unresolved[0].Reason == "changed" {
+		t.Fatal("unresolved reasons alias analyzer state")
 	}
 }
 

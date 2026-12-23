@@ -2,6 +2,7 @@ package mutationcount
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/apstndb/spanalyzer/internal/catalogmodel"
 )
@@ -24,6 +25,14 @@ type ForeignKeyRef struct {
 	ForeignKeyIndex int    `json:"foreign_key_index" yaml:"foreign_key_index"`
 	Side            string `json:"side" yaml:"side"`
 	Constraint      string `json:"constraint,omitempty" yaml:"constraint,omitempty"`
+}
+
+// Keep layout evidence separate from estimates conditional on a successful
+// write. For each forward-only cycle the catalog showed no child index, but
+// valid INSERTs failed before a mutation count could be measured.
+type backingIndexForecast struct {
+	BackingIndexPrediction
+	cyclicPrefixes map[string]int64 // by lowercase child table
 }
 
 // PredictedBackingIndex has no physical name. Keys are in ascending index
@@ -53,13 +62,16 @@ type UnresolvedBackingIndex struct {
 // PredictBackingIndexes returns a detached, experimental forecast from the
 // declared schema alone, even on an analyzer with an observed snapshot.
 // This method neither contacts Spanner nor predicts which index a query
-// will use. Check Unresolved before inferring primary key coverage.
+// will use. Check Unresolved before inferring primary key coverage. An
+// omitted index does not imply that an INSERT will succeed. For cyclic
+// permutations, the operation's estimate reasons explain the extra
+// allowance even for writes other than the tested INSERTs.
 //
 // Spanner can read a backing index, but cannot add STORING columns to it.
 // For FORCE_INDEX, use the physical name in an observed [Analyzer.IndexCatalog]
 // or INFORMATION_SCHEMA. Using the FK constraint name is undocumented.
 func (a *Analyzer) PredictBackingIndexes() BackingIndexPrediction {
-	p := a.schema.backing
+	p := a.schema.backing.BackingIndexPrediction
 	p.Indexes = slices.Clone(p.Indexes)
 	for i := range p.Indexes {
 		idx := &p.Indexes[i]
@@ -72,8 +84,10 @@ func (a *Analyzer) PredictBackingIndexes() BackingIndexPrediction {
 	return p
 }
 
-func (s *mutationCountSchemaModel) predictBackingIndexes() BackingIndexPrediction {
-	p := BackingIndexPrediction{Indexes: []PredictedBackingIndex{}}
+func (s *mutationCountSchemaModel) predictBackingIndexes() backingIndexForecast {
+	var p backingIndexForecast
+	p.Indexes = []PredictedBackingIndex{}
+	p.cyclicPrefixes = make(map[string]int64)
 	for _, fk := range s.ForeignKeys {
 		parent, parentOK := s.fkColumns(fk.Referenced, fk.ReferenceColumns)
 		child, childOK := s.fkColumns(fk.Table, fk.Columns)
@@ -96,20 +110,14 @@ func (s *mutationCountSchemaModel) predictBackingIndexes() BackingIndexPredictio
 		}
 		keys := parent.childKey(order, child)
 		pk := mutationPrimaryKeys(child.table)
-		// Coverage depends on the matched prefix only. A secondary
-		// index also contains the rest of the PK as implicit keys.
-		if !child.nullable && len(pk) >= len(keys) {
+		if parent.childPKCovers(order, child, pk) {
 			prefix := pk[:len(keys)]
-			if mutationNameSetEqual(prefix, keys) && !selfInverse(child.names, keys) {
-				p.unresolved(fk, false, "cyclic_pk_permutation")
-				continue
+			if hasDescendingKey(child.table.PrimaryKey[:len(keys)]) {
+				p.unresolved(fk, false, "descending_primary_key")
+			} else if !mutationEqualNames(prefix, keys) {
+				p.cyclicPrefixes[strings.ToLower(fk.Table)]++
 			}
-			if mutationEqualNames(prefix, keys) {
-				if hasDescendingKey(child.table.PrimaryKey[:len(keys)]) {
-					p.unresolved(fk, false, "descending_primary_key")
-				}
-				continue
-			}
+			continue
 		}
 		if hasDescendingKey(child.table.PrimaryKey) {
 			p.unresolved(fk, false, "descending_primary_key")
@@ -139,14 +147,20 @@ func (parent fkColumns) referencedOrder() []string {
 	return order
 }
 
-// A swap and its inverse agree. For REFERENCES (B,C,A) the two candidate
-// PK prefixes (CC,CA,CB) and (CB,CC,CA) gave opposite outcomes to ordinary
-// prefix coverage on both managed Spanner and Omni. Do not guess either.
-// https://github.com/apstndb/spanalyzer-research/blob/6da7ab2e39129d4339d2e87b8875ca1b53a877e7/knowledge/research/runtime-verification/fk-backing-index-predictability-20261112.md#write-controls-and-unexpected-failures
-func selfInverse(declared, ordered []string) bool {
-	for i, col := range ordered {
-		j := slices.Index(declared, col)
-		if j < 0 || ordered[j] != declared[i] {
+// The observed omission test uses the positions of REFERENCES columns in
+// the parent key. With parent (A,B,C) and FK (X,Y,Z) REFERENCES (B,C,A),
+// the PK prefix (Y,Z,X) suppresses the index. If built, the index follows
+// the inverse mapping (Z,X,Y) from childKey, even on that exact PK.
+// A two-column swap hides this distinction.
+// https://github.com/apstndb/spanalyzer-research/blob/a4efb09cf663a34f1b119338750625787800ace2/knowledge/research/runtime-verification/fk-key-permutations-20261221.md
+func (parent fkColumns) childPKCovers(order []string, child fkColumns, pk []string) bool {
+	if child.nullable || len(order) != len(parent.names) || len(pk) < len(order) {
+		return false
+	}
+	for i, col := range parent.names {
+		// Both lists use declaration spelling from fkColumns and referencedOrder.
+		j := slices.Index(order, col)
+		if j < 0 || !strings.EqualFold(pk[i], child.names[j]) {
 			return false
 		}
 	}
