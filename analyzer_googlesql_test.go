@@ -1679,6 +1679,113 @@ CREATE TABLE Orders (
 	assertProtoField(t, rowType.Fields[0], "OrderInfo", "examples.shipping.Order")
 }
 
+func TestAnalyzerResolvedOutputTypes(t *testing.T) {
+	const ddl = `
+CREATE PROTO BUNDLE (examples.shipping.Order, examples.shipping.Order.Address, examples.user.User.UserType);
+CREATE TABLE Orders (
+  Id INT64 NOT NULL,
+  OrderInfo examples.shipping.Order,
+  Status examples.user.User.UserType,
+) PRIMARY KEY (Id);`
+	a, err := NewAnalyzerFromDDLWithProtoDescriptorFiles("schema.sql", ddl, []string{
+		"testdata/protos/order_descriptors.pb", "testdata/protos/complex/complex_descriptors.pb",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, sql            string
+		wantInfo, wantStatus spannerpb.TypeCode
+	}{
+		{"cte", "WITH Orders AS (SELECT 1 AS OrderInfo, 'open' AS Status) SELECT OrderInfo, Status FROM Orders", spannerpb.TypeCode_INT64, spannerpb.TypeCode_STRING},
+		{"derived", "SELECT Orders.OrderInfo AS Info, Status FROM (SELECT 'x' AS OrderInfo, 2 AS Status) AS Orders", spannerpb.TypeCode_STRING, spannerpb.TypeCode_INT64},
+		{"nested", "WITH Orders AS (SELECT STRUCT(1 AS id) AS OrderInfo, 3 AS Status) SELECT * FROM (SELECT * FROM Orders)", spannerpb.TypeCode_STRUCT, spannerpb.TypeCode_INT64},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			row, err := a.RowTypeForStatement(tc.sql)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(row.Fields) != 2 || row.Fields[0].Type.Code != tc.wantInfo || row.Fields[1].Type.Code != tc.wantStatus {
+				t.Fatalf("got %v, want %s and %s", row, tc.wantInfo, tc.wantStatus)
+			}
+		})
+	}
+
+	// Even a PROTO value need not have the type of its namesake.
+	row, err := a.RowTypeForStatement("WITH Orders AS (SELECT CAST(NULL AS `examples.shipping.Order.Address`) AS OrderInfo) SELECT OrderInfo FROM Orders")
+	if err != nil || len(row.GetFields()) != 1 {
+		t.Fatalf("nested message: %v, %v", row, err)
+	}
+	assertProtoField(t, row.Fields[0], "OrderInfo", "examples.shipping.Order.Address")
+
+	for _, sql := range []string{
+		"SELECT OrderInfo, Status FROM Orders",
+		"DELETE FROM Orders WHERE Id = 1 THEN RETURN OrderInfo, Status",
+	} {
+		row, err := a.RowTypeForStatement(sql)
+		if err != nil || len(row.GetFields()) != 2 {
+			t.Fatalf("%s: %v, %v", sql, row, err)
+		}
+		assertProtoField(t, row.Fields[0], "OrderInfo", "examples.shipping.Order")
+		assertEnumField(t, row.Fields[1], "Status", "examples.user.User.UserType")
+	}
+}
+
+func TestAnalyzerEnumWithoutDescriptorPool(t *testing.T) {
+	catalog, err := BuildSchemaCatalog("schema.sql", `
+CREATE TABLE T (Id INT64, Status INT64) PRIMARY KEY (Id);
+CREATE TABLE Other (Id INT64, Status INT64) PRIMARY KEY (Id);
+CREATE SCHEMA s;
+CREATE TABLE s.T (Id INT64, Status INT64) PRIMARY KEY (Id);`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Programmatically supplied ENUMs use an INT64 surrogate without descriptors.
+	const enum = "example.State"
+	catalog.Tables["T"].Columns[1].Type = &TypeSpec{Code: spannerpb.TypeCode_ENUM, ProtoTypeFQN: enum}
+	a, err := NewAnalyzer(catalog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, sql := range []string{
+		"SELECT Status AS State FROM T WHERE Id = 1",
+		"SELECT x.Status AS State FROM T AS x",
+		"INSERT INTO T (Id, Status) VALUES (1, 1) THEN RETURN Status AS State",
+		"UPDATE T SET Status = 0 WHERE Id = 1 THEN RETURN Status AS State",
+		"DELETE FROM T WHERE Id = 1 THEN RETURN Status AS State",
+	} {
+		row, err := a.RowTypeForStatement(sql)
+		if err != nil || len(row.GetFields()) != 1 {
+			t.Fatalf("%s: %v, %v", sql, row, err)
+		}
+		assertEnumField(t, row.Fields[0], "State", enum)
+	}
+
+	for _, sql := range []string{
+		"SELECT T.Status FROM Other AS T",
+		"SELECT Status FROM s.T",
+		"WITH T AS (SELECT 1 AS Status) SELECT Status FROM T",
+		"SELECT Status FROM (SELECT 1 AS Status FROM T) AS T",
+		"SELECT Status FROM (SELECT Id AS Status FROM T) AS T",
+		"WITH T AS (SELECT 1 AS Status FROM T WHERE Status > 0) SELECT Status FROM T",
+	} {
+		row, err := a.RowTypeForStatement(sql)
+		if err != nil || len(row.GetFields()) != 1 {
+			t.Fatalf("%s: %v, %v", sql, row, err)
+		}
+		if got := row.Fields[0].Type.Code; got != spannerpb.TypeCode_INT64 {
+			t.Errorf("%s: got %v, want INT64", sql, got)
+		}
+	}
+	row, err := a.RowTypeForStatement("SELECT b.Status AS N, a.Status AS E FROM T AS a CROSS JOIN s.T AS b")
+	if err != nil || len(row.GetFields()) != 2 {
+		t.Fatalf("same leaf names: %v, %v", row, err)
+	}
+	assertField(t, row.Fields[0], "N", spannerpb.TypeCode_INT64)
+	assertEnumField(t, row.Fields[1], "E", enum)
+}
+
 func assertField(t *testing.T, field *spannerpb.StructType_Field, name string, code spannerpb.TypeCode) {
 	t.Helper()
 	if field.Name != name || field.Type.GetCode() != code {

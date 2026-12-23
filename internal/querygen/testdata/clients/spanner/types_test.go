@@ -13,6 +13,28 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
+func TestReadShadow(t *testing.T) {
+	client, _ := newClient(t, &pb.PartialResultSet{
+		Metadata: &pb.ResultSetMetadata{RowType: &pb.StructType{Fields: []*pb.StructType_Field{
+			{Name: "Info", Type: &pb.Type{Code: pb.TypeCode_INT64}},
+			{Name: "Status", Type: &pb.Type{Code: pb.TypeCode_STRING}},
+		}}},
+		Values: []*structpb.Value{structpb.NewStringValue("42"), structpb.NewStringValue("open")},
+	})
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	tx := client.Single()
+	defer tx.Close()
+	rows, err := ReadShadowAll(ctx, tx)
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("ReadShadowAll: %v, %v", rows, err)
+	}
+	if got := rows[0]; any(got.Info) != (spanner.NullInt64{Int64: 42, Valid: true}) ||
+		any(got.Status) != (spanner.NullString{StringVal: "open", Valid: true}) {
+		t.Fatalf("shadowed fields: %+v", got)
+	}
+}
+
 func TestTypedRead(t *testing.T) {
 	message := &pb.Type{Code: pb.TypeCode_PROTO, ProtoTypeFqn: "examples.shipping.Order"}
 	enum := &pb.Type{Code: pb.TypeCode_ENUM, ProtoTypeFqn: "examples.user.User.UserType"}
