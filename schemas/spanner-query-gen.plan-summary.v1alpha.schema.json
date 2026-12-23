@@ -3208,9 +3208,21 @@
           ]
         }
       ],
+      "dependentRequired": {
+        "branch_relation": [
+          "snapshot"
+        ]
+      },
       "properties": {
         "attestation": {
           "const": "caller"
+        },
+        "branch_relation": {
+          "description": "Comparison with the supplied branch head only.",
+          "enum": [
+            "matches",
+            "different"
+          ]
         },
         "manifest_sha256": {
           "description": "Digest of the supplied manifest bytes.",
@@ -3274,7 +3286,7 @@
                 "type": "object"
               },
               "permalink": {
-                "description": "Caller-declared HTTPS link pinned to a source commit.",
+                "description": "Caller-supplied or generated HTTPS link pinned to a source commit.",
                 "minLength": 1,
                 "type": "string"
               },
@@ -3328,6 +3340,53 @@
           "type": "array",
           "uniqueItems": true
         },
+        "snapshot": {
+          "additionalProperties": false,
+          "dependentRequired": {
+            "branch": [
+              "branch_head"
+            ],
+            "branch_head": [
+              "branch"
+            ]
+          },
+          "properties": {
+            "as_of": {
+              "format": "date",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "type": "string"
+            },
+            "branch": {
+              "description": "Observed branch name.",
+              "minLength": 1,
+              "type": "string"
+            },
+            "branch_head": {
+              "description": "Branch head observed on the stated date.",
+              "minLength": 1,
+              "pattern": "^[0-9a-f]{40}$",
+              "type": "string"
+            },
+            "commit": {
+              "description": "Revision used for all generated links.",
+              "minLength": 1,
+              "pattern": "^[0-9a-f]{40}$",
+              "type": "string"
+            },
+            "github_repository": {
+              "description": "GitHub owner/repository.",
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "github_repository",
+            "commit",
+            "as_of"
+          ],
+          "type": "object"
+        },
         "unanalysed": {
           "items": {
             "additionalProperties": false,
@@ -3349,6 +3408,11 @@
                   "end"
                 ],
                 "type": "object"
+              },
+              "permalink": {
+                "description": "Source link for a declared GitHub snapshot.",
+                "minLength": 1,
+                "type": "string"
               },
               "reason": {
                 "description": "Reason for missing coverage.",
