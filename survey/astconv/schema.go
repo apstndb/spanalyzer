@@ -70,7 +70,33 @@ type Schema struct {
 // that use them, and SQL functions precede dependent views. Cycles are errors.
 // References outside the supplied metadata remain external dependencies: this
 // method also supports exporting a partial schema, not just an empty-DB restore.
+// Use ToDDLStrings for search indexes with UNNEST, which the current memefish
+// AST cannot represent.
 func (s *Schema) ToDDLStatements() ([]ast.DDL, error) {
+	return s.toDDLStatements(nil)
+}
+
+// ToDDLStrings reconstructs GoogleSQL statements in the same dependency order as
+// ToDDLStatements. It also renders array-partitioned search indexes from SEARCH_UNNEST.
+// An error discards the entire export.
+func (s *Schema) ToDDLStrings() ([]string, error) {
+	sqlOverrides := make(map[ast.DDL]string)
+	ddls, err := s.toDDLStatements(sqlOverrides)
+	if err != nil {
+		return nil, err
+	}
+	statements := make([]string, 0, len(ddls))
+	for _, ddl := range ddls {
+		sql, ok := sqlOverrides[ddl]
+		if !ok {
+			sql = ddl.SQL()
+		}
+		statements = append(statements, sql)
+	}
+	return statements, nil
+}
+
+func (s *Schema) toDDLStatements(sqlOverrides map[ast.DDL]string) ([]ast.DDL, error) {
 	var ddls []ast.DDL
 
 	steps := []struct {
@@ -81,7 +107,7 @@ func (s *Schema) ToDDLStatements() ([]ast.DDL, error) {
 		{"named schemas", s.toSchemasDDL},
 		{"database options", s.toDatabaseDDL},
 		{"tables", s.toTablesDDL},
-		{"indexes", s.toIndexesDDL},
+		{"indexes", func() ([]ast.DDL, error) { return s.toIndexesDDL(sqlOverrides) }},
 		{"vector indexes", s.toVectorIndexesDDL},
 		{"views", s.toViewsDDL},
 		{"change streams", s.toChangeStreamsDDL},

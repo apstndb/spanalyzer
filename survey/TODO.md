@@ -1,5 +1,11 @@
 # TODO
 
+## Search index reconstruction
+
+- [x] Recover token, stored, partition and sort columns from live and historical metadata.
+- [x] Preserve array-element partitions in SQL exports and make the typed AST boundary explicit.
+- [x] Compare reconstructed statements with retained service DDL and exercise the standalone survey module.
+
 ## Isolate metadata discovery
 
 - [x] Separate canonical DDL classification from metadata reads. Test both packages without the workspace.
