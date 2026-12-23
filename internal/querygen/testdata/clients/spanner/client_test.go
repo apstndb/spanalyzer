@@ -166,3 +166,39 @@ func TestWrite(t *testing.T) {
 		t.Fatalf("sharded upsert: %v", got)
 	}
 }
+
+func TestFindNullableKeepsComparison(t *testing.T) {
+	client, f := newClient(t, &pb.PartialResultSet{
+		Metadata: &pb.ResultSetMetadata{RowType: &pb.StructType{Fields: []*pb.StructType_Field{
+			{Name: "SingerId", Type: &pb.Type{Code: pb.TypeCode_INT64}},
+		}}},
+		Values: []*structpb.Value{structpb.NewStringValue("43")},
+	})
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	for _, name := range []spanner.NullString{{}, {StringVal: "Maria", Valid: true}} {
+		tx := client.Single()
+		_, err := FindNullableAll(ctx, tx, FindNullableParams{Name: name})
+		tx.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case req := <-f.queries:
+			arg := req.GetParams().GetFields()["name"]
+			if !strings.Contains(req.Sql, "Name IS NOT DISTINCT FROM @name") || arg == nil ||
+				req.GetParamTypes()["name"].GetCode() != pb.TypeCode_STRING {
+				t.Fatalf("unexpected SQL or binding for %+v: %v", name, req)
+			}
+			if name.Valid {
+				if arg.GetStringValue() != name.StringVal {
+					t.Fatal(arg)
+				}
+			} else if _, ok := arg.Kind.(*structpb.Value_NullValue); !ok {
+				t.Fatalf("expected a bound NULL, got %v", arg)
+			}
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		}
+	}
+}

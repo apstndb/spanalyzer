@@ -250,10 +250,9 @@ func SegmentTemplate(sql string, params []Param) ([]Segment, error) {
 				return nil, fmt.Errorf("param %q has mode %s but no marker was found in the SQL", p.Name, p.Mode)
 			}
 		case ModeNullIsNull:
-			// null_is_null is allowed with or without a marker. With a
-			// marker (kind: sql) the body is rewritten in place; without
-			// one (kind: index, kind: table) the rewrite was already
-			// emitted by the SQL generator.
+			// The table and index builders already emit the comparison.
+			// For raw SQL, ValidateNullComparisons checks the final variants
+			// so an explicit null-safe comparison needs no marker either.
 		}
 	}
 	if hasSQLChoice(segments) {

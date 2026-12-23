@@ -31,6 +31,20 @@ queries:
     struct: Singer
     required:
       fields: [SingerId]
+- name: FindNullable
+  catalog: app
+  kind: sql
+  sql: |
+    SELECT SingerId FROM Singers WHERE TRUE
+    /*?null_is_null:name*/ AND Name = @name /*?end*/
+  params:
+  - name: name
+    type: STRING
+    optional: null_is_null
+  result:
+    struct: SingerKey
+    required:
+      fields: [SingerId]
 - name: ReadTypes
   catalog: app
   kind: sql
