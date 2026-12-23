@@ -261,6 +261,56 @@ As with single-query inspection, workload candidates are static column
 requirements and do not establish index eligibility, optimizer choice, or the
 absence of a back join.
 
+Use `--suggest-indexes` with `--sql` or `--sql-file` to derive single-table
+index keys independently of declared secondary indexes.
+`tables[].index_design.queries` records the equality, range, ordering, and
+grouping terms recognized by the analyzer, or a `skipped` reason when a
+statement is outside scope. The preview skips joins, scalar subqueries and
+filters over a nested `LIMIT`. Failed statements do not contribute. In
+`respect` mode, a forced scan reports `forced_index` and produces no new
+design. An explicit secondary index still receives its coverage check. A scan
+forced to `_BASE_TABLE` contributes to neither comparison.
+
+Equality terms use declaration order as a tie-breaker, and direct string calls
+to `LOWER` and `UPPER` can supply expression keys. A conflicting range and sort
+can yield separate alternatives. A trailing sort term can remain implicit when
+the primary key supplies it in the required order. Once equality and sort terms
+determine a complete primary key, later terms cannot break ties. The report
+records those terms without extending the proposed key. This reflects logical
+ordering only, so verify sort elimination on the actual plan.
+
+`unhandled_predicates` counts unclassified filter terms, adding one per
+unrecognized `WHERE` conjunct and counting a post-aggregate filter as one.
+`unhandled_order_by` and `unhandled_group_by` flag clauses the analyzer could
+not use, and queries with grouping sets or rollups are outside scope. The
+analyzer skips an unused inner ordering. A nested `LIMIT` can make that ordering
+relevant.
+
+The analyzer checks the first primary key column after any leading columns fixed
+by equality. An `IN` list, `IN UNNEST` with a bound array or an array of
+fixed values, and an `OR` whose branches each restrict that column to specific
+values can trigger `unresolved_primary_key_filter`. The same guard covers
+equality and `IS NOT DISTINCT FROM` with supported fixed expressions such as
+`CAST(@id AS UUID)`, `@id + 1` and `FROM_HEX(@id)`. Other functions can remain
+unclassified. That conservative heuristic withholds a
+competing design because the primary key may already serve the query, without
+guaranteeing actual index selection. Merely excluding a row with `Id != @self`
+does not block other candidates.
+
+Each entry in `index_design.candidates` groups query ordinals by key layout
+and maps `storing_candidates` to the statements needing each column in
+`storing_candidate_queries`. A single `--sql` statement has ordinal 1. If an
+unfiltered global index already has the same effective keys,
+`matching_indexes` lists it and the analyzer omits `create_index_sql`. Compare
+stored columns separately. The match requires the same key order and
+directions, including the implicit primary key suffix. Before adding an
+index, check whether a longer index or a different order of equality keys
+already serves the query.
+
+The candidates are unranked. Verify that the optimizer uses the proposed keys.
+Review generated names, key size, column eligibility, write cost, and actual
+`PLAN` and `PROFILE` results. The command never runs DDL.
+
 `schema inspect` reports `foreign_keys` (ordered column pairs), `interleave`
 (parent, enforcement, and delete action), `row_deletion_policy` (column and days),
 and global or `interleave_in` placement on regular indexes. Columns carry

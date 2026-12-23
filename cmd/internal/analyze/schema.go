@@ -109,6 +109,7 @@ type foreignKeyInfo struct {
 	DeleteAction     string   `json:"delete_action,omitempty"`
 }
 type tableInfo struct {
+	IndexDesign       *indexDesignReport     `json:"index_design,omitempty"`
 	Name              string                 `json:"name"`
 	Columns           []columnInfo           `json:"columns"`
 	PrimaryKey        []keyInfo              `json:"primary_key"`
@@ -238,7 +239,7 @@ func describeSchema(s schema.Snapshot, only string, columns []string, options in
 		}
 		if options.queries.enabled() {
 			// Both input forms require --table, so there is exactly one row.
-			workload, err := options.queries.inspect(s, table, indexes[name], row.Indexes)
+			workload, err := options.queries.inspect(s, table, indexes[name], &row)
 			if err != nil {
 				return schemaReport{}, err
 			}

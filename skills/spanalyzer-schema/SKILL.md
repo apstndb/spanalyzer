@@ -73,6 +73,25 @@ third statement forces `_BASE_TABLE`. With the default mode
 `workload.complete` before acting on the results. Because this is a static
 column check, verify actual plans before changing an index.
 
+Add `--suggest-indexes` with `--sql` or `--sql-file` to propose new index keys
+even when the table has no declared secondary indexes.
+
+```sh
+spanalyzer schema inspect \
+  --ddl testdata/mutation-count/schema.sql --table Events \
+  --suggest-indexes --sql "SELECT Note FROM Events WHERE Shard=1 AND Active='yes' ORDER BY Id DESC LIMIT 5"
+```
+
+Read `tables[].index_design.candidates`. This example proposes `(Shard,
+Active, Id DESC) STORING (Note)` because the implicit ascending `Id` does not
+satisfy the requested descending order. Treat `create_index_sql` as a static
+draft, and compare actual `PLAN`, `PROFILE`, and write costs before adopting
+any index.
+
+Inspect `tables[].index_design.queries` for unhandled predicates, ordering, and
+grouping. Restricting a primary key column to a list of possible values can
+cause the analyzer to withhold a competing design.
+
 Omit `--table`, `--column`, `--sql` and `--sql-file` to list declared tables.
 Pass the exact table name when checking columns, `--ddl -` for stdin, or
 `--proto-descriptors-file` for a referenced proto bundle. Record `schema_sha256`
