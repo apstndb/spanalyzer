@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/apstndb/spanalyzer/ddl"
 	"github.com/apstndb/spanalyzer/mutationcount"
 	"github.com/apstndb/spanalyzer/schema"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -38,19 +37,15 @@ func InspectSchema(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 		}
 		return 2
 	}
-	if *path == "" || fs.NArg() != 0 || (len(requested) > 0 && *table == "") {
+	if (*path == "" && q.config == "") || fs.NArg() != 0 || (len(requested) > 0 && *table == "") {
 		fs.Usage()
 		return 2
 	}
-	if err := q.validate(*table, *path); err != nil {
+	if err := q.validate(*table, *path, len(descriptors)); err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
 		return 2
 	}
-	data, err := readInspectionFile(*path, stdin)
-	if err != nil {
-		return fail(stderr, err)
-	}
-	snap, err := ddl.ParseWithDescriptors(*path, string(data), descriptors...)
+	snap, err := q.snapshot(*path, descriptors, stdin)
 	if err != nil {
 		return fail(stderr, err)
 	}
@@ -237,15 +232,14 @@ func describeSchema(s schema.Snapshot, only string, columns []string, options in
 			}
 			row.Indexes = append(row.Indexes, item)
 		}
-		if options.queries.enabled() {
-			// Both input forms require --table, so there is exactly one row.
-			workload, err := options.queries.inspect(s, table, indexes[name], &row)
-			if err != nil {
-				return schemaReport{}, err
-			}
-			out.Workload = workload
-		}
 		out.Tables = append(out.Tables, row)
+	}
+	if options.queries.enabled() {
+		report, err := options.queries.inspect(s, only, indexes, out.Tables)
+		if err != nil {
+			return schemaReport{}, err
+		}
+		out.Workload = report
 	}
 	if options.backing {
 		analyzer, err := mutationcount.New(s)

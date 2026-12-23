@@ -190,7 +190,7 @@ func TestSchemaInspectWorkloadInvalid(t *testing.T) {
 		}
 	}
 	for _, args := range [][]string{
-		{"--sql-file", path}, {"--table", "Ledger", "--sql-file", "-"},
+		{"--sql", "SELECT 1"}, {"--table", "Ledger", "--sql-file", "-"},
 		{"--table", "Ledger", "--sql-file", path, "--sql", "SELECT 1"},
 		{"--table", "Ledger", "--sql-file", path, "--sql-file", path},
 		{"--table", "Ledger", "--sql-file", ""},

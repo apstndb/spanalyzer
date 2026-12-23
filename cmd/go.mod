@@ -4,7 +4,7 @@ go 1.26.2
 
 require (
 	cloud.google.com/go v0.123.0
-	github.com/apstndb/spanalyzer v0.2.2-0.20261223033306-e1bea8e72e63
+	github.com/apstndb/spanalyzer v0.2.2-0.20261223091631-1e695c58f405
 	github.com/apstndb/spanemuboost v0.5.1
 	github.com/cloudspannerecosystem/memefish v0.9.0
 	github.com/goccy/go-googlesql v0.4.0

@@ -550,6 +550,17 @@ func parseLocationRecordTypeValue(value string) (googlesql.ParseLocationRecordTy
 	}
 }
 
+func addNamedParameter(analyzer *spanalyzer.Analyzer, name, typeSQL string) error {
+	spec, err := spanalyzer.ParseTypeSpec("param", typeSQL)
+	if err != nil {
+		return fmt.Errorf("parameter %s: %w", name, err)
+	}
+	if err := analyzer.AddQueryParameter(name, spec); err != nil {
+		return fmt.Errorf("parameter %s: %w", name, err)
+	}
+	return nil
+}
+
 func addQueryParameters(analyzer *spanalyzer.Analyzer, params, positionalParams []string) error {
 	if len(params) > 0 && len(positionalParams) > 0 {
 		return fmt.Errorf("--param and --positional-param cannot be mixed")
@@ -559,12 +570,8 @@ func addQueryParameters(analyzer *spanalyzer.Analyzer, params, positionalParams 
 		if !ok || name == "" || typeSQL == "" {
 			return fmt.Errorf("invalid --param %q, want name=TYPE", param)
 		}
-		spec, err := spanalyzer.ParseTypeSpec("param", typeSQL)
-		if err != nil {
-			return fmt.Errorf("parameter %s: %w", name, err)
-		}
-		if err := analyzer.AddQueryParameter(name, spec); err != nil {
-			return fmt.Errorf("parameter %s: %w", name, err)
+		if err := addNamedParameter(analyzer, name, typeSQL); err != nil {
+			return err
 		}
 	}
 	for i, typeSQL := range positionalParams {
