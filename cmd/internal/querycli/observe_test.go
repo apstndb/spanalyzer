@@ -269,7 +269,7 @@ func TestObserveTruncatedAtCompleteToken(t *testing.T) {
 	// A server cut just after a complete token cannot be detected by lexing.
 	for _, text := range []spanner.NullString{{StringVal: "SELECT TenantId", Valid: true}, {}} {
 		row := observeTestRow(t, observationTime, int64(17), text, true, false, int64(1), 0.0, 1.0, 0.0, 0.0, []int64{9}, []string{"analyze_1"})
-		got, partial, err := statRow(row)
+		got, partial, err := sqlMask("").statRow(row)
 		if err != nil || !partial || !got.Truncated || (text.Valid && (got.SQL == nil || !got.SQL.Incomplete)) || !text.Valid && got.SQL != nil {
 			t.Fatalf("truncation lost: %+v %v", got, err)
 		}

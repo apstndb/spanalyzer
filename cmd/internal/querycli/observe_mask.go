@@ -15,43 +15,88 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
+// The zero value preserves the original strict JSON representation.
+type sqlMask string
+
+const structuralMask sqlMask = "structural"
+
 type maskedText struct {
-	Text       string `json:"text"`
-	Incomplete bool   `json:"incomplete"`
+	Mode       sqlMask `json:"sql_mask,omitempty"`
+	Text       string  `json:"text"`
+	Incomplete bool    `json:"incomplete"`
 }
 
 // Only GoogleSQL tokens may contribute text. In particular, never recover
 // after a lexer error: the next apparent identifier could be inside a string.
 // Plan descriptions have a separate, narrower vocabulary than user SQL.
-func maskText(sql string) maskedText {
+func (mode sqlMask) text(sql string, truncated bool) maskedText {
 	if !utf8.ValidString(sql) {
-		return maskedText{Text: "?", Incomplete: true}
+		return maskedText{Mode: mode, Text: "?", Incomplete: true}
 	}
 	lex := memefish.Lexer{File: &token.File{Buffer: sql}}
 	var b strings.Builder
+	braceDepth := 0
 	for {
 		if lex.NextToken() != nil || lex.Token.Kind == token.TokenBad {
-			if b.Len() > 0 {
-				b.WriteByte(' ')
+			if braceDepth == 0 {
+				if b.Len() > 0 {
+					b.WriteByte(' ')
+				}
+				b.WriteByte('?')
 			}
-			b.WriteString("?")
-			return maskedText{Text: b.String(), Incomplete: true}
+			return maskedText{Mode: mode, Text: b.String(), Incomplete: true}
 		}
 		t := lex.Token
 		if t.Kind == token.TokenEOF {
-			return maskedText{Text: b.String()}
+			return maskedText{Mode: mode, Text: b.String(), Incomplete: truncated || braceDepth > 0}
+		}
+		// Hints can contain identifiers and booleans as values. Do not
+		// expose any of a braced block, including a truncated inner hint.
+		if braceDepth > 0 {
+			switch t.Kind {
+			case "{":
+				braceDepth++
+			case "}":
+				braceDepth--
+				if braceDepth == 0 {
+					b.WriteByte('}')
+				}
+			}
+			continue
 		}
 		if b.Len() > 0 && (t.Space != "" || len(t.Comments) > 0) {
 			b.WriteByte(' ')
 		}
+		if mode == structuralMask {
+			if t.Kind == "{" {
+				b.WriteString("{?")
+				braceDepth++
+				continue
+			}
+			// A server-truncated last token can be the start of a longer name.
+			if truncated && int(t.End) == len(sql) {
+				b.WriteByte('?')
+				continue
+			}
+		}
 		switch t.Kind {
-		case token.TokenString, token.TokenBytes, token.TokenInt, token.TokenFloat, "TRUE", "FALSE", "NULL":
+		case "TRUE", "FALSE", "NULL":
+			if mode == structuralMask {
+				b.WriteString(string(t.Kind))
+			} else {
+				b.WriteByte('?')
+			}
+		case token.TokenString, token.TokenBytes, token.TokenInt, token.TokenFloat:
 			b.WriteByte('?')
 		case token.TokenIdent, token.TokenParam:
-			if strings.ContainsRune(t.Raw, '\x60') {
-				b.WriteByte('?')
-			} else {
+			// Match the raw spelling, so escapes cannot turn arbitrary input
+			// into an apparently simple identifier.
+			plain := !strings.ContainsRune(t.Raw, '\x60')
+			simple := mode == structuralMask && t.Kind == token.TokenIdent && simpleQuotedName.MatchString(t.Raw)
+			if plain || simple {
 				b.WriteString(t.Raw)
+			} else {
+				b.WriteByte('?')
 			}
 		default:
 			// Emit the token kind, never a slice spanning whitespace or comments.
@@ -61,7 +106,8 @@ func maskText(sql string) maskedText {
 }
 
 var (
-	observationName = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*(\.[a-zA-Z_][a-zA-Z0-9_]*)*$`)
+	simpleQuotedName = regexp.MustCompile("^`[a-zA-Z_][a-zA-Z0-9_]*`$")
+	observationName  = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*(\.[a-zA-Z_][a-zA-Z0-9_]*)*$`)
 	// A prime disambiguates PLAN variables such as $batched_Id' and $v'2.Pid.
 	planVariable           = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*('+[0-9]*)?(\.[a-zA-Z_][a-zA-Z0-9_]*('+[0-9]*)?)*$`)
 	observationMetric      = regexp.MustCompile(`^[+-]?[0-9]+(\.[0-9]+)?([Ee][+-]?[0-9]+)?(/[0-9]+| (nsecs|usecs|msecs|secs|mins|hrs|ms|s|us))?$`)
