@@ -13,6 +13,7 @@ import (
 // A workload shares its immutable schema, catalog and parameter types. Each
 // AnalyzeStatement call has its own resolved column IDs and hint scope.
 type queryInspector struct {
+	design   *indexDesignReport
 	table    schema.Table
 	indexes  []schema.Index
 	frontend *spanalyzer.GoogleSQLCatalog
@@ -40,7 +41,7 @@ func newQueryInspector(s schema.Snapshot, table schema.Table, indexes []schema.I
 	return &queryInspector{table: table, indexes: indexes, frontend: frontend, respect: q.mode == "respect"}, nil
 }
 
-func (a *queryInspector) analyze(sql string) (map[string][]string, error) {
+func (a *queryInspector) analyze(sql string, ordinal int) (map[string][]string, error) {
 	out, err := a.frontend.Helper().AnalyzeStatement(sql)
 	if err != nil {
 		return nil, err
@@ -70,6 +71,11 @@ func (a *queryInspector) analyze(sql string) (map[string][]string, error) {
 	}
 	if len(uses.scanned) == 0 {
 		return nil, fmt.Errorf("query does not scan table %q", a.table.Name)
+	}
+	if a.design != nil {
+		if err := a.design.add(ordinal, query, &uses); err != nil {
+			return nil, err
+		}
 	}
 	return uses.candidates(), nil
 }

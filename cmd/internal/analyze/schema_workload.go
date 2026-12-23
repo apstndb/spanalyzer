@@ -11,6 +11,7 @@ import (
 )
 
 type inspectionQueries struct {
+	suggest            bool
 	sql, file, mode    string
 	params, positional repeatedStringFlag
 	statements         []sqlFileStatement
@@ -29,6 +30,7 @@ func (q *inspectionQueries) addFlags(fs *flag.FlagSet) {
 			return nil
 		})
 	}
+	fs.BoolVar(&q.suggest, "suggest-indexes", false, "derive new regular index key orders and STORING candidates from --sql or --sql-file")
 	once("sql", "one GoogleSQL query to suggest STORING columns for --table", &q.sql)
 	once("sql-file", "file of semicolon-separated GoogleSQL queries for --table, or - for stdin", &q.file)
 	once("force-index-mode", "ignore (default) or respect FORCE_INDEX when evaluating STORING candidates", &q.mode)
@@ -46,6 +48,8 @@ func (q inspectionQueries) validate(table, ddl string) error {
 		return fmt.Errorf("--sql and --sql-file require --table")
 	case q.file == "-" && ddl == "-":
 		return fmt.Errorf("--ddl and --sql-file cannot both read stdin")
+	case q.suggest && !q.enabled():
+		return fmt.Errorf("--suggest-indexes requires --sql or --sql-file")
 	case !q.enabled() && (q.mode != "" || len(q.params)+len(q.positional) > 0):
 		return fmt.Errorf("--param, --positional-param and --force-index-mode require --sql or --sql-file")
 	case q.mode != "" && q.mode != "ignore" && q.mode != "respect":
@@ -86,7 +90,7 @@ type schemaWorkloadQuery struct {
 	Error     string              `json:"error,omitempty"`
 }
 
-func (q inspectionQueries) inspect(s schema.Snapshot, table schema.Table, indexes []schema.Index, report []indexInfo) (*schemaWorkload, error) {
+func (q inspectionQueries) inspect(s schema.Snapshot, table schema.Table, indexes []schema.Index, row *tableInfo) (*schemaWorkload, error) {
 	if q.mode == "" {
 		q.mode = "ignore"
 	}
@@ -94,8 +98,14 @@ func (q inspectionQueries) inspect(s schema.Snapshot, table schema.Table, indexe
 	if err != nil {
 		return nil, err
 	}
+	report := row.Indexes
+	if q.suggest {
+		inspector.design = &indexDesignReport{Queries: []queryDesign{}, Candidates: []indexCandidate{}}
+		row.IndexDesign = inspector.design
+		defer inspector.design.finish(s, table)
+	}
 	if q.sql != "" {
-		candidates, err := inspector.analyze(q.sql)
+		candidates, err := inspector.analyze(q.sql, 1)
 		if err != nil {
 			return nil, err
 		}
@@ -110,7 +120,7 @@ func (q inspectionQueries) inspect(s schema.Snapshot, table schema.Table, indexe
 		Queries: make([]schemaWorkloadQuery, 0, len(q.statements)),
 	}
 	for _, stmt := range q.statements {
-		candidates, err := inspector.analyze(stmt.SQL)
+		candidates, err := inspector.analyze(stmt.SQL, stmt.Ordinal)
 		result := schemaWorkloadQuery{
 			Ordinal: stmt.Ordinal, StartByte: stmt.StartByte, EndByte: stmt.EndByte,
 			Line: stmt.Line, Column: stmt.Column, Indexes: candidates,
