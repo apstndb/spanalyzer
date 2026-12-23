@@ -252,18 +252,30 @@ func resolveGeneration(config QueryCodegenConfig, baseDir string, mode resolutio
 	return r, nil
 }
 
-func resolveGenerationQuery(schemas map[string]QueryCodegenSchema, baseDir string, query QueryCodegenQuery, index int) (resolvedCodegenQuery, error) {
+type catalogLoader func(QueryCodegenSchema) (*Catalog, error)
+
+func prepareQuery(schemas map[string]QueryCodegenSchema, query QueryCodegenQuery, load catalogLoader) (QueryCodegenQuery, error) {
 	if query.Name == "" {
-		return resolvedCodegenQuery{}, fmt.Errorf("query name is required")
+		return QueryCodegenQuery{}, fmt.Errorf("query name is required")
 	}
 	if err := validateQueryCodegenQuery(query); err != nil {
-		return resolvedCodegenQuery{}, err
+		return QueryCodegenQuery{}, err
 	}
-	query, err := resolveCodegenQuerySQL(schemas, query, baseDir)
+	query, err := resolveCodegenQuerySQL(schemas, query, load)
 	if err != nil {
-		return resolvedCodegenQuery{}, err
+		return QueryCodegenQuery{}, err
 	}
 	if err := validateQueryCodegenParams(query); err != nil {
+		return QueryCodegenQuery{}, err
+	}
+	return query, nil
+}
+
+func resolveGenerationQuery(schemas map[string]QueryCodegenSchema, baseDir string, query QueryCodegenQuery, index int) (resolvedCodegenQuery, error) {
+	query, err := prepareQuery(schemas, query, func(s QueryCodegenSchema) (*Catalog, error) {
+		return codegenSpannerCatalog(s, baseDir)
+	})
+	if err != nil {
 		return resolvedCodegenQuery{}, err
 	}
 	fields, variants, valueTable, err := analyzeCodegenQuery(schemas, query, baseDir)

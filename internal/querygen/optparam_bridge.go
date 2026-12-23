@@ -12,6 +12,37 @@ import (
 	"github.com/apstndb/spanalyzer/internal/optparam"
 )
 
+// Share marker parsing and choice validation with offline inspection.
+// Result-shape checks are specific to the typed reader.
+func spannerQueryVariants(query QueryCodegenQuery) ([]optparam.Variant, error) {
+	opParams, err := toOptParamParams(query.Params)
+	if err != nil {
+		return nil, err
+	}
+	if err := optparam.ValidateGoFields(opParams); err != nil {
+		return nil, err
+	}
+	segments, err := optparam.SegmentTemplate(query.SQL, opParams)
+	if err != nil {
+		return nil, err
+	}
+	variants, err := optparam.EnumerateVariants(query.SQL, opParams)
+	if err != nil {
+		return nil, err
+	}
+	// The table and index builders emit their own null-safe key predicates.
+	if query.Table == "" && query.Index == "" {
+		if err := optparam.ValidateNullComparisons(variants, opParams); err != nil {
+			return nil, err
+		}
+	}
+	if err := optparam.VerifyBuilderRoundTrip(segments, variants); err != nil {
+		return nil, err
+	}
+
+	return variants, nil
+}
+
 // analyzeCodegenQuerySpannerVariants enumerates SQL variants for a query
 // that uses one or more optional markers, runs the GoogleSQL analyzer on
 // each variant, confirms they all agree on the result row type, and
@@ -23,31 +54,10 @@ import (
 // function only translates the QueryCodegenParam list into the optparam
 // param shape and ferries results back.
 func analyzeCodegenQuerySpannerVariants(ddlPath, ddl string, schema QueryCodegenSchema, query QueryCodegenQuery, baseDir string) ([]goResultField, []QueryCodegenPlanQueryVariant, bool, error) {
-	opParams, err := toOptParamParams(query.Params)
+	variants, err := spannerQueryVariants(query)
 	if err != nil {
 		return nil, nil, false, err
 	}
-	if err := optparam.ValidateGoFields(opParams); err != nil {
-		return nil, nil, false, err
-	}
-	segments, err := optparam.SegmentTemplate(query.SQL, opParams)
-	if err != nil {
-		return nil, nil, false, err
-	}
-	variants, err := optparam.EnumerateVariants(query.SQL, opParams)
-	if err != nil {
-		return nil, nil, false, err
-	}
-	// The table and index builders emit their own null-safe key predicates.
-	if query.Table == "" && query.Index == "" {
-		if err := optparam.ValidateNullComparisons(variants, opParams); err != nil {
-			return nil, nil, false, err
-		}
-	}
-	if err := optparam.VerifyBuilderRoundTrip(segments, variants); err != nil {
-		return nil, nil, false, err
-	}
-
 	protoPaths := resolveCodegenPaths(baseDir, schema.ProtoDescriptorFiles)
 	var (
 		firstRowType *spannerpb.StructType
