@@ -43,6 +43,14 @@ queries:
     struct: TypedRow
     required:
       fields: [Token, Payload, Kind, Term, Past]
+- name: ReadShadow
+  catalog: app
+  kind: sql
+  sql: |
+    WITH Extended AS (SELECT 42 AS Info, 'open' AS Status)
+    SELECT Info, Status FROM Extended
+  result:
+    struct: ShadowRow
 writes:
 - name: Save
   catalog: app
