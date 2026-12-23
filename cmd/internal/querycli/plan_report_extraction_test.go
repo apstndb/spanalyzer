@@ -253,10 +253,10 @@ func TestExtractionMarkdownDelimiters(t *testing.T) {
 	}
 	bad := o
 	bad.Permalink += "\\"
-	if err := bad.validate(); err == nil {
+	if err := bad.validate(nil); err == nil {
 		t.Fatal("trailing backslash would escape the Markdown link terminator")
 	}
-	if err := o.validate(); err != nil {
+	if err := o.validate(nil); err != nil {
 		t.Fatal(err)
 	}
 	e := extractionEvidence{extractionManifest: extractionManifest{Origins: []sqlOrigin{o}}}

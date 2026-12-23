@@ -19,12 +19,14 @@ import (
 // The extractor attests to locations and fidelity. Target identity and the submitted SQL or template digest
 // are checked locally. Gaps are independent of plan collection and contract outcomes.
 type extractionManifest struct {
-	Version    string      `json:"version"`
-	Origins    []sqlOrigin `json:"origins,omitempty"`
-	Unanalysed []sourceGap `json:"unanalysed,omitempty"`
+	Snapshot   *extractionSnapshot `json:"snapshot,omitempty"`
+	Version    string              `json:"version"`
+	Origins    []sqlOrigin         `json:"origins,omitempty"`
+	Unanalysed []sourceGap         `json:"unanalysed,omitempty"`
 }
 
 type extractionEvidence struct {
+	BranchRelation string `json:"branch_relation,omitempty"`
 	extractionManifest
 	Attestation    string `json:"attestation"`
 	ManifestSHA256 string `json:"manifest_sha256"`
@@ -54,6 +56,7 @@ type sqlOrigin struct {
 }
 
 type sourceGap struct {
+	Permalink string `json:"permalink,omitempty"`
 	sourceLocation
 	Reason string `json:"reason"`
 }
@@ -72,7 +75,7 @@ const extractionCommitPattern = "^([0-9a-f]{40}|[0-9a-f]{64})$"
 
 var extractionCommit = regexp.MustCompile(extractionCommitPattern)
 
-func (o sqlOrigin) validate() error {
+func (o sqlOrigin) validate(snapshot *extractionSnapshot) error {
 	if err := o.sourceLocation.validate(); err != nil {
 		return err
 	}
@@ -82,7 +85,10 @@ func (o sqlOrigin) validate() error {
 	if o.Commit != "" && !extractionCommit.MatchString(o.Commit) {
 		return fmt.Errorf("expected a full commit ID for %q", o.TargetID)
 	}
-	if o.Permalink != "" {
+	// Manual links must be query-free. With a snapshot, pinLocations
+	// requires an exact match against the generated URL, including the
+	// fixed plain=1 query for line-specific Markdown links.
+	if snapshot == nil && o.Permalink != "" {
 		u, err := url.Parse(o.Permalink)
 		if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.RawPath != "" || strings.ContainsAny(o.Permalink, " \\") {
 			return fmt.Errorf("invalid HTTPS permalink for %q", o.TargetID)
@@ -100,10 +106,13 @@ func (o sqlOrigin) validate() error {
 
 // encoding/json accepts duplicate members and case-insensitive struct fields.
 // Check every object before accepting a caller's attestation.
-func checkExtractionKeys(dec *json.Decoder) error {
+func checkExtractionKeys(dec *json.Decoder, wantObject bool) error {
 	tok, err := dec.Token()
 	if err != nil {
 		return err
+	}
+	if wantObject && tok != json.Delim('{') {
+		return fmt.Errorf("extraction snapshot must be an object")
 	}
 	if tok != json.Delim('{') && tok != json.Delim('[') {
 		return nil
@@ -113,6 +122,7 @@ func checkExtractionKeys(dec *json.Decoder) error {
 		seen = map[string]bool{}
 	}
 	for dec.More() {
+		snapshot := false
 		if seen != nil {
 			key, err := dec.Token()
 			if err != nil {
@@ -124,7 +134,9 @@ func checkExtractionKeys(dec *json.Decoder) error {
 			}
 			seen[name] = true
 			switch name {
-			case "symbol", "commit", "permalink", "original_sql":
+			case "snapshot":
+				snapshot = true
+			case "symbol", "commit", "permalink", "original_sql", "github_repository", "as_of", "branch", "branch_head":
 				val, err := dec.Token()
 				if err != nil {
 					return err
@@ -135,7 +147,7 @@ func checkExtractionKeys(dec *json.Decoder) error {
 				continue
 			}
 		}
-		if err := checkExtractionKeys(dec); err != nil {
+		if err := checkExtractionKeys(dec, snapshot); err != nil {
 			return err
 		}
 	}
@@ -216,7 +228,7 @@ func loadExtraction(file string) (*extractionEvidence, error) {
 	if dec.Decode(new(any)) != io.EOF {
 		return nil, fmt.Errorf("extraction manifest: expected one JSON document")
 	}
-	if err := checkExtractionKeys(json.NewDecoder(bytes.NewReader(data))); err != nil {
+	if err := checkExtractionKeys(json.NewDecoder(bytes.NewReader(data)), false); err != nil {
 		return nil, err
 	}
 	if m.Version != "v1alpha1" || len(m.Origins)+len(m.Unanalysed) == 0 {
@@ -224,7 +236,7 @@ func loadExtraction(file string) (*extractionEvidence, error) {
 	}
 	seen := map[string]bool{}
 	for _, o := range m.Origins {
-		if err := o.validate(); err != nil {
+		if err := o.validate(m.Snapshot); err != nil {
 			return nil, err
 		}
 		isTemplate := o.TemplateSHA256 != ""
@@ -256,7 +268,11 @@ func loadExtraction(file string) (*extractionEvidence, error) {
 			return nil, fmt.Errorf("unanalysed source %q requires a reason", gap.Source)
 		}
 	}
-	return &extractionEvidence{extractionManifest: m, Attestation: "caller", ManifestSHA256: planReportDigest(string(data))}, nil
+	e := &extractionEvidence{extractionManifest: m, Attestation: "caller", ManifestSHA256: planReportDigest(string(data))}
+	if err := e.pinLocations(); err != nil {
+		return nil, err
+	}
+	return e, nil
 }
 
 func (l sourceLocation) String() string {
@@ -298,18 +314,28 @@ func (o sqlOrigin) markdownSource() string {
 	if o.Symbol != "" {
 		label += " · " + extractionCode(o.Symbol)
 	}
-	if o.Permalink != "" {
+	return label + markdownPermalink(o.Permalink)
+}
+
+func markdownPermalink(link string) string {
+	if link != "" {
 		// Validation pins HTTPS to a commit but a URL fragment can
 		// still contain Markdown delimiters.
-		dest := strings.NewReplacer("<", "%3C", ">", "%3E", "&", "&amp;").Replace(o.Permalink)
-		label += " · [source](<" + dest + ">)"
+		dest := strings.NewReplacer("<", "%3C", ">", "%3E", "&", "&amp;").Replace(link)
+		return " · [source](<" + dest + ">)"
 	}
-	return label
+	return ""
 }
 
 func (m extractionEvidence) markdown(b *strings.Builder) {
 	b.WriteString("## Caller-declared SQL extraction\n\n")
 	fmt.Fprintf(b, "Manifest SHA-256: `%s`\n\n", m.ManifestSHA256)
+	if s := m.Snapshot; s != nil {
+		fmt.Fprintf(b, "Snapshot: %s at %s as of %s\n\n", extractionCode(s.Repository), extractionCode(s.Commit), extractionCode(s.AsOf))
+		if s.Branch != "" {
+			fmt.Fprintf(b, "Observed branch: %s at %s (commit comparison: %s)\n\n", extractionCode(s.Branch), extractionCode(s.BranchHead), m.BranchRelation)
+		}
+	}
 	for _, o := range m.Origins {
 		scope := ""
 		if o.TemplateSHA256 != "" {
@@ -329,7 +355,7 @@ func (m extractionEvidence) markdown(b *strings.Builder) {
 		}
 	}
 	for _, g := range m.Unanalysed {
-		fmt.Fprintf(b, "- Unanalysed: %s (%s)\n", extractionCode(g.String()), extractionCode(g.Reason))
+		fmt.Fprintf(b, "- Unanalysed: %s (%s)\n", extractionCode(g.String())+markdownPermalink(g.Permalink), extractionCode(g.Reason))
 	}
 	b.WriteByte('\n')
 }
@@ -353,7 +379,7 @@ func extractionSchema(summary bool) map[string]interface{} {
 	origin := objectSchema([]interface{}{"target_id", "fidelity", "source"}, map[string]interface{}{
 		"symbol":          stringSchema("Caller-declared symbol."),
 		"commit":          patternStringSchema(extractionCommitPattern, "Full source commit ID."),
-		"permalink":       stringSchema("Caller-declared HTTPS link pinned to a source commit."),
+		"permalink":       stringSchema("Caller-supplied or generated HTTPS link pinned to a source commit."),
 		"original_sql":    stringSchema("Caller-supplied SQL before expansion or substitution."),
 		"target_id":       targetIDSchema("Expanded target or registered template."),
 		"template_sha256": patternStringSchema("^[0-9a-f]{64}$", "Digest of the configured SQL template before variant expansion."),
@@ -366,9 +392,14 @@ func extractionSchema(summary bool) map[string]interface{} {
 		delete(origin["properties"].(map[string]interface{}), "original_sql")
 	}
 	gap := objectSchema([]interface{}{"source", "reason"}, map[string]interface{}{"source": stringSchema("Logical source path."), "lines": lines, "reason": stringSchema("Reason for missing coverage.")})
+	gap["properties"].(map[string]any)["permalink"] = stringSchema("Source link for a declared GitHub snapshot.")
 	// Independent extraction sites can report identical whole-source gaps.
 	gaps := map[string]any{"type": "array", "minItems": 1, "items": gap}
 	schema := objectSchema([]interface{}{"version", "attestation", "manifest_sha256"}, map[string]interface{}{"attestation": map[string]interface{}{"const": "caller"}, "manifest_sha256": patternStringSchema("^[0-9a-f]{64}$", "Digest of the supplied manifest bytes."), "version": map[string]interface{}{"const": "v1alpha1"}, "origins": arraySchema(origin), "unanalysed": gaps})
+	props := schema["properties"].(map[string]any)
+	props["snapshot"] = snapshotSchema()
+	props["branch_relation"] = enumSchema([]interface{}{"matches", "different"}, "Comparison with the supplied branch head only.")
+	schema["dependentRequired"] = map[string]any{"branch_relation": []string{"snapshot"}}
 	schema["anyOf"] = []map[string]any{{"required": []string{"origins"}}, {"required": []string{"unanalysed"}}}
 	return schema
 }

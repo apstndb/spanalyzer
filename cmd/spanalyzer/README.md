@@ -519,6 +519,13 @@ Pass a config-relative `--extraction-manifest FILE` to display caller-supplied S
 ```json
 {
   "version": "v1alpha1",
+  "snapshot": {
+    "github_repository": "example/sql-workload",
+    "commit": "0123456789abcdef0123456789abcdef01234567",
+    "as_of": "2026-12-23",
+    "branch": "main",
+    "branch_head": "0123456789abcdef0123456789abcdef01234568"
+  },
   "origins": [{
     "target_id": "query/GetLiteral",
     "sql_sha256": "b8ccac726e885e4bae2a0596e87cc88c5113c16e87c3bdec2ffb0e09e49cb29e",
@@ -534,6 +541,14 @@ Pass a config-relative `--extraction-manifest FILE` to display caller-supplied S
   }]
 }
 ```
+
+The optional top-level `snapshot` applies one GitHub repository and revision across all origins and unanalysed ranges. Supply `github_repository` (`owner/repository`), a 40-character lowercase hex `commit`, and a caller-supplied `as_of` date (`YYYY-MM-DD`). The CLI never fetches branch history, verifies remote files, lines, or content, or inserts the current date. A different commit alone cannot establish which revision is newer.
+
+Supplying `branch` and `branch_head` together compares `commit` to `branch_head` and emits `extraction.branch_relation` (`matches` or `different`) in `PLAN` JSON, YAML, summary, and `PROFILE` evidence. Reports generate pinned GitHub blob links at `commit` with URL-escaped paths and inclusive line ranges (such as `app/store.go#L18-L22`, clickable in Markdown) and reject conflicting explicit commits or permalinks.
+
+Line-specific snapshot links to `.md` or `.markdown` files (case-insensitive) add `?plain=1` before the fragment for [GitHub's plain-text view](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-a-permanent-link-to-a-code-snippet). Whole-file links omit `?plain=1`, supplied snapshot links must match generated URLs exactly, and manual links without a snapshot remain query-free.
+
+To span multiple repositories, use separate manifests or manual per-origin links only. Omitting `snapshot` keeps per-origin manual links (including legacy 64-character commits), and summary output still omits `original_sql`. Older preview versions may reject `snapshot` or generated fields.
 
 `plan report --output markdown` renders origin bullets with clickable HTTPS commit permalinks when supplied. Caller-declared `original_sql` appears in a code block, and summaries still omit it. Individual targets show source locations and optional symbols, linking when available.
 
@@ -625,15 +640,17 @@ Usage of spanner-query-gen plan-report:
 Choose the investigation path that matches the question.
 
 1. **Structural `PLAN` and measured `PROFILE`.** Use `PLAN` to inspect access paths. Use completed `PROFILE` results on representative data and bindings to compare scan work and latency. Execution statistics depend on the data distribution and bindings. Check scan counts alongside repeated timings, which can vary with the initial execution state. An omitted `seek_count` appears as `null`. [Spanner ResultSetStats](https://docs.cloud.google.com/spanner/docs/reference/rest/v1/ResultSetStats)
+   - Match data distribution, selectivity, bindings, results, effective optimizer and statistics package, and deletion or compaction history before interpreting workload measurements, and label any syntax-only substitute explicitly (measurements provide no runtime performance guarantee).
 2. **`PLAN`-only config validation (`vet --plan-only`):** For `PLAN` investigations without generated Go readers, `vet --plan-only` keeps `unnamed-spanner-result-field` and `unsupported-spanner-result-shape` as visible, nonsuppressible warnings while leaving all other `vet` errors strict. Run plain `vet` (and `generate` or `check`) when validating a config for Go reader generation. `plan-report` can acquire structural plans when those reader diagnostics appear.
    - When reading or parsing a referenced Spanner catalog DDL file fails, `spanalyzer vet --plan-only` emits one unsuppressible `planning-error` (`scope` `catalog`, `name` set to the catalog name), exits nonzero, and skips full planning for dependent targets (including BigQuery bindings). JSON and YAML list affected declaration IDs (such as `query/Find` and `write/Save`) in `diagnostics[].not_evaluated`, and text prints a count plus up to three IDs. Valid catalogs retain their own diagnostics, and direct SQL in a blocked catalog still runs config validation plus independent parameter, variant, and syntax checks where possible. Missing descriptor files or semantic schema errors after parsing can still repeat per target. Rerun the command after fixing a catalog. Ordinary `vet` and generation stay unchanged.
 3. **SQL extraction fidelity and mixed-script DDL classification.**
    - Run `spanner-analyzer --mode classify_sql --sql-file mixed.sql --output json` to separate DDL for `catalogs[].ddl` from DML and queries for individual inspection. `classify_sql` is syntax-only, so `CREATE TABLE T (K INT64) PRIMARY KEY (Missing)` is classified as DDL but fails when loaded into the catalog. Omitting `PRIMARY KEY` generates a hidden `rowid` (addressable by `SELECT`), while `PRIMARY KEY ()` declares a zero-column key with no generated `rowid`.
    - Expand finite dynamic SQL sets with `sql_choice` (including identifiers sharing one result row type) and fixed sort clauses with `orderby_choice`. Mark open-ended fragments as `unanalysed` source ranges, and split distinct result shapes or `INSERT` column lists into separate targets.
    - Record changes to the SQL during extraction. Substituting `ORDER BY 1` on `SELECT Amount, Id ...` orders by `Amount` even when the application orders by `Id`. That substitution can add, remove, or alter a `Sort`, so record it and any `unanalysed` ranges before interpreting a plan.
-   - Redirect CLI stdout to a separate file before adding results to a Markdown note so YAML frontmatter stays intact. [Classify a mixed SQL file](../spanalyzer/ANALYZE.md#classify-a-mixed-sql-file) | [Closed SQL choices](#closed-sql-choices) | [SQL extraction provenance](#sql-extraction-provenance)
+   - When updating an existing note, write generated output to a separate file and validate both the existing YAML frontmatter and the updated body before replacing the note. [Classify a mixed SQL file](../spanalyzer/ANALYZE.md#classify-a-mixed-sql-file) | [Closed SQL choices](#closed-sql-choices) | [SQL extraction provenance](#sql-extraction-provenance)
 4. **Application-owned mutation commit boundaries and prewrite `SELECT`s.**
    - Per-operation `mutation_counts` depend on schema and row facts, while the application defines which writes (including Mutation API batches) share a transaction and commit boundary. Group Mutation API calls by the application's actual commit and supply the full transaction to `spanner-analyzer --mode mutation_count --mutation-transaction-file`.
+   - Report application-instrumented Mutation API calls per transaction separately from `CommitStats.mutation_count`.
    - A non-returning `INSERT` has no query row type. Capture non-returning DML in an owned `profile-compare` workload, and register queries (including any prewrite `SELECT` executed before buffering a `Mutation`) as `plan-report` targets to inspect their scans. [Runnable mutation-count workflow](#runnable-mutation-count-workflow) | [Mutation-count analysis](../../knowledge/concepts/mutation-count-analysis.md)
 
 In `plan-report` output, `outer_guard` (values supplied outside the scan) and `exclusion` (excluded key values) do not contribute an equality to `leading_equality_prefix`. For a base-table lookup, `physical_source_index_scan` identifies the same-table secondary-index scan when every primary-key operand is accounted for and at least one traces to that index. The scan can also carry `self_join_input`. To vary the index for a single table occurrence in a query, pass `--index-compare` with `--index-table` (name or alias) or the 1-based `--index-occurrence` among matching physical references. [Logical access paths](PLAN_CONTRACTS.md#logical-access-paths-and-predicates) | [Compare index choices](#compare-index-choices)
