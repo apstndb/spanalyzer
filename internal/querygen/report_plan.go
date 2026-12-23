@@ -68,7 +68,7 @@ func BuildQueryCodegenReportPlan(config QueryCodegenConfig, baseDir string) *Que
 		query := config.QueryForInspection(i)
 		one := config
 		one.Queries, one.Writes = []QueryCodegenQuery{query}, nil
-		one.Schemas = reportPlanSchemas(config.Schemas, query.Catalog, query.Federated.SpannerSource)
+		one.Schemas = config.SchemasForInspection(query.Catalog, query.Federated.SpannerSource)
 		resolved, err := BuildQueryCodegenPlan(one, baseDir)
 		if err != nil {
 			plan.Queries = append(plan.Queries, QueryCodegenPlanQuery{
@@ -83,7 +83,7 @@ func BuildQueryCodegenReportPlan(config QueryCodegenConfig, baseDir string) *Que
 		write := config.WriteForInspection(i)
 		one := config
 		one.Queries, one.Writes = nil, []QueryCodegenWrite{write}
-		one.Schemas = reportPlanSchemas(config.Schemas, write.Catalog)
+		one.Schemas = config.SchemasForInspection(write.Catalog)
 		target := QueryCodegenPlanQuery{Name: write.Name, Catalog: write.Catalog, Kind: "write", ReportScope: "write", Result: "row_count"}
 		resolved, err := resolveQueryCodegen(one, baseDir)
 		if err != nil {
@@ -133,9 +133,10 @@ func BuildQueryCodegenReportPlan(config QueryCodegenConfig, baseDir string) *Que
 	return plan
 }
 
-// Keep only the target's catalog dependency closure. Digesting an unrelated
+// SchemasForInspection keeps only the target catalogs and their dependencies. Digesting an unrelated
 // missing DDL file must not turn every otherwise-valid target into an error.
-func reportPlanSchemas(schemas []QueryCodegenSchema, names ...string) []QueryCodegenSchema {
+func (c QueryCodegenConfig) SchemasForInspection(names ...string) []QueryCodegenSchema {
+	schemas := c.Schemas
 	needed := map[string]bool{}
 	for _, name := range names {
 		needed[name] = true

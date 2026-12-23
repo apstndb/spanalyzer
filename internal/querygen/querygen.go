@@ -1891,7 +1891,7 @@ func querySourceName(schemas map[string]QueryCodegenSchema, query QueryCodegenQu
 	return schemaName, nil
 }
 
-func resolveCodegenQuerySQL(schemas map[string]QueryCodegenSchema, query QueryCodegenQuery, baseDir string) (QueryCodegenQuery, error) {
+func resolveCodegenQuerySQL(schemas map[string]QueryCodegenSchema, query QueryCodegenQuery, load catalogLoader) (QueryCodegenQuery, error) {
 	count := 0
 	if strings.TrimSpace(query.SQL) != "" {
 		count++
@@ -1924,7 +1924,7 @@ func resolveCodegenQuerySQL(schemas map[string]QueryCodegenSchema, query QueryCo
 	}
 	switch {
 	case query.Table != "":
-		sql, params, err := codegenTableQuerySQL(schema, query.Table, query.KeyPrefix, query.OrderBy, baseDir, query.Params)
+		sql, params, err := codegenTableQuerySQL(schema, query.Table, query.KeyPrefix, query.OrderBy, load, query.Params)
 		if err != nil {
 			return query, fmt.Errorf("query %s table %s: %w", query.Name, query.Table, err)
 		}
@@ -1938,7 +1938,7 @@ func resolveCodegenQuerySQL(schemas map[string]QueryCodegenSchema, query QueryCo
 		if strings.ToLower(emptyDefault(schema.Dialect, "spanner")) != "spanner" {
 			return query, fmt.Errorf("query %s: index queries are only supported for Spanner schemas", query.Name)
 		}
-		sql, params, err := codegenIndexQuerySQL(schema, query.Index, query.KeyPrefix, query.OrderBy, baseDir, query.Params)
+		sql, params, err := codegenIndexQuerySQL(schema, query.Index, query.KeyPrefix, query.OrderBy, load, query.Params)
 		if err != nil {
 			return query, fmt.Errorf("query %s index %s: %w", query.Name, query.Index, err)
 		}
@@ -2858,7 +2858,7 @@ func containsColumn(columns []*Column, name string) bool {
 	return false
 }
 
-func codegenTableQuerySQL(schema QueryCodegenSchema, tableName string, keyPrefix []string, orderBy, baseDir string, userParams []QueryCodegenParam) (string, []QueryCodegenParam, error) {
+func codegenTableQuerySQL(schema QueryCodegenSchema, tableName string, keyPrefix []string, orderBy string, load catalogLoader, userParams []QueryCodegenParam) (string, []QueryCodegenParam, error) {
 	orderByChoice := findOrderByChoiceParam(userParams)
 	if strings.ToLower(emptyDefault(schema.Dialect, "spanner")) != "spanner" {
 		if len(keyPrefix) > 0 {
@@ -2873,7 +2873,7 @@ func codegenTableQuerySQL(schema QueryCodegenSchema, tableName string, keyPrefix
 	if err != nil {
 		return "", nil, err
 	}
-	catalog, err := codegenSpannerCatalog(schema, baseDir)
+	catalog, err := load(schema)
 	if err != nil {
 		return "", nil, err
 	}
@@ -2983,14 +2983,14 @@ func codegenTableQuerySQL(schema QueryCodegenSchema, tableName string, keyPrefix
 	return sql, params, nil
 }
 
-func codegenIndexQuerySQL(schema QueryCodegenSchema, indexName string, keyPrefix []string, orderBy string, baseDir string, userParams []QueryCodegenParam) (string, []QueryCodegenParam, error) {
+func codegenIndexQuerySQL(schema QueryCodegenSchema, indexName string, keyPrefix []string, orderBy string, load catalogLoader, userParams []QueryCodegenParam) (string, []QueryCodegenParam, error) {
 	optionalModes := queryOptionalModes(userParams)
 	orderByChoice := findOrderByChoiceParam(userParams)
 	orderMode, err := normalizeIndexQueryOrderBy(orderBy)
 	if err != nil {
 		return "", nil, err
 	}
-	catalog, err := codegenSpannerCatalog(schema, baseDir)
+	catalog, err := load(schema)
 	if err != nil {
 		return "", nil, err
 	}
