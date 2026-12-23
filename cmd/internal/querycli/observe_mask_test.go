@@ -9,17 +9,38 @@ import (
 	"cloud.google.com/go/spanner/apiv1/spannerpb"
 )
 
-func TestObservationStructuralPrefixes(t *testing.T) {
+func TestObservationMaskPrefixes(t *testing.T) {
 	for _, sql := range []string{
 		"SELECT 'Canary9824', \"Canary9824\", b'Canary9824', r'Canary9824'",
-		"SELECT /* Canary9824 */ `a.Canary9824`, `a\\x41Canary9824`, `a Canary9824`",
+		"SELECT /* Canary9824 */ `a.b`, `a\\x41`, `a b`",
 		"SELECT * FROM `Events`@{X={a:Canary9824}, FORCE_INDEX=`Canary9824`}",
+		"SELECT `bad\\q`, `Canary9824`", "SELECT `Canary9824\\`unterminated",
 		"SELECT 1abc Canary9824", "SELECT '\\q' Canary9824", "SELECT '\xffCanary9824'",
 	} {
-		for i := 1; i <= len(sql); i++ {
-			for _, cut := range []bool{false, true} {
-				if got := structuralMask.text(sql[:i], cut); strings.Contains(got.Text, "Canary9824") || cut && !got.Incomplete {
-					t.Fatalf("structural prefix %q (cut=%v): %+v", sql[:i], cut, got)
+		for _, mode := range []sqlMask{"", structuralMask} {
+			for i := 1; i <= len(sql); i++ {
+				for _, cut := range []bool{false, true} {
+					if got := mode.text(sql[:i], cut); strings.Contains(got.Text, "Canary9824") || cut && !got.Incomplete {
+						t.Fatalf("mode %q prefix %q (cut=%v): %+v", mode, sql[:i], cut, got)
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestObservationQuotedIdentifierBoundary(t *testing.T) {
+	const name = "`列\\`名\\u540D`"
+	for _, mode := range []sqlMask{"", structuralMask} {
+		// Exercise every byte boundary, including inside UTF-8 and escapes.
+		for end := 1; end <= len(name); end++ {
+			for _, truncated := range []bool{false, true} {
+				want := maskedText{Mode: mode, Text: "?", Incomplete: true}
+				if end == len(name) && !truncated {
+					want = maskedText{Mode: mode, Text: name}
+				}
+				if got := mode.text(name[:end], truncated); got != want {
+					t.Fatalf("mode %q, end %d, truncated %t: got %+v, want %+v", mode, end, truncated, got, want)
 				}
 			}
 		}
@@ -33,7 +54,7 @@ func TestObservationMask(t *testing.T) {
 		"SELECT '''line\nCanary9824\n''' FROM T WHERE k = @k",
 		"SELECT 1/*Canary9824*/+2 -- Canary9824\n# Canary9824",
 		"@{OPTIMIZER_VERSION='Canary9824'} SELECT 0x9876, -9328, 98.765e-32, .567, TRUE, FALSE, NULL",
-		"SELECT 'Canary9824\\'tail', `Canary9824` FROM T",
+		"SELECT 'Canary9824\\'tail', `Name` FROM T",
 		"SELECT @param -- Canary9824",
 		"SELECT * FROM T WHERE Email LIKE 'Canary9824%'",
 		"SELECT 'Canary9824", "SELECT /* Canary9824",

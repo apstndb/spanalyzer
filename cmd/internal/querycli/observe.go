@@ -72,7 +72,7 @@ func runObserve(action string, args []string, in io.Reader, out, diag io.Writer,
 	}
 	var maskSet bool
 	if action == "mask" || action == "capture" {
-		fs.Func("sql-mask", "strict (default) or structural (also show simple quoted identifiers and TRUE, FALSE, NULL in SQL)", func(s string) error {
+		fs.Func("sql-mask", "strict (default) or structural (also show TRUE, FALSE and NULL in SQL). Both retain quoted and unquoted identifiers", func(s string) error {
 			if maskSet || s != "strict" && s != string(structuralMask) {
 				return errors.New("expected one SQL mask mode")
 			}
