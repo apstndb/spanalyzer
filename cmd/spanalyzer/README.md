@@ -1114,7 +1114,7 @@ spanalyzer plan inspect --input masked.json
 ```
 
 `observe mask` (8 MiB max) defaults to GoogleSQL text, strips comments, hides
-literals and quoted identifiers, and stops at the first lexical fault, returning
+literals, and stops at the first lexical fault, returning
 `text` and `incomplete` without full parse checking. `--format profile` takes plan
 or stats JSON (including decoded `QUERY_PROFILE`), keeping topology, simple
 identifiers, masked predicates, and selected metrics while omitting raw SQL, rows,
@@ -1123,7 +1123,20 @@ linked scalar nodes. Unrecognized descriptions become `?` and may lose their
 classification during inspection. Check the `unit` field on execution metrics
 before comparing numeric values.
 
-Pass `--sql-mask structural` to `spanalyzer observe mask` (GoogleSQL, default `--format sql`) or `spanalyzer observe capture` (`query_stats.rows[].sql` only) to opt in from the unchanged `strict` default. In `structural` mode, masked output includes `"sql_mask":"structural"` and preserves simple single-component ASCII backtick identifiers (`[A-Za-z_][A-Za-z0-9_]*`), `TRUE`, `FALSE`, and `NULL`. Brace blocks (including hints), complex or escaped quoted names, and string, byte, and numeric literals are masked. Comments are stripped, and lexical errors stop masking. When a server sample touches a known truncation boundary, `structural` mode also masks the final token, and the sample remains incomplete. Server-side fingerprints and `PROFILE` outputs stay unchanged. Retained identifiers and booleans can be sensitive.
+Both `observe mask --format sql` and `observe capture` (`query_stats.rows[].sql`)
+preserve the original spelling of quoted and unquoted identifiers, including
+backticks, non-ASCII characters and escapes. Review these names before sharing.
+Both modes mask string, byte and numeric literals and the contents of
+`@{...}` hints. Identifiers inside other braces, including graph property
+names, remain visible. When a server sample is truncated, `capture` marks
+it incomplete and masks the token at the cut.
+
+The default `--sql-mask strict` also masks `TRUE`, `FALSE` and `NULL`.
+Use `--sql-mask structural` to retain these values and include
+`"sql_mask":"structural"` in the masked SQL object. Strict mode still omits
+`sql_mask`, so older files that hid quoted names and newer files that retain
+them have the same format. Server-side fingerprints and `PROFILE` outputs
+stay unchanged.
 
 ```sh
 printf '%s\n' 'SELECT `Id` FROM `Events` WHERE `Removed` IS NULL AND `Active` = TRUE AND `N` = 12' \

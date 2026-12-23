@@ -35,10 +35,11 @@ func (mode sqlMask) text(sql string, truncated bool) maskedText {
 	}
 	lex := memefish.Lexer{File: &token.File{Buffer: sql}}
 	var b strings.Builder
-	braceDepth := 0
+	hintDepth := 0
+	afterAt := false
 	for {
 		if lex.NextToken() != nil || lex.Token.Kind == token.TokenBad {
-			if braceDepth == 0 {
+			if hintDepth == 0 {
 				if b.Len() > 0 {
 					b.WriteByte(' ')
 				}
@@ -48,17 +49,17 @@ func (mode sqlMask) text(sql string, truncated bool) maskedText {
 		}
 		t := lex.Token
 		if t.Kind == token.TokenEOF {
-			return maskedText{Mode: mode, Text: b.String(), Incomplete: truncated || braceDepth > 0}
+			return maskedText{Mode: mode, Text: b.String(), Incomplete: truncated || hintDepth > 0}
 		}
-		// Hints can contain identifiers and booleans as values. Do not
-		// expose any of a braced block, including a truncated inner hint.
-		if braceDepth > 0 {
+		// A hint can use identifiers as values. Hide its entire contents,
+		// including nested braces, even if the hint is truncated.
+		if hintDepth > 0 {
 			switch t.Kind {
 			case "{":
-				braceDepth++
+				hintDepth++
 			case "}":
-				braceDepth--
-				if braceDepth == 0 {
+				hintDepth--
+				if hintDepth == 0 {
 					b.WriteByte('}')
 				}
 			}
@@ -67,17 +68,19 @@ func (mode sqlMask) text(sql string, truncated bool) maskedText {
 		if b.Len() > 0 && (t.Space != "" || len(t.Comments) > 0) {
 			b.WriteByte(' ')
 		}
-		if mode == structuralMask {
-			if t.Kind == "{" {
-				b.WriteString("{?")
-				braceDepth++
-				continue
-			}
-			// A server-truncated last token can be the start of a longer name.
-			if truncated && int(t.End) == len(sql) {
-				b.WriteByte('?')
-				continue
-			}
+		// Only @ followed by { introduces a hint. The lexer skips comments
+		// and spaces between them. Graph patterns also use ordinary braces.
+		startsHint := afterAt && t.Kind == "{"
+		afterAt = t.Kind == "@"
+		if startsHint {
+			b.WriteString("{?")
+			hintDepth++
+			continue
+		}
+		// A server-truncated last token can be the start of a longer name.
+		if truncated && int(t.End) == len(sql) {
+			b.WriteByte('?')
+			continue
 		}
 		switch t.Kind {
 		case "TRUE", "FALSE", "NULL":
@@ -89,15 +92,9 @@ func (mode sqlMask) text(sql string, truncated bool) maskedText {
 		case token.TokenString, token.TokenBytes, token.TokenInt, token.TokenFloat:
 			b.WriteByte('?')
 		case token.TokenIdent, token.TokenParam:
-			// Match the raw spelling, so escapes cannot turn arbitrary input
-			// into an apparently simple identifier.
-			plain := !strings.ContainsRune(t.Raw, '\x60')
-			simple := mode == structuralMask && t.Kind == token.TokenIdent && simpleQuotedName.MatchString(t.Raw)
-			if plain || simple {
-				b.WriteString(t.Raw)
-			} else {
-				b.WriteByte('?')
-			}
+			// Preserve the lexer's spelling. Decoding a quoted name could turn
+			// a single identifier into a keyword or a path such as a.b.
+			b.WriteString(t.Raw)
 		default:
 			// Emit the token kind, never a slice spanning whitespace or comments.
 			b.WriteString(string(t.Kind))
@@ -106,8 +103,7 @@ func (mode sqlMask) text(sql string, truncated bool) maskedText {
 }
 
 var (
-	simpleQuotedName = regexp.MustCompile("^`[a-zA-Z_][a-zA-Z0-9_]*`$")
-	observationName  = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*(\.[a-zA-Z_][a-zA-Z0-9_]*)*$`)
+	observationName = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*(\.[a-zA-Z_][a-zA-Z0-9_]*)*$`)
 	// A prime disambiguates PLAN variables such as $batched_Id' and $v'2.Pid.
 	planVariable           = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*('+[0-9]*)?(\.[a-zA-Z_][a-zA-Z0-9_]*('+[0-9]*)?)*$`)
 	observationMetric      = regexp.MustCompile(`^[+-]?[0-9]+(\.[0-9]+)?([Ee][+-]?[0-9]+)?(/[0-9]+| (nsecs|usecs|msecs|secs|mins|hrs|ms|s|us))?$`)
