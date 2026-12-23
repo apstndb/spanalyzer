@@ -85,6 +85,7 @@ type preparedProfilePair struct {
 
 // profileDatabaseOptions configures --capture --database.
 type profileDatabaseOptions struct {
+	IncludeTree            bool
 	Extraction             *extractionEvidence
 	Database, WorkloadPath string
 	Schedule               *profileSchedule
@@ -228,7 +229,7 @@ func captureAndCompareProfiles(ctx context.Context, opts profileDatabaseOptions,
 		writer.options = opts.Optimizer.queryOptions()
 		target.writer = writer
 	}
-	report, err := executeProfileWorkload(ctx, [2]profileCaptureTarget{target, target}, pairs, opts.Schedule)
+	report, err := executeProfileWorkload(ctx, [2]profileCaptureTarget{target, target}, pairs, opts.Schedule, opts.IncludeTree)
 	if err != nil {
 		return profileBatchComparison{}, err
 	}
@@ -392,7 +393,7 @@ type profileCaptureTarget struct {
 // targets[1]. Read pairs use one read-only snapshot per database, shared when
 // both sides use the same client. Write pairs run each side of each round in
 // its own rolled-back transaction.
-func executeProfileWorkload(ctx context.Context, targets [2]profileCaptureTarget, pairs []preparedProfilePair, schedule *profileSchedule) (profileBatchComparison, error) {
+func executeProfileWorkload(ctx context.Context, targets [2]profileCaptureTarget, pairs []preparedProfilePair, schedule *profileSchedule, includeTree bool) (profileBatchComparison, error) {
 	recording := targets[0].baseline
 	replay := recording != nil && recording.replaying
 	if recording != nil {
@@ -457,7 +458,7 @@ func executeProfileWorkload(ctx context.Context, targets [2]profileCaptureTarget
 			return profile, nil
 		}
 		reads = reads || pair.dml == ""
-		comparison, err := captureProfilePair(capture, fmt.Sprintf("PROFILE workload pair %d", i+1), pair, schedule)
+		comparison, err := captureProfilePair(capture, fmt.Sprintf("PROFILE workload pair %d", i+1), pair, schedule, includeTree)
 		if err != nil {
 			return profileBatchComparison{}, err
 		}
@@ -511,9 +512,9 @@ func executeProfileWorkload(ctx context.Context, targets [2]profileCaptureTarget
 // measured round.
 // capture receives the side, 0 for baseline and 1 for candidate, so that
 // identical SQL on both sides still runs against each side's own target.
-func captureProfilePair(capture func(side int, sql, execution string) (*loadedProfile, error), label string, pair preparedProfilePair, schedule *profileSchedule) (profileComparison, error) {
+func captureProfilePair(capture func(side int, sql, execution string) (*loadedProfile, error), label string, pair preparedProfilePair, schedule *profileSchedule, includeTree bool) (profileComparison, error) {
 	// round prefixes its errors with name, e.g. "PROFILE workload pair 1 round 2".
-	round := func(name string, candidateFirst bool) (profileComparison, *loadedProfile, error) {
+	round := func(name string, candidateFirst, render bool) (profileComparison, *loadedProfile, error) {
 		sides := []struct {
 			index                int
 			name, sql, execution string
@@ -531,18 +532,18 @@ func captureProfilePair(capture func(side int, sql, execution string) (*loadedPr
 			}
 			*side.out = profile
 		}
-		comparison, err := compareProfiles(baseline, candidate)
+		comparison, err := compareProfiles(baseline, candidate, render)
 		if err != nil {
 			return profileComparison{}, nil, fmt.Errorf("%s: %w", name, err)
 		}
 		return comparison, baseline, nil
 	}
 	if schedule == nil {
-		comparison, _, err := round(label, false)
+		comparison, _, err := round(label, false, includeTree)
 		return comparison, err
 	}
 	for w := range schedule.Warmup {
-		if _, _, err := round(fmt.Sprintf("%s warmup %d", label, w+1), false); err != nil {
+		if _, _, err := round(fmt.Sprintf("%s warmup %d", label, w+1), false, false); err != nil {
 			return profileComparison{}, err
 		}
 	}
@@ -551,7 +552,7 @@ func captureProfilePair(capture func(side int, sql, execution string) (*loadedPr
 	for i := range schedule.Repeat {
 		k := i + 1
 		candidateFirst := k%2 == 0
-		comparison, baseline, err := round(fmt.Sprintf("%s round %d", label, k), candidateFirst)
+		comparison, baseline, err := round(fmt.Sprintf("%s round %d", label, k), candidateFirst, includeTree)
 		if err != nil {
 			return profileComparison{}, err
 		}

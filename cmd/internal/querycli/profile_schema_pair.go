@@ -59,6 +59,7 @@ type profileCommitProbe struct {
 }
 
 type profileSchemaPairOptions struct {
+	IncludeTree               bool
 	Extraction                *extractionEvidence
 	FixturePath, WorkloadPath string
 	BaselineDDL, CandidateDDL string
@@ -302,7 +303,7 @@ func runProfileSchemaPair(ctx context.Context, prepared preparedProfileSchemaPai
 			targets[side].baseline = shared.recording
 		}
 	}
-	report, err = executeProfileWorkload(ctx, targets, pairs, opts.Schedule)
+	report, err = executeProfileWorkload(ctx, targets, pairs, opts.Schedule, opts.IncludeTree)
 	work.addProfiles(replay, pairs, opts.Schedule)
 	// Both seeds are verified after a failed workload too.
 	for side, db := range dbs {

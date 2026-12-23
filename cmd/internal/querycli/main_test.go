@@ -1239,6 +1239,7 @@ func TestPlanReportSchemaErrorAndSkippedQueriesForbidPlanFields(t *testing.T) {
 		"access_paths",
 		"reference_origins",
 		"computed_fields",
+		"rendered_tree",
 		"plan",
 		"classification_warnings",
 	}

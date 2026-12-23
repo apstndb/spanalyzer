@@ -44,6 +44,7 @@ type profileScanAccess struct {
 }
 
 type profileMetrics struct {
+	RenderedTree       string          `json:"rendered_tree,omitempty"`
 	PlanNodesSHA256    string          `json:"plan_nodes_sha256,omitempty"`
 	SQLSHA256          string          `json:"sql_sha256"`
 	ExecutionSQLSHA256 string          `json:"execution_sql_sha256,omitempty"`
@@ -129,6 +130,7 @@ type loadedProfile struct {
 func runProfileCompare(name string, args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.SetOutput(flagOutput(args, stdout, stderr))
+	includeTree := fs.Bool("include-rendered-tree", false, "include a projected PROFILE tree in each measured side (retains identifiers)")
 	baseline := fs.String("baseline", "", "baseline PROFILE capture JSON")
 	candidate := fs.String("candidate", "", "candidate PROFILE capture JSON")
 	batch := fs.String("batch", "", "JSON manifest of PROFILE capture pairs")
@@ -176,6 +178,9 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 	}
 	if fs.NArg() > 0 {
 		return fmt.Errorf("unexpected positional arguments: %v", fs.Args())
+	}
+	if *includeTree && *mutationScenarios != "" && *cases == "" && *capture == "" {
+		return errors.New("--include-rendered-tree requires PROFILE comparisons")
 	}
 	if err := measurement.validate(fs, len(fixtures), len(candidateDDLs), *database != "" && *capture != ""); err != nil {
 		return err
@@ -270,11 +275,11 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 		}
 		pairOptions := profileSchemaPairOptions{
 			FixturePath: fixture, WorkloadPath: *capture, Extraction: extraction, BaselineDDL: *baselineDDL, MutationScenariosPath: *mutationScenarios,
-			Schedule: schedule, MeasureCommitStats: *measureCommitStats, CommitStatsPolicy: *commitStatsPolicy,
+			Schedule: schedule, IncludeTree: *includeTree, MeasureCommitStats: *measureCommitStats, CommitStatsPolicy: *commitStatsPolicy,
 			Optimizer: optimizer, RuntimeTargets: *runtimeTargets, Config: profileConfigOptions(*configPath, *catalog, *cases),
 		}
 		seededOptions := profileSeededOptions{
-			FixturePath: fixture, WorkloadPath: *capture, Extraction: extraction, Schedule: schedule, Optimizer: optimizer, RuntimeTargets: *runtimeTargets,
+			FixturePath: fixture, WorkloadPath: *capture, Extraction: extraction, Schedule: schedule, IncludeTree: *includeTree, Optimizer: optimizer, RuntimeTargets: *runtimeTargets,
 		}
 		deps := defaultProfileSeededDeps()
 		deps.OmniTag = *omniTag
@@ -291,7 +296,7 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 				return captureProfileFixtureMatrix(ctx, deps, *runtimeTargets, fixtures, prepare)
 			}
 			return captureAndCompareProfiles(ctx, profileDatabaseOptions{
-				Database: *database, WorkloadPath: *capture, Extraction: extraction, Schedule: schedule, Optimizer: optimizer, RollbackDML: *rollbackDML, ScanDDLPath: *scanDDL,
+				Database: *database, WorkloadPath: *capture, Extraction: extraction, Schedule: schedule, IncludeTree: *includeTree, Optimizer: optimizer, RollbackDML: *rollbackDML, ScanDDLPath: *scanDDL,
 			}, defaultProfileDatabaseDeps())
 		})
 		if err != nil {
@@ -306,7 +311,7 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 		if *baseline != "" || *candidate != "" {
 			return errors.New("--batch cannot be combined with --baseline or --candidate")
 		}
-		report, err := compareProfileBatch(*batch)
+		report, err := compareProfileBatch(*batch, *includeTree)
 		if err != nil {
 			return err
 		}
@@ -315,14 +320,14 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 	if *baseline == "" || *candidate == "" {
 		return fmt.Errorf("--baseline and --candidate are required")
 	}
-	report, err := compareProfileFiles(*baseline, *candidate)
+	report, err := compareProfileFiles(*baseline, *candidate, *includeTree)
 	if err != nil {
 		return err
 	}
 	return enc.Encode(report)
 }
 
-func compareProfileFiles(baseline, candidate string) (profileComparison, error) {
+func compareProfileFiles(baseline, candidate string, includeTree bool) (profileComparison, error) {
 	a, err := loadProfile(baseline)
 	if err != nil {
 		return profileComparison{}, fmt.Errorf("baseline: %w", err)
@@ -331,7 +336,7 @@ func compareProfileFiles(baseline, candidate string) (profileComparison, error) 
 	if err != nil {
 		return profileComparison{}, fmt.Errorf("candidate: %w", err)
 	}
-	return compareProfiles(a, b)
+	return compareProfiles(a, b, includeTree)
 }
 
 func loadProfile(path string) (*loadedProfile, error) {
@@ -353,19 +358,30 @@ func loaded(p *profilecheck.Decoded, err error) (*loadedProfile, error) {
 	return &loadedProfile{Decoded: p}, nil
 }
 
-func compareProfiles(a, b *loadedProfile) (profileComparison, error) {
+func compareProfiles(a, b *loadedProfile, includeTree bool) (profileComparison, error) {
 	e, err := profilecheck.Compare(a.Decoded, b.Decoded)
 	if err != nil {
 		return profileComparison{}, err
 	}
-	return profileComparison{
+	result := profileComparison{
 		CaseID: e.CaseID, StatementKind: e.StatementKind, Equivalence: e.Equivalence,
 		ResultRows: e.ResultRows, DistinctRows: e.DistinctRows,
 		ResultMultisetEqual: e.ResultMultisetEqual, OrderedEqual: e.OrderedEqual,
 		ColumnNamesEqual: e.ColumnNamesEqual, AffectedRows: e.AffectedRows,
 		DMLStatement: e.DMLStatement, FixtureComparison: e.FixtureComparison, Warnings: e.Warnings,
 		Baseline: a.metrics(), Candidate: b.metrics(),
-	}, nil
+	}
+	if includeTree {
+		result.Baseline.RenderedTree, err = renderProfileTree(a.Result.GetStats())
+		if err != nil {
+			return profileComparison{}, fmt.Errorf("baseline: %w", err)
+		}
+		result.Candidate.RenderedTree, err = renderProfileTree(b.Result.GetStats())
+		if err != nil {
+			return profileComparison{}, fmt.Errorf("candidate: %w", err)
+		}
+	}
+	return result, nil
 }
 
 func (p *loadedProfile) metrics() profileMetrics {

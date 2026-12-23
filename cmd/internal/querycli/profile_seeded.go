@@ -398,6 +398,7 @@ func startOwnedProfileRuntime(deps profileSeededDeps, runtimeTargets string) (pl
 
 // profileSeededOptions configures a single-fixture seeded capture.
 type profileSeededOptions struct {
+	IncludeTree               bool
 	Extraction                *extractionEvidence
 	FixturePath, WorkloadPath string
 	Schedule                  *profileSchedule
@@ -494,7 +495,7 @@ func runSeededProfiles(ctx context.Context, prepared preparedSeededProfiles, dep
 		queryOptions: db.writer.options, optimizer: observer,
 		scanTargets: scanTargets, statisticsPackage: statisticsPackage,
 	}
-	report, err = executeProfileWorkload(ctx, [2]profileCaptureTarget{target, target}, pairs, opts.Schedule)
+	report, err = executeProfileWorkload(ctx, [2]profileCaptureTarget{target, target}, pairs, opts.Schedule, opts.IncludeTree)
 	// The seed is verified after a failed workload too.
 	if checkErr := verifyProfileSeedAfter(ctx, db.clients.Client, fixture, before); checkErr != nil {
 		err = errors.Join(err, checkErr)

@@ -2701,6 +2701,11 @@
                 },
                 {
                   "required": [
+                    "rendered_tree"
+                  ]
+                },
+                {
+                  "required": [
                     "plan"
                   ]
                 },
@@ -2768,6 +2773,11 @@
                 {
                   "required": [
                     "computed_fields"
+                  ]
+                },
+                {
+                  "required": [
+                    "rendered_tree"
                   ]
                 },
                 {
@@ -3764,6 +3774,11 @@
           "type": "array",
           "uniqueItems": true
         },
+        "rendered_tree": {
+          "description": "Optional alias of plan in full JSON with --include-rendered-tree.",
+          "minLength": 1,
+          "type": "string"
+        },
         "scope": {
           "description": "Plan-report target scope.",
           "enum": [
@@ -3835,6 +3850,11 @@
         },
         "variant": {
           "$ref": "#/$defs/variant"
+        },
+        "variant_label": {
+          "description": "Optional alias of variant.label in full JSON with --include-rendered-tree.",
+          "minLength": 1,
+          "type": "string"
         }
       },
       "required": [

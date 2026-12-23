@@ -97,8 +97,17 @@ func TestProfileCapturePairPassesSides(t *testing.T) {
 		sides = append(sides, side)
 		return profile, nil
 	}
-	if _, err := captureProfilePair(capture, "pair 1", pair, &profileSchedule{Warmup: 1, Repeat: 3, Order: profileAlternatingOrder}); err != nil {
+	got, err := captureProfilePair(capture, "pair 1", pair, &profileSchedule{Warmup: 1, Repeat: 3, Order: profileAlternatingOrder}, true)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if len(got.Samples) != 3 || got.Baseline.RenderedTree != got.Samples[0].Baseline.RenderedTree {
+		t.Fatal("unexpected first round tree")
+	}
+	for _, s := range got.Samples {
+		if s.Baseline.RenderedTree == "" || s.Candidate.RenderedTree == "" {
+			t.Fatalf("missing trees in round %d", s.Round)
+		}
 	}
 	// Warmup and round 1 run the baseline first; round 2 the candidate.
 	if got := fmt.Sprint(sides); got != "[0 1 0 1 1 0 0 1]" {
