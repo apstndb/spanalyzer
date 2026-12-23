@@ -139,9 +139,9 @@ func TestIntegrationProfileCompareOnOmni(t *testing.T) {
 		if err != nil {
 			return profileComparison{}, err
 		}
-		return compareProfiles(left, right)
+		return compareProfiles(left, right, true)
 	}
-	if got, err := compare(selectBase, selectRenamed); err != nil || got.StatementKind != "query" || got.ColumnNamesEqual == nil || *got.ColumnNamesEqual || got.ResultRows != 2 {
+	if got, err := compare(selectBase, selectRenamed); err != nil || got.Baseline.RenderedTree == "" || got.Candidate.RenderedTree == "" || got.StatementKind != "query" || got.ColumnNamesEqual == nil || *got.ColumnNamesEqual || got.ResultRows != 2 {
 		t.Errorf("renamed select = %+v, %v", got, err)
 	}
 	for _, pair := range [][2]string{{updateBase, updateIndex}, {zeroBase, zeroIndex}} {

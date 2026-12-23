@@ -574,6 +574,8 @@ Usage of spanner-query-gen plan-report:
         config-relative JSON file of caller-declared SQL origins and unanalysed source ranges
   -format string
         spannerplan tree format: current, traditional, or compact (default "current")
+  -include-rendered-tree
+        in full JSON, also expose the existing plan and variant label as rendered_tree and variant_label
   -index-compare string
         compare the optimizer choice, base table and declared secondary indexes for a registered query or a write/<Name> UPDATE or DELETE
   -index-compare-file string
@@ -615,6 +617,10 @@ Usage of spanner-query-gen plan-report:
 ```
 
 ## Plan-report investigations
+
+`spanalyzer plan report --output json --include-rendered-tree` adds `queries[].rendered_tree` for successful targets and `queries[].variant_label` (`variant.label`) for variants, preserving existing fields and target IDs. It requires full JSON and rejects `--summary`, Markdown, and YAML. Plain optional Markdown headings include a variant ordinal and readable label, and seek/index comparison headings stay unchanged. Full `PLAN` JSON still includes SQL, so review it before sharing.
+
+`spanalyzer profile compare --baseline before.json --candidate after.json --include-rendered-tree` adds `baseline.rendered_tree` and `candidate.rendered_tree` in JSON after equivalence checks for file pairs, batches, and live workloads across measured samples (excluding warmups). It renders the observation projection via `spannerplan` `PROFILE` tables (rows, executions, total latency), appends reported per-ID CPU and query CPU/elapsed, and adds a sparse-ID legend. Masking can discard unrecognized details, retained identifiers can be sensitive, and rendering during capture adds local work. When a PROFILE tree fails to render because it is invalid or oversized, the comparison fails even if live queries have already executed. On repeated measurements, the top-level side trees reflect the first measured round, and `samples` holds the measured rounds.
 
 Choose the investigation path that matches the question.
 
@@ -1215,6 +1221,8 @@ Usage of spanner-query-gen profile-compare:
         maximum concurrent fixtures on one owned Omni (1-8); pairs within a fixture stay serial (default 1)
   -fixture-timeout duration
         per-fixture timeout after runtime startup (0 disables); cleanup may take longer
+  -include-rendered-tree
+        include a projected PROFILE tree in each measured side (retains identifiers)
   -measure-commit-stats
         with --baseline-ddl and --candidate-ddl, commit each INSERT, UPDATE or DELETE case once per schema in a fresh fixture database and report CommitStats mutation counts
   -measurement-out string

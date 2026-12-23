@@ -138,6 +138,41 @@ func TestPlanReportCollectorAcquiresEachOptionalShape(t *testing.T) {
 	if report.Queries[0].TargetID == report.Queries[1].TargetID || report.Queries[1].TargetID != "query/List" || report.Queries[0].Variant.Label != "(none)" {
 		t.Fatalf("variant identities = %#v", report.Queries)
 	}
+	var md strings.Builder
+	if err := writePlanReport(&md, "markdown", report); err != nil {
+		t.Fatal(err)
+	}
+	for _, heading := range []string{"## List [variant 1] (none)\n", "## List [variant 2] id\n"} {
+		if strings.Count(md.String(), heading) != 1 {
+			t.Errorf("missing unique heading %q", heading)
+		}
+	}
+	for _, render := range []bool{false, true} {
+		if render {
+			report.includeRenderedTrees()
+		}
+		var out strings.Builder
+		if err := writePlanReport(&out, "json", report); err != nil {
+			t.Fatal(err)
+		}
+		var doc struct {
+			Queries []struct {
+				Plan  string `json:"plan"`
+				Tree  string `json:"rendered_tree"`
+				Label string `json:"variant_label"`
+			}
+		}
+		if err := json.Unmarshal([]byte(out.String()), &doc); err != nil || len(doc.Queries) != 2 {
+			t.Fatalf("json: %v", err)
+		}
+		for i, q := range doc.Queries {
+			if q.Plan == "" || render && (q.Label != report.Queries[i].Variant.Label || q.Tree != q.Plan) ||
+				!render && (q.Tree != "" || q.Label != "") {
+				t.Errorf("render=%t query %d: %+v", render, i, q)
+			}
+		}
+	}
+
 }
 
 func TestCapturedPlanAccessPathKeepsSeekAndResidualColumns(t *testing.T) {

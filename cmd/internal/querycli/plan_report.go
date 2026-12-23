@@ -44,6 +44,7 @@ func runPlanReport(name string, args []string, stdout, stderr io.Writer) error {
 	indexFile := fs.String("index-compare-file", "", "config-relative JSON list of --index-compare targets, each with optional table and occurrence selectors")
 	seekSizes := fs.String("seekable-key-sizes", "", "comma-separated explicit sizes for --seek-compare (default 0,1,2,3,4)")
 	output := fs.String("output", "markdown", "report output format: markdown, yaml, or json")
+	includeTree := fs.Bool("include-rendered-tree", false, "in full JSON, also expose the existing plan and variant label as rendered_tree and variant_label")
 	summary := fs.Bool("summary", false, "emit a lightweight JSON/YAML summary without rendered plans, SQL, or operator graphs")
 	backend := fs.String("backend", "omni", "runtime backend: omni")
 	dropCreatedDatabases := fs.Bool("drop-created-databases", false, "drop databases created by this command when closing clients; default retains random databases on attached endpoints")
@@ -110,6 +111,9 @@ func runPlanReport(name string, args []string, stdout, stderr io.Writer) error {
 		if err != nil {
 			return err
 		}
+	}
+	if *includeTree && (*summary || *output != "json") {
+		return errors.New("--include-rendered-tree requires --output json without --summary")
 	}
 	if *summary && *output != "json" && *output != "yaml" {
 		return fmt.Errorf("--summary requires --output json or yaml")
@@ -246,6 +250,9 @@ func runPlanReport(name string, args []string, stdout, stderr io.Writer) error {
 		} else {
 			report.ContractEvalMode = planContractEvaluationModeReportOnly
 		}
+	}
+	if *includeTree {
+		report.includeRenderedTrees()
 	}
 	if err := writePlanReport(stdout, *output, report); err != nil {
 		return err
@@ -415,6 +422,7 @@ type planReportExcludedTarget struct {
 }
 
 type planReportQuery struct {
+	includeRenderedTree   bool
 	MutationCounts        map[string]spanalyzer.MutationCountReport `json:"mutation_counts,omitempty" yaml:"mutation_counts,omitempty"`
 	MutationCountError    string                                    `json:"mutation_count_error,omitempty" yaml:"mutation_count_error,omitempty"`
 	Variant               *querygen.QueryCodegenPlanQueryVariant    `json:"variant,omitempty" yaml:"variant,omitempty"`
@@ -446,6 +454,8 @@ type planReportQuery struct {
 }
 
 type serializedPlanReportQuery struct {
+	RenderedTree          string                                    `json:"rendered_tree,omitempty" yaml:"-"`
+	VariantLabel          string                                    `json:"variant_label,omitempty" yaml:"-"`
 	MutationCounts        map[string]spanalyzer.MutationCountReport `json:"mutation_counts,omitempty" yaml:"mutation_counts,omitempty"`
 	MutationCountError    string                                    `json:"mutation_count_error,omitempty" yaml:"mutation_count_error,omitempty"`
 	Variant               *querygen.QueryCodegenPlanQueryVariant    `json:"variant,omitempty" yaml:"variant,omitempty"`
@@ -475,6 +485,14 @@ type serializedPlanReportQuery struct {
 	ClassificationNotes   []planReportDiagnostic                    `json:"classification_warnings,omitempty" yaml:"classification_warnings,omitempty"`
 }
 
+// Add aliases only after contract evaluation. Keep the canonical target,
+// normalization and ordinary JSON/YAML representation unchanged.
+func (report *planReport) includeRenderedTrees() {
+	for i := range report.Queries {
+		report.Queries[i].includeRenderedTree = true
+	}
+}
+
 func (q planReportQuery) MarshalJSON() ([]byte, error) {
 	return json.Marshal(q.serialized())
 }
@@ -497,7 +515,15 @@ func (q planReportQuery) serialized() serializedPlanReportQuery {
 		}
 		accessPaths = paths
 	}
+	var tree, label string
+	if q.includeRenderedTree {
+		tree = q.Plan
+		if q.Variant != nil {
+			label = q.Variant.Label
+		}
+	}
 	return serializedPlanReportQuery{
+		RenderedTree: tree, VariantLabel: label,
 		MutationCounts:        q.MutationCounts,
 		MutationCountError:    q.MutationCountError,
 		Variant:               q.Variant,
@@ -1704,10 +1730,18 @@ func writePlanReportMarkdown(w io.Writer, report planReport) error {
 	}
 	writeIndexComparisonGroups(&b, report.IndexComparisonTargets, report.Queries)
 	indexComparison := report.IndexComparisonTarget != "" || len(report.IndexComparisonTargets) > 0
+	ordinals := map[string]int{}
 	for _, query := range report.Queries {
 		title := query.Name
-		if query.SeekComparison != nil || (indexComparison && query.Variant != nil) {
-			title += " (" + query.Variant.Label + ")"
+		if query.Variant != nil {
+			if query.SeekComparison != nil || indexComparison {
+				title += " (" + query.Variant.Label + ")"
+			} else {
+				// The omitted shape "(none)" and a parameter called "none"
+				// otherwise yield the same Markdown anchor.
+				ordinals[query.Name]++
+				title += fmt.Sprintf(" [variant %d] %s", ordinals[query.Name], query.Variant.Label)
+			}
 		}
 		fmt.Fprintf(&b, "## %s\n\n", title)
 		id := planReportQueryTargetID(query)

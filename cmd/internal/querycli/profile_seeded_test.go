@@ -225,7 +225,7 @@ func TestProfileScheduleDMLRounds(t *testing.T) {
 	pair := seededUpdatePair(t, "UPDATE Logs SET Tag='x' WHERE Note=@note")
 
 	// Count-only DML has no ordered row result in any sample.
-	countOnly, err := captureProfilePair(sequence(load("update_base", nil)), "pair 1", pair, schedule)
+	countOnly, err := captureProfilePair(sequence(load("update_base", nil)), "pair 1", pair, schedule, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,7 +238,7 @@ func TestProfileScheduleDMLRounds(t *testing.T) {
 	}
 
 	// Zero-row returning DML keeps ordered_equal.
-	zero, err := captureProfilePair(sequence(load("update_return_zero_base", nil)), "pair 1", pair, schedule)
+	zero, err := captureProfilePair(sequence(load("update_return_zero_base", nil)), "pair 1", pair, schedule, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,7 +252,7 @@ func TestProfileScheduleDMLRounds(t *testing.T) {
 	// affects three on both sides.
 	three := load("update_base", func(_, stats map[string]any) { stats["rowCountExact"] = "3" })
 	base := load("update_base", nil)
-	_, err = captureProfilePair(sequence(base, base, three), "pair 1", pair, schedule)
+	_, err = captureProfilePair(sequence(base, base, three), "pair 1", pair, schedule, false)
 	if err == nil || !strings.Contains(err.Error(), "pair 1 round 2: affected row count 3 differs from the first measured round (2)") {
 		t.Fatalf("err = %v", err)
 	}

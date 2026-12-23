@@ -135,6 +135,13 @@ func maskProfile(data []byte) (json.RawMessage, error) {
 }
 
 func projectStats(stats *spannerpb.ResultSetStats) (json.RawMessage, error) {
+	out, err := projectObservation(stats)
+	if err != nil {
+		return nil, err
+	}
+	return protojson.Marshal(out)
+}
+func projectObservation(stats *spannerpb.ResultSetStats) (*spannerpb.ResultSetStats, error) {
 	plan := stats.GetQueryPlan()
 	if len(plan.GetPlanNodes()) == 0 || checkNodeLinks(plan) != nil {
 		return nil, errInvalidObservedPlan
@@ -172,7 +179,7 @@ func projectStats(stats *spannerpb.ResultSetStats) (json.RawMessage, error) {
 		}
 		out.QueryPlan.PlanNodes = append(out.QueryPlan.PlanNodes, projected)
 	}
-	return protojson.Marshal(out)
+	return out, nil
 }
 
 // PLAN descriptions are display strings, not SQL. An apostrophe in a

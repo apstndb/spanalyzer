@@ -468,6 +468,8 @@ func planReportQueryJSONSchema() map[string]interface{} {
 			"error_code":       stringSchema("gRPC status code when AnalyzeQuery fails with a status."),
 		}),
 		"plan":                    stringSchema("Rendered human-readable query plan."),
+		"rendered_tree":           stringSchema("Optional alias of plan in full JSON with --include-rendered-tree."),
+		"variant_label":           stringSchema("Optional alias of variant.label in full JSON with --include-rendered-tree."),
 		"error":                   stringSchema("Target acquisition error or skip message."),
 		"optimizer_not_pinned":    boolSchema("Whether this query's requested optimizer version is unpinned. Statistics-package pinning is reported separately in environment warnings."),
 		"plan_environment_notes":  stringListSchema("Review notes about the plan acquisition environment."),
@@ -507,6 +509,7 @@ func planReportQuerySuccessOnlyFields() []string {
 		"access_paths",
 		"reference_origins",
 		"computed_fields",
+		"rendered_tree",
 		"plan",
 		"classification_warnings",
 	}

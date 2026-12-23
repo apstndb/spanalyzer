@@ -81,7 +81,7 @@ func decodeProfilePairManifest(data []byte, manifest any) error {
 	return dec.Decode(manifest)
 }
 
-func compareProfileBatch(path string) (profileBatchComparison, error) {
+func compareProfileBatch(path string, includeTree bool) (profileBatchComparison, error) {
 	var report profileBatchComparison
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -104,7 +104,7 @@ func compareProfileBatch(path string) (profileBatchComparison, error) {
 		}
 		baseline := resolveOutputPath(dir, pair.Baseline)
 		candidate := resolveOutputPath(dir, pair.Candidate)
-		comparison, err := compareProfileFiles(baseline, candidate)
+		comparison, err := compareProfileFiles(baseline, candidate, includeTree)
 		if err != nil {
 			return profileBatchComparison{}, fmt.Errorf("PROFILE pair %d: %w", i+1, err)
 		}
