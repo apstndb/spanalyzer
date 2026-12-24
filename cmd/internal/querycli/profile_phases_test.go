@@ -15,8 +15,11 @@ import (
 	"testing"
 	"time"
 
+	"cloud.google.com/go/spanner/apiv1/spannerpb"
+	"github.com/apstndb/spanalyzer/internal/profilecheck"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/structpb"
 )
 
 func TestDDLPhasePreflight(t *testing.T) {
@@ -192,6 +195,57 @@ func TestDDLPhaseSequence(t *testing.T) {
 				t.Fatalf("%s %v", raw, err)
 			}
 		})
+	}
+}
+
+func TestDDLPhaseOperationContextCode(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		code string
+	}{
+		{context.DeadlineExceeded, "DeadlineExceeded"},
+		{context.Canceled, "Canceled"},
+		{errors.New("unknown"), ""},
+	} {
+		var phase profilePhase
+		phase.fail("ddl_failed", fmt.Errorf("private SQL: %w", tc.err))
+		if phase.ErrorCode != tc.code {
+			t.Errorf("code for %v: got %q, want %q", tc.err, phase.ErrorCode, tc.code)
+		}
+	}
+}
+
+func TestDDLPhaseComparisonReason(t *testing.T) {
+	result := func(rows ...*structpb.ListValue) *profilecheck.Decoded {
+		return &profilecheck.Decoded{Result: spannerpb.ResultSet{
+			Metadata: &spannerpb.ResultSetMetadata{RowType: &spannerpb.StructType{
+				Fields: []*spannerpb.StructType_Field{{Name: "secret", Type: &spannerpb.Type{Code: spannerpb.TypeCode_STRING}}},
+			}}, Rows: rows,
+		}}
+	}
+	_, mismatch := profilecheck.Compare(result(), result(&structpb.ListValue{Values: []*structpb.Value{structpb.NewStringValue("secret")}}))
+	if mismatch == nil {
+		t.Fatal("accepted different result rows")
+	}
+	for _, tc := range []struct {
+		cause        error
+		optimizer    bool
+		reason, code string
+	}{
+		{fmt.Errorf("secret: %w", mismatch), false, "result_multiset", ""},
+		{errors.New("secret"), true, "optimizer_mismatch", ""},
+		{status.Error(codes.InvalidArgument, "secret"), false, "capture_error", "InvalidArgument"},
+	} {
+		wrapped := failedProfilePair(2, tc.optimizer, tc.cause)
+		if !errors.Is(wrapped, tc.cause) || wrapped.Error() != tc.cause.Error() {
+			t.Fatal("changed the CLI error")
+		}
+		var phase profilePhase
+		phase.fail("comparison_failed", wrapped)
+		raw, err := json.Marshal(phase)
+		if err != nil || phase.FailedPair != 2 || phase.ComparisonReason != tc.reason || phase.ErrorCode != tc.code || bytes.Contains(raw, []byte("secret")) {
+			t.Errorf("failure %s, %v", raw, err)
+		}
 	}
 }
 

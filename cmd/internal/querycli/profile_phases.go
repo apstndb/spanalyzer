@@ -137,6 +137,8 @@ type profilePhase struct {
 	Kind             string                   `json:"kind"`
 	Status           string                   `json:"status"`
 	ErrorCode        string                   `json:"error_code,omitempty"`
+	FailedPair       int                      `json:"failed_pair,omitempty"`
+	ComparisonReason string                   `json:"comparison_reason,omitempty"`
 	DDLSHA256        string                   `json:"ddl_sha256,omitempty"`
 	Statements       int                      `json:"ddl_statements"`
 	Confirmed        int                      `json:"confirmed_statements"`
@@ -154,8 +156,15 @@ type profilePhase struct {
 func (p *profilePhase) fail(reason string, err error) {
 	p.Status = reason
 	// Never echo a raw error, which can include SQL, DDL or row values.
+	if failure, ok := errors.AsType[*profilePairFailure](err); ok {
+		p.FailedPair, p.ComparisonReason = failure.pair, failure.reason
+	}
 	if st, ok := status.FromError(err); ok {
 		p.ErrorCode = st.Code().String()
+	} else if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		// A DDL operation can time out between RPCs when polling for
+		// completion. The server may still finish it.
+		p.ErrorCode = status.FromContextError(err).Code().String()
 	}
 }
 

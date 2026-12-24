@@ -263,6 +263,57 @@ func TestIntegrationProfileSeededCaptureOnOmni(t *testing.T) {
 			}
 		}
 	})
+	t.Run("DDL phases", func(t *testing.T) {
+		// The candidate forces an index that is absent at phase zero. This
+		// exercises baseline-only capture and later replay with distinct pins.
+		input := write("phase.json", map[string]any{
+			"version": "v1alpha1", "ddl": ddl[:1], "analyze": true,
+			"seed":       []string{"INSERT INTO Samples (Id, Seq, Payload) VALUES (1, 1, 'first'), (2, 2, 'second')"},
+			"seed_check": map[string]any{"sql": "SELECT Id, Seq, Payload FROM Samples@{FORCE_INDEX=_BASE_TABLE} ORDER BY Id"},
+		})
+		pairs := write("phase-pairs.json", map[string]any{
+			"version": "v1alpha1", "pairs": []any{pair("after-index", readBase, readIndex, "1")},
+		})
+		path := filepath.Join(dir, "phase.sql")
+		writeTestFile(t, path, ddl[1]+";")
+		step, err := readProfileSchemaDDL("--phase-ddl", path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		opts := profileSeededOptions{FixturePath: input, WorkloadPath: pairs, Phases: &profilePhasePlan{steps: []profileSchemaDDL{{}, step}}}
+
+		broken := deps
+		broken.Analyze = func(context.Context, *spanemuboost.Clients) (string, error) { return "", context.DeadlineExceeded }
+		failed, err := captureSeededProfiles(t.Context(), opts, broken)
+		if err != nil || !failed.failedPhases() || failed.DDLPhases.Phases[0].Status != "analyze_failed" ||
+			failed.DDLPhases.Phases[1].Status != "not_run" || failed.Fixture.AnalyzeAfterSeedCommit != nil {
+			t.Fatalf("failed baseline: %+v, %v", failed.DDLPhases, err)
+		}
+
+		got, err := captureSeededProfiles(t.Context(), opts, deps)
+		if err != nil || got.DDLPhases == nil || !got.DDLPhases.Complete || len(got.DDLPhases.Phases) != 2 {
+			t.Fatalf("phases: %+v, %v", got.DDLPhases, err)
+		}
+		first, next := got.DDLPhases.Phases[0], got.DDLPhases.Phases[1]
+		if first.ReadTimestamp == nil || next.ReadTimestamp != nil || next.ReadTimestamps == nil ||
+			next.ReadTimestamps.Baseline == nil || !next.ReadTimestamps.Baseline.Equal(*first.ReadTimestamp) ||
+			next.ReadTimestamps.Candidate == nil || !next.ReadTimestamps.Candidate.After(*first.ReadTimestamp) ||
+			first.Package == next.Package || next.Confirmed != 1 {
+			t.Fatalf("phase receipts: %+v", got.DDLPhases)
+		}
+		for _, stage := range got.DDLPhases.Phases {
+			if stage.Optimizer == nil || stage.Package == "" || stage.Optimizer.Requested.StatisticsPackage != stage.Package ||
+				stage.Optimizer.Effective.StatisticsPackage != stage.Package || len(stage.Comparisons) != 1 ||
+				stage.SeedCheck == nil || !stage.SeedCheck.UnchangedAfterWorkload {
+				t.Fatalf("phase %d: %+v", stage.Number, stage)
+			}
+			c := stage.Comparisons[0]
+			if c.ResultRows != 1 || c.Baseline.OptimizerStatisticsPackage.GetStringValue() != first.Package ||
+				c.Candidate.OptimizerStatisticsPackage.GetStringValue() != stage.Package {
+				t.Fatalf("phase %d comparison: %+v", stage.Number, c)
+			}
+		}
+	})
 	if after := databases(); !slices.Equal(before, after) {
 		t.Fatalf("databases before %v, after %v", before, after)
 	}

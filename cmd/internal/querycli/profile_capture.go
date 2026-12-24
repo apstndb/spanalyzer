@@ -404,6 +404,27 @@ type profileCaptureTarget struct {
 	statisticsPackage string
 }
 
+// Preserve the wrapped error and human diagnostic. A phase report only
+// exposes the pair ordinal and a bounded reason, never the error text.
+type profilePairFailure struct {
+	pair   int
+	reason string
+	cause  error
+}
+
+func (e *profilePairFailure) Error() string { return e.cause.Error() }
+func (e *profilePairFailure) Unwrap() error { return e.cause }
+
+func failedProfilePair(number int, optimizerMismatch bool, err error) error {
+	reason := "capture_error"
+	if mismatch, ok := errors.AsType[*profilecheck.Mismatch](err); ok {
+		reason = mismatch.Reason
+	} else if optimizerMismatch {
+		reason = "optimizer_mismatch"
+	}
+	return &profilePairFailure{pair: number, reason: reason, cause: err}
+}
+
 // executeProfileWorkload captures baselines on targets[0] and candidates on
 // targets[1]. Read pairs use one read-only snapshot per database, shared when
 // both sides use the same client. Write pairs run each side of each round in
@@ -433,6 +454,7 @@ func executeProfileWorkload(ctx context.Context, targets [2]profileCaptureTarget
 	}
 	reads := false
 	for i, pair := range pairs {
+		var optimizerMismatch bool
 		capture := func(side int, sql, execution string) (*loadedProfile, error) {
 			target := targets[side]
 			if side == 0 && replay {
@@ -443,6 +465,7 @@ func executeProfileWorkload(ctx context.Context, targets [2]profileCaptureTarget
 				// The recorded optimizer version joins this candidate's
 				// receipt, so a mismatch with the candidate still fails.
 				if err := target.optimizer.observeOn(profile, target.statisticsPackage); err != nil {
+					optimizerMismatch = true
 					return nil, err
 				}
 				return profile, nil
@@ -465,6 +488,7 @@ func executeProfileWorkload(ctx context.Context, targets [2]profileCaptureTarget
 			}
 			profile.scanTargets = target.scanTargets
 			if err := target.optimizer.observeOn(profile, target.statisticsPackage); err != nil {
+				optimizerMismatch = true
 				return nil, err
 			}
 			if side == 0 && recording != nil {
@@ -475,7 +499,7 @@ func executeProfileWorkload(ctx context.Context, targets [2]profileCaptureTarget
 		reads = reads || pair.dml == ""
 		comparison, err := captureProfilePair(capture, fmt.Sprintf("PROFILE workload pair %d", i+1), pair, schedule, includeTree)
 		if err != nil {
-			return profileBatchComparison{}, err
+			return profileBatchComparison{}, failedProfilePair(i+1, optimizerMismatch, err)
 		}
 		if replay {
 			if err := recording.finish(i); err != nil {

@@ -1877,13 +1877,23 @@ Put `SELECT Id FROM Logs WHERE Note = 'flag-a'` in both `baseline_sql` and
   `:analyze` to regenerate statistics with the same DDL. Warm caches and
   background work can still change. `candidate_sql` must remain valid after the first change
   and each subsequent phase.
-- Each phase checks the seed projection against phase 0 before capture
-  and checks it again afterward. Unselected values are outside the check. The JSON report uses mode
-  `ddl_phases`, with `ddl_phases.complete` and `ddl_phases.phases[]` recording
-  each zero-based phase number, status, confirmed statement count, statistics
-  package, read timestamps, and comparisons. A failed stage stops subsequent DDL and
-  exits nonzero. Only completed statements count as confirmed. Do not
-  assume a rollback. Setup and cleanup errors can prevent JSON output.
+- Each phase checks the seed projection against phase 0 before capture and
+  checks it again afterward, leaving unselected values outside the check. The
+  JSON report uses mode `ddl_phases`, with `ddl_phases.complete` and
+  `ddl_phases.phases[]` recording each zero-based phase number, status,
+  confirmed statement count, statistics package, read timestamps, and
+  comparisons. On each comparison, `fixture_comparison` value `same_digest`
+  refers to the initial fixture, so combine that fixture digest with all
+  `ddl_sha256` entries through that phase in order to track added DDL.
+- A failed stage stops subsequent DDL and exits nonzero without assuming a
+  rollback. Only completed statements count as confirmed, and a per-operation
+  `DeadlineExceeded` on DDL leaves confirmation uncertain. When a comparison
+  fails within a pair, `failed_pair` is one-based and `comparison_reason`
+  distinguishes `result_multiset`, `result_type`, `optimizer_mismatch`, and
+  `capture_error` without echoing SQL or row values. Setup, cleanup,
+  cancellation, or `--fixture-timeout` can prevent JSON output for all phases,
+  including completed ones, so budget the `3m` default wait per stage including
+  phase 0 plus setup, DDL, `ANALYZE`, and measurement time.
 - Keep `--phase-ddl` separate from live external `--database`,
   repeats, DML pairs, `--rewrites`, `--optimizer-versions`, `--baseline-ddl`,
   `--candidate-ddl`, performance measurements, and concurrency. Avoid
