@@ -1,0 +1,321 @@
+package querycli
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/apstndb/spanalyzer/internal/catalogmodel"
+	"github.com/cloudspannerecosystem/memefish/ast"
+	"google.golang.org/grpc/status"
+)
+
+// A phase is cumulative. An analysis-only phase lets callers repeat ANALYZE
+// without treating a no-op DDL statement as an index change.
+type profilePhaseFlags struct {
+	paths []string
+	wait  time.Duration
+}
+
+func (f *profilePhaseFlags) bind(fs *flag.FlagSet) {
+	fs.Func("phase-ddl", "cumulative additive DDL file or :analyze (no DDL) after the baseline on one seeded --fixture with analyze and seed_check, repeatable, read-only --capture pairs only", func(value string) error {
+		if strings.TrimSpace(value) == "" {
+			return errors.New("phase DDL path is empty")
+		}
+		f.paths = append(f.paths, value)
+		return nil
+	})
+	fs.DurationVar(&f.wait, "phase-wait", 3*time.Minute, "with --phase-ddl, time to wait after freezing each new statistics package, including the initial one")
+}
+
+type profilePhasePlan struct {
+	wait  time.Duration
+	steps []profileSchemaDDL
+}
+
+func (f profilePhaseFlags) prepare(fs *flag.FlagSet, fixtures int, capture, purpose string) (*profilePhasePlan, error) {
+	var conflict string
+	var waitSet bool
+	fs.Visit(func(item *flag.Flag) {
+		switch item.Name {
+		case "phase-wait":
+			waitSet = true
+		case "phase-ddl", "fixture", "capture", "optimizer-version", "include-rendered-tree", "measurement-purpose", "measurement-out", "fixture-timeout", "omni-tag", "runtime-targets", "extraction-manifest":
+		default:
+			if conflict == "" {
+				conflict = item.Name
+			}
+		}
+	})
+	if len(f.paths) == 0 {
+		if waitSet {
+			return nil, errors.New("--phase-wait requires --phase-ddl")
+		}
+		return nil, nil
+	}
+	if conflict != "" {
+		return nil, fmt.Errorf("--phase-ddl cannot be combined with --%s", conflict)
+	}
+	if fixtures != 1 || strings.TrimSpace(capture) == "" {
+		return nil, errors.New("--phase-ddl requires --capture and exactly one --fixture")
+	}
+	if f.wait < 0 {
+		return nil, errors.New("--phase-wait must be nonnegative")
+	}
+	if purpose != "work" && purpose != "correctness" {
+		return nil, errors.New("--phase-ddl requires measurement purpose work or correctness")
+	}
+	// Index zero is the initial schema. Read all files before opening Omni.
+	plan := &profilePhasePlan{wait: f.wait, steps: make([]profileSchemaDDL, 1+len(f.paths))}
+	for i, path := range f.paths {
+		if path == ":analyze" {
+			continue
+		}
+		ddl, err := readProfileSchemaDDL("--phase-ddl", path)
+		if err != nil {
+			return nil, err
+		}
+		for j, sql := range ddl.statements {
+			if !additiveProfileDDL(sql) {
+				return nil, fmt.Errorf("--phase-ddl phase %d statement %d requires CREATE INDEX, ALTER TABLE ADD COLUMN or ALTER INDEX ADD STORED COLUMN without existence guards", i+1, j+1)
+			}
+		}
+		plan.steps[i+1] = ddl
+	}
+	return plan, nil
+}
+
+func additiveProfileDDL(sql string) bool {
+	nodes, err := catalogmodel.ParseScript("phase-ddl", sql)
+	if err != nil || len(nodes) != 1 {
+		return false
+	}
+	switch stmt := nodes[0].(type) {
+	case *ast.CreateIndex:
+		return !stmt.IfNotExists
+	case *ast.AlterIndex:
+		_, ok := stmt.IndexAlteration.(*ast.AddStoredColumn)
+		return ok
+	case *ast.AlterTable:
+		add, ok := stmt.TableAlteration.(*ast.AddColumn)
+		return ok && !stmt.IfExists && !add.IfNotExists
+	default:
+		return false
+	}
+}
+
+func (plan *profilePhasePlan) validate(f preparedProfileFixture, pairs []preparedProfilePair) error {
+	if plan == nil {
+		return nil
+	}
+	if f.SeedCheck == nil || !f.Analyze {
+		return errors.New("--phase-ddl requires fixture analyze and seed_check")
+	}
+	if n := f.AnalyzeAfterSeedCommit; n != nil && *n != len(f.commits) {
+		return errors.New("--phase-ddl requires ANALYZE after the last seed commit")
+	}
+	for _, p := range pairs {
+		if p.dml != "" {
+			return errors.New("--phase-ddl accepts only read-only PROFILE pairs")
+		}
+	}
+	return nil
+}
+
+type profilePhaseReport struct {
+	Complete bool           `json:"complete"`
+	Wait     string         `json:"wait_after_freeze"`
+	Phases   []profilePhase `json:"phases"`
+}
+
+type profilePhase struct {
+	Number           int                      `json:"number"`
+	Kind             string                   `json:"kind"`
+	Status           string                   `json:"status"`
+	ErrorCode        string                   `json:"error_code,omitempty"`
+	FailedPair       int                      `json:"failed_pair,omitempty"`
+	ComparisonReason string                   `json:"comparison_reason,omitempty"`
+	DDLSHA256        string                   `json:"ddl_sha256,omitempty"`
+	Statements       int                      `json:"ddl_statements"`
+	Confirmed        int                      `json:"confirmed_statements"`
+	Package          string                   `json:"statistics_package,omitempty"`
+	FrozenAt         *time.Time               `json:"frozen_at,omitempty"`
+	CaptureAfterUS   *int64                   `json:"capture_after_freeze_us,omitempty"`
+	SeedCheck        *profileSeedCheckReceipt `json:"seed_check,omitempty"`
+	IndexObservation *profileIndexObservation `json:"index_observation,omitempty"`
+	Optimizer        *profileOptimizerReceipt `json:"optimizer,omitempty"`
+	ReadTimestamp    *time.Time               `json:"read_timestamp,omitempty"`
+	ReadTimestamps   *profileSideTimestamps   `json:"read_timestamps,omitempty"`
+	Comparisons      []profileComparison      `json:"comparisons,omitempty"`
+}
+
+func (p *profilePhase) fail(reason string, err error) {
+	p.Status = reason
+	// Never echo a raw error, which can include SQL, DDL or row values.
+	if failure, ok := errors.AsType[*profilePairFailure](err); ok {
+		p.FailedPair, p.ComparisonReason = failure.pair, failure.reason
+	}
+	if st, ok := status.FromError(err); ok {
+		p.ErrorCode = st.Code().String()
+	} else if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		// A DDL operation can time out between RPCs when polling for
+		// completion. The server may still finish it.
+		p.ErrorCode = status.FromContextError(err).Code().String()
+	}
+}
+
+// Operations are scoped to the single database that runSeededProfiles owns.
+// Each DDL operation waits for completion. A timeout can leave its outcome
+// unknown, so only count the confirmed prefix and never retry a partial file.
+type profilePhaseOps struct {
+	apply   func(string) error
+	analyze func() (string, error)
+	seed    func() (*profileSeedCheckReceipt, error)
+	capture func(*profilePhase, []string) error
+	verify  func(*profileSeedCheckReceipt) error
+}
+
+func (plan *profilePhasePlan) run(ctx context.Context, initial []string, ops profilePhaseOps) (*profilePhaseReport, error) {
+	r := &profilePhaseReport{Wait: plan.wait.String(), Phases: make([]profilePhase, len(plan.steps))}
+	for i, step := range plan.steps {
+		kind := "additive_ddl"
+		if i == 0 {
+			kind = "baseline"
+		} else if step.digest == "" {
+			kind = "analyze_only"
+		}
+		r.Phases[i] = profilePhase{Number: i, Kind: kind, Status: "not_run", Statements: len(step.statements), DDLSHA256: step.digest}
+	}
+	ddl := slices.Clone(initial)
+	seen := make(map[string]bool)
+	for i, step := range plan.steps {
+		phase := &r.Phases[i]
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		for _, sql := range step.statements {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			if err := ops.apply(sql); err != nil {
+				phase.fail("ddl_failed", err)
+				return r, ctx.Err()
+			}
+			phase.Confirmed++
+			ddl = append(ddl, sql)
+		}
+		name, err := ops.analyze()
+		if err != nil {
+			phase.fail("analyze_failed", err)
+			return r, ctx.Err()
+		}
+		if !profileAnalyzePackagePattern.MatchString(name) || seen[strings.ToLower(name)] {
+			phase.Status = "invalid_package"
+			return r, nil
+		}
+		seen[strings.ToLower(name)] = true
+		pinned := time.Now()
+		phase.Package, phase.FrozenAt = name, new(pinned.UTC())
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(plan.wait):
+		}
+		before, err := ops.seed()
+		if err != nil {
+			phase.fail("seed_check_failed", err)
+			return r, ctx.Err()
+		}
+		phase.SeedCheck = before
+		if ref := r.Phases[0].SeedCheck; before.Rows != ref.Rows || before.RowsSHA256 != ref.RowsSHA256 {
+			phase.Status = "seed_changed"
+			return r, nil
+		}
+		phase.CaptureAfterUS = new(time.Since(pinned).Microseconds())
+		captureErr := ops.capture(phase, ddl)
+		if err := ops.verify(before); err != nil {
+			phase.fail("seed_recheck_failed", err)
+			return r, ctx.Err()
+		}
+		before.UnchangedAfterWorkload = true
+		if captureErr != nil {
+			phase.fail("comparison_failed", captureErr)
+			return r, ctx.Err()
+		}
+		phase.Status = "ok"
+	}
+	r.Complete = true
+	return r, nil
+}
+
+// No candidate query is required to work on the initial schema. Replay
+// the measured baseline for each later phase and keep its package, snapshot,
+// and scan targets separate from the candidate's.
+func phaseWorkload(pairs []preparedProfilePair, initial bool) []preparedProfilePair {
+	if !initial {
+		return pairs
+	}
+	control := slices.Clone(pairs)
+	for i := range control {
+		p := &control[i]
+		p.Candidate, p.CandidateExecution = p.Baseline, p.BaselineExecution
+	}
+	return control
+}
+
+func runProfilePhases(ctx context.Context, prepared preparedSeededProfiles, deps profileSeededDeps, selected planReportRuntimeSelection, db *profileSeededDB) (profileBatchComparison, error) {
+	opts, fixture := prepared.options, prepared.fixture
+	var original profileCaptureTarget
+	var recording profileBaselineRecording
+	ops := profilePhaseOps{
+		apply:   func(sql string) error { return applyProfileDDL(ctx, db.clients, sql) },
+		analyze: func() (string, error) { return deps.Analyze(ctx, db.clients) },
+		seed:    func() (*profileSeedCheckReceipt, error) { return runProfileSeedCheck(ctx, db.clients.Client, fixture) },
+		verify: func(s *profileSeedCheckReceipt) error {
+			return verifyProfileSeedAfter(ctx, db.clients.Client, fixture, s)
+		},
+		capture: func(p *profilePhase, ddl []string) error {
+			observer := newProfileOptimizerObserver(opts.Optimizer)
+			targets, indexes := profileObservedScanTargets(ctx, deps.ObserveIndexes, db.clients.Client, ddl)
+			p.IndexObservation = indexes
+			current := profileCaptureTarget{client: db.clients.Client, fixtureDigest: fixture.digest,
+				optimizer: observer, statisticsPackage: p.Package, scanTargets: targets,
+				queryOptions: opts.Optimizer.queryOptionsFor(p.Package)}
+			recording.replaying = p.Number > 0
+			if !recording.replaying {
+				original = current
+				original.baseline = &recording
+			}
+			pairs := phaseWorkload(prepared.pairs, p.Number == 0)
+			batch, err := executeProfileWorkload(ctx, [2]profileCaptureTarget{original, current}, pairs, nil, opts.IncludeTree)
+			if err != nil {
+				return err
+			}
+			p.Optimizer = observer.receipt(false)
+			p.Optimizer.Requested.StatisticsPackage = p.Package
+			p.ReadTimestamp, p.ReadTimestamps = batch.ReadTimestamp, batch.ReadTimestamps
+			p.Comparisons = batch.Comparisons
+			return nil
+		},
+	}
+	phases, err := opts.Phases.run(ctx, fixture.DDL, ops)
+	if err != nil {
+		return profileBatchComparison{}, err
+	}
+	receipt := fixture.captureSetup(true)
+	first := phases.Phases[0]
+	if first.Package == "" {
+		receipt.AnalyzeAfterSeedCommit = nil
+	}
+	receipt.SeedCheck = first.SeedCheck
+	return profileBatchComparison{Version: "v1alpha1", Mode: "ddl_phases", DDLPhases: phases, Comparisons: []profileComparison{},
+		Fixture: receipt, Runtime: &selected.Identity, Extraction: opts.Extraction}, nil
+}
+
+func (r profileBatchComparison) failedPhases() bool {
+	return r.DDLPhases != nil && !r.DDLPhases.Complete
+}

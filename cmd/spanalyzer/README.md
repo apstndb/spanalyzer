@@ -1328,6 +1328,10 @@ Usage of spanner-query-gen profile-compare:
         with --fixture or --database, optimizer version sent with every PROFILE capture and commit probe; defaults to SPANNER_OPTIMIZER_VERSION, then the runtime default
   -optimizer-versions value
         compare a comma-separated list of distinct optimizer versions (e.g. 4,5,6), instead of --optimizer-version
+  -phase-ddl value
+        cumulative additive DDL file or :analyze (no DDL) after the baseline on one seeded --fixture with analyze and seed_check, repeatable, read-only --capture pairs only
+  -phase-wait duration
+        with --phase-ddl, time to wait after freezing each new statistics package, including the initial one (default 3m0s)
   -repeat int
         measured rounds per --capture pair; even rounds run the candidate first (default 1)
   -rewrites string
@@ -1836,6 +1840,64 @@ go run ./cmd/spanner-query-gen profile-compare \
 On Omni `2026.r4-lts.3`, both fixtures returned 20 rows. The query reported 20
 live rows and 980 deleted rows at both stages. This example checks the timing of
 `ANALYZE` without assuming a plan change.
+
+### Compare cumulative DDL phases on one database (`--phase-ddl`)
+
+Use `profile compare --phase-ddl` to apply cumulative schema changes on one
+cold-started owned Spanner Omni database populated with one initial seed and
+compare read-only query pairs across phases.
+
+```sh
+spanalyzer profile compare \
+  --fixture fixture.json \
+  --capture pairs.json \
+  --phase-ddl add.sql \
+  --phase-ddl :analyze \
+  --optimizer-version 9
+```
+
+For example, define an inline-DDL fixture for
+`Logs(Shard INT64, Id INT64, Note STRING(64)) PRIMARY KEY (Shard, Id)` with
+`"analyze": true` and a stable explicit `seed_check` projection (ordered or
+unordered) such as `SELECT Shard, Id, Note FROM Logs@{FORCE_INDEX=_BASE_TABLE}`.
+Put `SELECT Id FROM Logs WHERE Note = 'flag-a'` in both `baseline_sql` and
+`candidate_sql` to compare optimizer choices, and put
+`CREATE INDEX LogsByNote ON Logs(Note);` in `add.sql`.
+
+- Each phase, including phase 0, runs `ANALYZE`, freezes a
+  fresh statistics package, and waits `--phase-wait` (default `3m`). Setting
+  `--phase-wait 0` can expose early package behavior before the first
+  measurement. Phase 0 measures `baseline_sql` twice on one snapshot. Each `--phase-ddl` file is
+  applied cumulatively statement-by-statement in flag order, and each subsequent
+  phase measures `candidate_sql` on its own snapshot against the recorded
+  phase-0 baseline for each pair.
+- Phase files accept `CREATE INDEX` (including
+  `NULL_FILTERED`), `ALTER TABLE ... ADD COLUMN` (including generated columns),
+  and `ALTER INDEX ... ADD STORED COLUMN`, without existence guards. Pass
+  `:analyze` to regenerate statistics with the same DDL. Warm caches and
+  background work can still change. `candidate_sql` must remain valid after the first change
+  and each subsequent phase.
+- Each phase checks the seed projection against phase 0 before capture and
+  checks it again afterward, leaving unselected values outside the check. The
+  JSON report uses mode `ddl_phases`, with `ddl_phases.complete` and
+  `ddl_phases.phases[]` recording each zero-based phase number, status,
+  confirmed statement count, statistics package, read timestamps, and
+  comparisons. On each comparison, `fixture_comparison` value `same_digest`
+  refers to the initial fixture, so combine that fixture digest with all
+  `ddl_sha256` entries through that phase in order to track added DDL.
+- A failed stage stops subsequent DDL and exits nonzero without assuming a
+  rollback. Only completed statements count as confirmed, and a per-operation
+  `DeadlineExceeded` on DDL leaves confirmation uncertain. When a comparison
+  fails within a pair, `failed_pair` is one-based and `comparison_reason`
+  distinguishes `result_multiset`, `result_type`, `optimizer_mismatch`, and
+  `capture_error` without echoing SQL or row values. Setup, cleanup,
+  cancellation, or `--fixture-timeout` can prevent JSON output for all phases,
+  including completed ones, so budget the `3m` default wait per stage including
+  phase 0 plus setup, DDL, `ANALYZE`, and measurement time.
+- Keep `--phase-ddl` separate from live external `--database`,
+  repeats, DML pairs, `--rewrites`, `--optimizer-versions`, `--baseline-ddl`,
+  `--candidate-ddl`, performance measurements, and concurrency. Avoid
+  timing claims. Use separate databases to compare independent schema alternatives.
 
 ### Compare a seeded workload across two DDL schemas
 

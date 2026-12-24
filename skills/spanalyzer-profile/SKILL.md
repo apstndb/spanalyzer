@@ -113,6 +113,16 @@ When comparing two schemas, `fixture_comparison: different` can reflect a DDL
 change alone. Check `fixture.seed_check.equal_across_schemas` and
 `unchanged_after_workload` for the rows selected by the seed check.
 
+Use `profile compare --fixture <fixture> --capture <pairs> --phase-ddl <file>`
+for cumulative changes on one owned Omni database. Require `analyze: true`,
+a stable `seed_check`, and read-only pairs. Phase 0 runs `baseline_sql` twice.
+Each later phase compares `candidate_sql` with that recorded baseline after
+applying the file, freezing fresh statistics and waiting `--phase-wait`
+(default `3m`, also used at phase 0). Pass `--phase-ddl :analyze` to refresh
+statistics without more DDL. Check `ddl_phases.complete` and each phase's
+status and confirmed statement count. A partial failure stops further DDL.
+Use separate databases for independent alternatives and avoid timing claims.
+
 For a hinted variant, record `baseline_execution_sql` or `candidate_execution_sql`
 alongside the identifying SQL. With `--capture`, `--extraction-manifest` resolves
 relative to the working directory and keys its origins by `baseline/<case_id>` or

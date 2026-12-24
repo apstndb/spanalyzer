@@ -398,6 +398,7 @@ func startOwnedProfileRuntime(deps profileSeededDeps, runtimeTargets string) (pl
 
 // profileSeededOptions configures a single-fixture seeded capture.
 type profileSeededOptions struct {
+	Phases                    *profilePhasePlan
 	Rewrites                  *profileRewrites
 	Versions                  optimizerVersions
 	IncludeTree               bool
@@ -453,6 +454,9 @@ func prepareSeededProfiles(opts profileSeededOptions) (preparedSeededProfiles, e
 	if err != nil {
 		return preparedSeededProfiles{}, err
 	}
+	if err := opts.Phases.validate(fixture, pairs); err != nil {
+		return preparedSeededProfiles{}, err
+	}
 	if err := opts.Extraction.checkWorkload(pairs); err != nil {
 		return preparedSeededProfiles{}, err
 	}
@@ -475,11 +479,19 @@ func runSeededProfiles(ctx context.Context, prepared preparedSeededProfiles, dep
 		}
 	}()
 	receipt := fixture.captureSetup(len(pairs) > 0)
-	db, err := openProfileSeededDB(ctx, deps, selected.Runtime, fixture.DDL, fixture.commits, receipt.AnalyzeAfterSeedCommit)
+	after := receipt.AnalyzeAfterSeedCommit
+	if opts.Phases != nil {
+		// The phase runner owns every ANALYZE including the initial one.
+		after = nil
+	}
+	db, err := openProfileSeededDB(ctx, deps, selected.Runtime, fixture.DDL, fixture.commits, after)
 	if err != nil {
 		return report, err
 	}
 	defer func() { err = errors.Join(err, db.close()) }()
+	if opts.Phases != nil {
+		return runProfilePhases(ctx, prepared, deps, selected, db)
+	}
 	statisticsPackage := db.statisticsPackage
 	before, err := runProfileSeedCheck(ctx, db.clients.Client, fixture)
 	if err != nil {

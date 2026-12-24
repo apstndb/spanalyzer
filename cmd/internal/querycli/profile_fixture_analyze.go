@@ -29,19 +29,21 @@ var profileAnalyzePackagePattern = regexp.MustCompile(`^analyze_[0-9A-Za-z_]+$`)
 // ALTER STATISTICS ... SET OPTIONS (allow_gc=false), without which Spanner
 // rejects a request that selects it.
 func analyzeProfileFixture(ctx context.Context, clients *spanemuboost.Clients) (string, error) {
-	ddl := func(statement string) error {
-		ctx, cancel := context.WithTimeout(ctx, profileAnalyzeTimeout)
-		defer cancel()
-		op, err := clients.DatabaseClient.UpdateDatabaseDdl(ctx, &databasepb.UpdateDatabaseDdlRequest{
-			Database: clients.DatabasePath(), Statements: []string{statement},
-		})
-		if err != nil {
-			return err
-		}
-		return op.Wait(ctx)
-	}
+	ddl := func(statement string) error { return applyProfileDDL(ctx, clients, statement) }
 	list := func() ([]string, error) { return listProfileAnalyzePackages(ctx, clients.Client) }
 	return analyzeProfileDatabase(list, ddl)
+}
+
+func applyProfileDDL(ctx context.Context, clients *spanemuboost.Clients, statement string) error {
+	ctx, cancel := context.WithTimeout(ctx, profileAnalyzeTimeout)
+	defer cancel()
+	op, err := clients.DatabaseClient.UpdateDatabaseDdl(ctx, &databasepb.UpdateDatabaseDdlRequest{
+		Database: clients.DatabasePath(), Statements: []string{statement},
+	})
+	if err != nil {
+		return err
+	}
+	return op.Wait(ctx)
 }
 
 // analyzeProfileDatabase is analyzeProfileFixture without the clients.

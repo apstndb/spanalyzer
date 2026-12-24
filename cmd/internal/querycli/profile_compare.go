@@ -164,6 +164,8 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 	mutationScenarios := fs.String("mutation-scenarios", "", "with --fixture, --baseline-ddl and --candidate-ddl, JSON Mutation API write and delete scenarios; each commits once per schema in a fresh fixture database and reports CommitStats mutation counts; --capture is then optional")
 	measureCommitStats := fs.Bool("measure-commit-stats", false, "with --baseline-ddl and --candidate-ddl, commit each INSERT, UPDATE or DELETE case once per schema in a fresh fixture database and report CommitStats mutation counts")
 	commitStatsPolicy := fs.String("commit-stats-policy", "", "with --measure-commit-stats: strict (default) requires every INSERT, UPDATE or DELETE pair to execute the same DML on both sides; eligible skips the commit probe of pairs that do not and reports commit_stats null with a reason")
+	var phaseFlags profilePhaseFlags
+	phaseFlags.bind(fs)
 	var versions optimizerVersions
 	versions.bind(fs)
 	optimizerVersion := fs.String("optimizer-version", "", "with --fixture or --database, optimizer version sent with every PROFILE capture and commit probe; defaults to SPANNER_OPTIMIZER_VERSION, then the runtime default")
@@ -183,6 +185,10 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 	}
 	if fs.NArg() > 0 {
 		return fmt.Errorf("unexpected positional arguments: %v", fs.Args())
+	}
+	phases, err := phaseFlags.prepare(fs, len(fixtures), *capture, measurement.purpose)
+	if err != nil {
+		return err
 	}
 	rewrites, err := prepareProfileRewrites(fs, *rewriteFile, *diffValues, len(fixtures), *database)
 	if err != nil {
@@ -299,7 +305,7 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 			Schedule: schedule, IncludeTree: *includeTree, MeasureCommitStats: *measureCommitStats, CommitStatsPolicy: *commitStatsPolicy,
 			Optimizer: optimizer, RuntimeTargets: *runtimeTargets, Config: profileConfigOptions(*configPath, *catalog, *cases),
 		}
-		seededOptions := profileSeededOptions{Rewrites: rewrites,
+		seededOptions := profileSeededOptions{Phases: phases, Rewrites: rewrites,
 			Versions:    versions,
 			FixturePath: fixture, WorkloadPath: *capture, Extraction: extraction, Schedule: schedule, IncludeTree: *includeTree, Optimizer: optimizer, RuntimeTargets: *runtimeTargets,
 		}
@@ -324,6 +330,9 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 		})
 		if err != nil {
 			return err
+		}
+		if batch, ok := report.(profileBatchComparison); ok && batch.failedPhases() {
+			return errors.Join(enc.Encode(batch), errors.New("PROFILE DDL phases incomplete, inspect ddl_phases.phases for the first failed step"))
 		}
 		if batch, ok := report.(profileBatchComparison); ok && batch.failedRewrites() {
 			return errors.Join(enc.Encode(batch), errors.New("PROFILE rewrites contain a mismatch, an unstable baseline or an incomplete comparison"))
