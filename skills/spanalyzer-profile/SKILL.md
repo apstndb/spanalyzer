@@ -21,6 +21,12 @@ selecting an image. Repeated `--fixture` and `--candidate-ddl` flags produce
 top level only when a common manifest is supplied. Use `--mutation-scenarios` to
 compare write effects across schemas.
 
+Use `operator_counts` on each measured side or `optimizer_matrix.rows[]` for
+physical nodes, including `hash_join`, local `apply_join`, `spool_build` and
+`spool_scan`. Check `by_display_name` for wrapper names. These counts are
+independent of runtime executions. A missing field means no relational plan
+was available.
+
 ## Read a single capture before comparing
 
 ```sh

@@ -97,6 +97,7 @@ func newOptimizerMatrix(versions optimizerVersions) *optimizerMatrix {
 }
 
 type optimizerMatrixRow struct {
+	OperatorCounts        *operatorCounts       `json:"operator_counts,omitempty"`
 	Target                string                `json:"target_id"`
 	PairNumber            int                   `json:"pair_number,omitempty"`
 	DDLSHA256             string                `json:"ddl_sha256,omitempty"`
@@ -150,6 +151,7 @@ func (row *optimizerMatrixRow) observePlan(qp *spannerpb.QueryPlan) {
 }
 
 func (row *optimizerMatrixRow) observeOperators(qp *spannerpb.QueryPlan) {
+	row.OperatorCounts = countOperators(qp)
 	row.OperatorTreeDigest = planReportOperatorTreeDigest(qp)
 	full, build, scan := 0, 0, 0
 	for _, op := range planReportOperators(qp) {

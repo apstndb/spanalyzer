@@ -1233,6 +1233,7 @@ func TestPlanReportSchemaErrorAndSkippedQueriesForbidPlanFields(t *testing.T) {
 	wantForbidden := []string{
 		"operator_tree_sha256",
 		"operator_families",
+		"operator_counts",
 		"operator_family_counts",
 		"normalized_operators",
 		"operator_edges",

@@ -467,6 +467,7 @@ type planReportQuery struct {
 	ProtoDescriptorSHA256 string                                    `json:"proto_descriptor_sha256,omitempty" yaml:"proto_descriptor_sha256,omitempty"`
 	OperatorTreeSHA256    string                                    `json:"operator_tree_sha256,omitempty" yaml:"operator_tree_sha256,omitempty"`
 	OperatorFamilies      []string                                  `json:"operator_families,omitempty" yaml:"operator_families,omitempty"`
+	OperatorCounts        *operatorCounts                           `json:"operator_counts,omitempty" yaml:"operator_counts,omitempty"`
 	OperatorFamilyCounts  map[string]int                            `json:"operator_family_counts,omitempty" yaml:"operator_family_counts,omitempty"`
 	NormalizedOperators   []planReportOperator                      `json:"normalized_operators,omitempty" yaml:"normalized_operators,omitempty"`
 	OperatorEdges         []planReportOperatorEdge                  `json:"operator_edges,omitempty" yaml:"operator_edges,omitempty"`
@@ -500,6 +501,7 @@ type serializedPlanReportQuery struct {
 	ProtoDescriptorSHA256 string                                    `json:"proto_descriptor_sha256,omitempty" yaml:"proto_descriptor_sha256,omitempty"`
 	OperatorTreeSHA256    string                                    `json:"operator_tree_sha256,omitempty" yaml:"operator_tree_sha256,omitempty"`
 	OperatorFamilies      []string                                  `json:"operator_families,omitempty" yaml:"operator_families,omitempty"`
+	OperatorCounts        *operatorCounts                           `json:"operator_counts,omitempty" yaml:"operator_counts,omitempty"`
 	OperatorFamilyCounts  map[string]int                            `json:"operator_family_counts,omitempty" yaml:"operator_family_counts,omitempty"`
 	NormalizedOperators   []planReportOperator                      `json:"normalized_operators,omitempty" yaml:"normalized_operators,omitempty"`
 	OperatorEdges         interface{}                               `json:"operator_edges,omitempty" yaml:"operator_edges,omitempty"`
@@ -568,6 +570,7 @@ func (q planReportQuery) serialized() serializedPlanReportQuery {
 		ProtoDescriptorSHA256: q.ProtoDescriptorSHA256,
 		OperatorTreeSHA256:    q.OperatorTreeSHA256,
 		OperatorFamilies:      q.OperatorFamilies,
+		OperatorCounts:        q.OperatorCounts,
 		OperatorFamilyCounts:  q.OperatorFamilyCounts,
 		NormalizedOperators:   q.NormalizedOperators,
 		OperatorEdges:         operatorEdges,
@@ -939,6 +942,7 @@ func buildPlanReportWithAnalyzer(ctx context.Context, config querygen.QueryCodeg
 		reportQuery.OperatorEdges = operatorEdges
 		reportQuery.AccessPaths = accessPaths
 		reportQuery.OperatorFamilies = planReportOperatorFamilies(reportQuery.NormalizedOperators)
+		reportQuery.OperatorCounts = countOperators(queryPlan)
 		reportQuery.OperatorFamilyCounts = planReportOperatorFamilyCounts(reportQuery.NormalizedOperators)
 		reportQuery.OperatorTreeSHA256 = planReportOperatorTreeDigest(queryPlan)
 		reportQuery.ClassificationNotes = planReportClassificationWarnings(reportQuery.NormalizedOperators)

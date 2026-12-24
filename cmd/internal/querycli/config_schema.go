@@ -454,6 +454,7 @@ func planReportQueryJSONSchema() map[string]interface{} {
 		"proto_descriptor_sha256": sha256Schema("SHA-256 of the canonical merged proto descriptor set used for catalog setup."),
 		"operator_tree_sha256":    sha256Schema("SHA-256 of normalized operator tree digest input."),
 		"operator_families":       concreteOperatorFamilyListSchema("Concrete normalized operator families observed in normalized_operators[].family. Derived umbrella families such as explicit_sort are not listed here."),
+		"operator_counts":         operatorCountsSchema(),
 		"operator_family_counts":  completeOperatorFamilyIntegerMapSchema("Normalized operator family counts observed in the query plan. Contains every operator_family enum value, including derived umbrella families; absent families are represented by 0."),
 		"normalized_operators":    arraySchemaAllowEmpty(map[string]interface{}{"$ref": "#/$defs/operator"}),
 		"operator_edges":          arraySchemaAllowEmpty(map[string]interface{}{"$ref": "#/$defs/operator_edge"}),
@@ -503,6 +504,7 @@ func planReportQuerySuccessOnlyFields() []string {
 	return []string{
 		"operator_tree_sha256",
 		"operator_families",
+		"operator_counts",
 		"operator_family_counts",
 		"normalized_operators",
 		"operator_edges",

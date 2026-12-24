@@ -651,6 +651,38 @@ In JSON and YAML, `optimizer_matrix.rows[]` records one entry per target and req
 
 In `PROFILE`, `vs_baseline` checks `candidate` against `baseline` at each version, and `vs_first_version` checks each side against itself at the first requested version. A missing anchor is never replaced by a later version. Typed multiset checks include duplicate counts, while `ordered_equal` and `column_names_equal` are diagnostic only (queries without `ORDER BY` carry no ordering guarantee). Per-cell errors, result type or multiset mismatches, and fixed statistics package contradictions leave readable partial output with `optimizer_matrix.complete` set to `false` and a nonzero exit status. Setup and statement-hint errors can fail before any cells run. When a runtime rejects an individual version, those cells can fail and leave other cells visible in the partial report.
 
+### Relational operator counts
+
+Each successful `plan report` query (also with `--summary`), each side of a
+`profile compare` measurement and each `--optimizer-versions` matrix row includes
+`operator_counts` when the plan has relational nodes. Without those nodes the
+field is absent.
+
+`operator_counts.by_display_name` counts each physical `RELATIONAL` node
+once under its exact display name. The numbers stay the same if an operator
+runs repeatedly. The following counters report zero for an absent operator in
+an observed relational plan.
+
+- `hash_aggregate` and `stream_aggregate` use `iterator_type` on `Aggregate`.
+  An untyped `Aggregate` appears only in `by_display_name`.
+- `spool_build` and `spool_scan` count spool producers and consumers.
+  Look up `Recursive Spool Scan` separately in `by_display_name`.
+- `sort`, `minor_sort`, `sort_limit` and `minor_sort_limit` are separate.
+- `hash_join` and `apply_join` count physical joins. The latter covers local
+  `Apply Join`, `Cross Apply` and `Outer Apply` nodes. Distributed, semi and
+  anti wrappers keep separate entries in `by_display_name`.
+  A `Hash Join` under `Push Broadcast Hash Join` and a `Cross Apply` under
+  `Distributed Cross Apply` each contribute one local node.
+
+The normalized `operator_family_counts` used in contracts has its own grouping
+rules. Use the physical counts to inspect shape and the PROFILE counters to
+measure work.
+
+```sh
+jq '.queries[] | select(.operator_counts != null) | {target_id, operator_counts}' plan-report.json
+jq '.optimizer_matrix.rows[] | select(.operator_counts != null) | {requested_version, effective_version, operator_counts}' matrix.json
+```
+
 ## Plan-report investigations
 
 `spanalyzer plan report --output json --include-rendered-tree` adds `queries[].rendered_tree` for successful targets and `queries[].variant_label` (`variant.label`) for variants, preserving existing fields and target IDs. It requires full JSON and rejects `--summary`, Markdown, and YAML. Plain optional Markdown headings include a variant ordinal and readable label, and seek/index comparison headings stay unchanged. Full `PLAN` JSON still includes SQL, so review it before sharing.

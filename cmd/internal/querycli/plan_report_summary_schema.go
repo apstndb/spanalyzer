@@ -26,11 +26,11 @@ func planReportSummaryJSONSchema() map[string]interface{} {
 	})
 	fullQueryProperties := planReportQueryJSONSchema()["properties"].(map[string]interface{})
 	queryProperties := map[string]interface{}{}
-	for _, field := range []string{"target_id", "name", "catalog", "scope", "kind", "status", "sql_sha256", "ddl_sha256", "proto_descriptor_sha256", "operator_tree_sha256", "access_paths", "variant", "seek_comparison", "error", "optimizer_not_pinned", "plan_environment_notes", "classification_warnings", "mutation_counts", "mutation_count_error"} {
+	for _, field := range []string{"target_id", "name", "catalog", "scope", "kind", "status", "sql_sha256", "ddl_sha256", "proto_descriptor_sha256", "operator_tree_sha256", "operator_counts", "access_paths", "variant", "seek_comparison", "error", "optimizer_not_pinned", "plan_environment_notes", "classification_warnings", "mutation_counts", "mutation_count_error"} {
 		queryProperties[field] = fullQueryProperties[field]
 	}
 	query := objectSchema([]interface{}{"target_id", "name", "catalog", "kind", "status"}, queryProperties)
-	successOnly := []string{"operator_tree_sha256", "access_paths", "classification_warnings"}
+	successOnly := []string{"operator_tree_sha256", "operator_counts", "access_paths", "classification_warnings"}
 	query["allOf"] = []interface{}{
 		planReportQueryStatusRequiredClause("ok", []interface{}{"sql_sha256", "ddl_sha256", "operator_tree_sha256", "access_paths"}, nil),
 		planReportQueryStatusRequiredClause("error", []interface{}{"error"}, successOnly),
