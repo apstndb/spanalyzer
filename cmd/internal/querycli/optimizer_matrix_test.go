@@ -38,6 +38,7 @@ func TestOptimizerMatrixFlags(t *testing.T) {
 	}
 	for _, args := range [][]string{
 		{"plan-report", "--check"}, {"plan-report", "--measure-mutation-counts"}, {"plan-report", "--include-rendered-tree"},
+		{"plan-report", "--summary", "--output", "json"}, {"plan-report", "--stable"},
 		{"profile-compare", "--baseline", "one"}, {"profile-compare", "--capture", "missing", "--fixture", "missing", "--repeat", "2"},
 		{"profile-compare", "--rollback-dml"}, {"profile-compare", "--capture", "missing", "--fixture", "a", "--fixture", "b"},
 	} {
@@ -105,6 +106,32 @@ func TestOptimizerMatrixPlan(t *testing.T) {
 	}
 	if len(client.seen) != 3 {
 		t.Fatalf("sent conflicting statements: %v", client.seen)
+	}
+}
+
+func TestOptimizerMatrixPlanSkips(t *testing.T) {
+	vs := optimizerVersions{"4", "9"}
+	report := planReport{Status: planReportStatusOK, Queries: []planReportQuery{
+		{TargetID: "query/Read", Status: "ok", versionRows: []optimizerMatrixRow{
+			{Requested: "4", Status: "ok"}, {Requested: "9", Status: "ok"},
+		}},
+		{TargetID: "write/Mutation", Status: "skipped", Error: "mutation-only write has no SQL PLAN target"},
+	}}
+	out := buildPlanOptimizerMatrix(report, vs, "")
+	if !out.OptimizerMatrix.Complete || out.Status != planReportStatusOK || len(out.OptimizerMatrix.Rows) != 4 {
+		t.Fatalf("a skipped write failed the PLAN matrix: %+v", out)
+	}
+	for i, row := range out.OptimizerMatrix.Rows[2:] {
+		if row.Target != "write/Mutation" || row.Status != "skipped" || row.Requested != vs[i] || row.ErrorCode != "" || row.FullScans != nil {
+			t.Fatalf("unexpected skipped row: %+v", row)
+		}
+	}
+
+	// An unavailable PLAN target is still a failure at every version.
+	report.Queries[1].Status = "error"
+	out = buildPlanOptimizerMatrix(report, vs, "")
+	if out.OptimizerMatrix.Complete || out.Status != "incomplete" || out.OptimizerMatrix.Rows[2].ErrorCode != "target_unavailable" {
+		t.Fatalf("target failure got lost: %+v", out)
 	}
 }
 
@@ -186,6 +213,24 @@ func TestOptimizerMatrixPreservesFailures(t *testing.T) {
 	b, err := json.Marshal(m)
 	if err != nil || bytes.Contains(b, []byte("hidden")) {
 		t.Errorf("server error not filtered: %v %s", err, b)
+	}
+}
+
+func TestOptimizerMatrixLocalCaptureFailure(t *testing.T) {
+	m := newOptimizerMatrix(optimizerVersions{"9", "4"})
+	capture := func(string, string, *spannerpb.ExecuteSqlRequest_QueryOptions) (*loadedProfile, error) {
+		return nil, errors.New("private conversion failure")
+	}
+	if err := m.capturePair(t.Context(), 1, preparedProfilePair{}, "", capture, nil); err != nil {
+		t.Fatal(err)
+	}
+	if m.Complete || len(m.Rows) != 4 {
+		t.Fatalf("failed capture: %+v", m)
+	}
+	for _, row := range m.Rows {
+		if row.Status != "capture_error" || row.ErrorCode != "profile_unavailable" {
+			t.Fatalf("non-RPC error misclassified: %+v", row)
+		}
 	}
 }
 

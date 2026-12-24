@@ -58,13 +58,18 @@ back `PLAN`-only DML. The flag is mutually exclusive with `--optimizer-version`
 and fixed `OPTIMIZER_VERSION` statement hints, overrides ambient
 `SPANNER_OPTIMIZER_VERSION`, and accepts `--optimizer-statistics-package`. Use
 `--omni-tag` and `--runtime-targets` for cold starts.
+Matrix mode rejects `--summary` and `--stable` because the matrix uses a
+separate compact format.
 
 Inspect `optimizer_matrix.rows[]` for structural plan changes
 (`plan_nodes_sha256` excluding `execution_stats`, `operator_tree_digest`,
 `full_scans`, `spool_builds`, and `spool_scans`). `PLAN` records requested
 versions only and leaves `effective_version`, `version_matches`, and execution
-counters `null`. Per-cell failures preserve partial output with `complete: false` and a nonzero exit, while setup and hint errors can fail before any cells
-run.
+counters `null`. Per-cell failures preserve partial output with `complete:
+false` and a nonzero exit, while setup and hint errors can fail before any cells
+run. Targets with no applicable SQL (such as mutation-only writes) remain
+visible as `skipped` with no error code and do not mark the matrix incomplete,
+while setup and per-version errors remain failures.
 
 Distinguish key coverage (`leading_equality_prefix`) from `seekable_key_size`, check
 `physical_source_index_scan` for lookups, and record backend and optimizer settings.

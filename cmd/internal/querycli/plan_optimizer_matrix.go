@@ -85,9 +85,14 @@ func buildPlanOptimizerMatrix(report planReport, versions optimizerVersions, pkg
 		for i, v := range versions {
 			// Failure during planning, binding or setup applies to every
 			// requested version. Do not expose arbitrary SQL or RPC errors.
-			row := optimizerMatrixRow{Status: q.Status, Requested: v, Package: pkg, ErrorCode: "target_unavailable"}
-			if i < len(q.versionRows) {
+			row := optimizerMatrixRow{Requested: v, Package: pkg}
+			switch {
+			case i < len(q.versionRows):
 				row = q.versionRows[i]
+			case q.Status == "skipped":
+				row.Status = "skipped"
+			default:
+				row.Status, row.ErrorCode = "error", "target_unavailable"
 			}
 			row.Target = planReportQueryTargetID(q)
 			row.SQLSHA256 = q.SQLSHA256

@@ -88,6 +88,12 @@ guarantee without `ORDER BY`). Per-cell errors, result mismatches, and
 statistics package contradictions emit partial output with `complete: false` and
 exit nonzero.
 
+When a runtime rejects an individual version, those cells can fail and leave
+other cells visible. Before attributing differences to optimizer versions,
+compare `effective_statistics_package` across rows because unpinned or `latest`
+requests can change packages, and pin a fixed package or use `analyze: true` on
+one fixture.
+
 When comparing two schemas, `fixture_comparison: different` can reflect a DDL
 change alone. Check `fixture.seed_check.equal_across_schemas` and
 `unchanged_after_workload` for the rows selected by the seed check.

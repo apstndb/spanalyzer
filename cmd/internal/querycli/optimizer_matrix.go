@@ -133,7 +133,9 @@ type optimizerResultCheck struct {
 }
 
 func (m *optimizerMatrix) add(row optimizerMatrixRow) {
-	if row.Status != "ok" {
+	// PLAN retains ineligible targets (e.g. mutation-only writes) for
+	// accounting. They have no statement to run at any version.
+	if row.Status != "ok" && row.Status != "skipped" {
 		m.Complete = false
 	}
 	if row.VersionMatches != nil && !*row.VersionMatches {

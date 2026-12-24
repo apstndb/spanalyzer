@@ -84,7 +84,10 @@ func (m *optimizerMatrix) capturePair(ctx context.Context, number int, pair prep
 					return ctx.Err()
 				}
 				row.Status = "capture_error"
-				row.ErrorCode = status.Code(err).String()
+				row.ErrorCode = "profile_unavailable"
+				if rpc, ok := status.FromError(err); ok {
+					row.ErrorCode = rpc.Code().String()
+				}
 				m.add(row)
 				continue
 			}

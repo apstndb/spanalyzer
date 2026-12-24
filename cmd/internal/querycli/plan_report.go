@@ -77,7 +77,7 @@ func runPlanReport(name string, args []string, stdout, stderr io.Writer) error {
 		return fmt.Errorf("unexpected positional arguments: %v", fs.Args())
 	}
 	if versions != nil {
-		if err := versions.checkFlags(fs, "config", "output", "summary", "backend", "drop-created-databases", "backend-version", "backend-image-digest", "stable", "require-targets"); err != nil {
+		if err := versions.checkFlags(fs, "config", "output", "backend", "drop-created-databases", "backend-version", "backend-image-digest", "require-targets"); err != nil {
 			return err
 		}
 		switch *output {
