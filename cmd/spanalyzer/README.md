@@ -2339,6 +2339,66 @@ Keep the predicate inside the block and project `Name` instead if that is the
 intended value. These options apply to bound values only and do not provide
 arbitrary dynamic SQL.
 
+### Combining condition and `ORDER BY` choices
+
+You can combine `sql_choice` and `orderby_choice` markers in one query to
+enumerate a finite product of conditions and sort orders (here 2 x 2 = 4
+variants). The example assumes a Spanner catalog named `app` with a
+`Ledger` table, primary key `Id`, amount `Amount`, and boolean `Active`.
+Both orders break ties with the primary key. The existing 4,096-variant limit, stable row-shape requirement,
+marker rules, and explicit bindings still apply.
+
+```yaml
+queries:
+  - name: FindLedger
+    catalog: app
+    kind: sql
+    sql: |
+      SELECT Id, Amount FROM Ledger WHERE TRUE
+      /*?choice:state*/ AND Active /*?end*/
+      /*?orderby:sort*/ ORDER BY Id /*?end*/
+    result: {cardinality: many, struct: LedgerRow}
+    params:
+      - name: state
+        type: STRING
+        optional: sql_choice
+        default: active
+        choices:
+          active: " AND Active"
+          inactive: " AND NOT Active"
+      - name: sort
+        type: STRING
+        optional: orderby_choice
+        default: id
+        choices:
+          id: " ORDER BY Id"
+          amount: " ORDER BY Amount DESC, Id"
+```
+
+### Warning on bare `ORDER BY` integer positions (`order-by-ordinal`)
+
+Both `vet` and `plan report` emit the warning `order-by-ordinal` when a parsed
+Spanner GoogleSQL query `ORDER BY` list contains a bare unsigned integer
+literal, including inside expanded choice variants. The check emits a warning
+only. It leaves the SQL and exit status unchanged. Reordering the SELECT list
+can change a positional sort key. An ordinal alone does not predict a physical
+Sort operator. Each source query emits at most one
+`order-by-ordinal` warning, and you can suppress it under `rules.suppressions`
+using scope `query/FindLedger` with a `reason`.
+
+```yaml
+rules:
+  suppressions:
+    - rule: order-by-ordinal
+      scope: query/FindLedger
+      reason: "Legacy positional sort order preserved for compatibility"
+```
+
+This warning does not cover computed expressions, window or aggregate `ORDER BY`
+clauses, pipe-only syntax, or unparseable SQL. Keep separate named queries for different result
+shapes. A truncated or masked observation may lose the sort clause or change
+seekability. Use complete SQL with explicit bindings to verify a variant.
+
 ## Plan-report contracts
 
 `plan-report` also has an experimental contract check mode. Plan contracts live

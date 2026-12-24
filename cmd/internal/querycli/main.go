@@ -647,6 +647,12 @@ func runVet(name string, args []string, stdout, stderr io.Writer) error {
 	}
 	inspection := inspect(config, filepath.Dir(*configPath))
 	report := vetReportFromPlan(inspection.Plan)
+	for _, d := range ordinalDiagnostics(config, inspection.Plan) {
+		report.Diagnostics = append(report.Diagnostics, d)
+		if !d.Suppressed {
+			report.Warnings = append(report.Warnings, d)
+		}
+	}
 	if *planOnly {
 		for i := range report.Diagnostics {
 			diagnostic := &report.Diagnostics[i]

@@ -69,6 +69,7 @@ func planVersionRows(ctx context.Context, client planReportAnalyzer, stmt spanne
 }
 
 type planOptimizerMatrix struct {
+	Warnings               []planReportDiagnostic    `json:"warnings,omitempty"`
 	Version                string                    `json:"version"`
 	Mode                   string                    `json:"mode"`
 	Status                 string                    `json:"status"`
@@ -106,6 +107,13 @@ func buildPlanOptimizerMatrix(report planReport, versions optimizerVersions, pkg
 		BackendIdentity: report.BackendIdentity, CreatedDatabaseCleanup: report.CreatedDatabaseCleanup,
 		ConfigSHA256: report.Input.ConfigSHA256, TargetSummary: report.TargetSummary, OptimizerMatrix: m,
 	}
+	// Only forward the advisory generated from the query name and static
+	// text. Other warnings can include unredacted backend errors.
+	for _, w := range report.Warnings {
+		if w.ID == orderByOrdinalRule {
+			out.Warnings = append(out.Warnings, w)
+		}
+	}
 	if !m.Complete {
 		out.Status = "incomplete"
 	}
@@ -123,6 +131,9 @@ func writePlanOptimizerMatrix(w io.Writer, format string, out planOptimizerMatri
 	case "markdown", "md":
 		var b strings.Builder
 		fmt.Fprintf(&b, "# PLAN optimizer matrix\n\nStatus %s. Versions are requested. PLAN does not report effective versions or execution counters.\n\n", extractionCode(out.Status))
+		for _, w := range out.Warnings {
+			fmt.Fprintf(&b, "- %s %s\n\n", extractionCode(w.ID), extractionCode(w.Message))
+		}
 		b.WriteString("| Target | Requested | Full scans | SpoolBuild | SpoolScan | Operator tree SHA-256 | Status |\n|---|---|---:|---:|---:|---|---|\n")
 		for _, r := range out.OptimizerMatrix.Rows {
 			label := r.Status
