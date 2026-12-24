@@ -4274,8 +4274,27 @@
             ],
             "branch_head": [
               "branch"
+            ],
+            "provider": [
+              "repository_url"
+            ],
+            "repository_url": [
+              "provider"
             ]
           },
+          "oneOf": [
+            {
+              "required": [
+                "github_repository"
+              ]
+            },
+            {
+              "required": [
+                "provider",
+                "repository_url"
+              ]
+            }
+          ],
           "properties": {
             "as_of": {
               "format": "date",
@@ -4304,10 +4323,22 @@
               "minLength": 1,
               "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$",
               "type": "string"
+            },
+            "provider": {
+              "description": "Source hosting provider.",
+              "enum": [
+                "github",
+                "gitlab"
+              ]
+            },
+            "repository_url": {
+              "description": "HTTPS project URL without a .git suffix.",
+              "minLength": 1,
+              "pattern": "^https://[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:[.][A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*(?::[0-9]{1,5})?/[A-Za-z0-9_][A-Za-z0-9._-]*(?:/[A-Za-z0-9_][A-Za-z0-9._-]*)+$",
+              "type": "string"
             }
           },
           "required": [
-            "github_repository",
             "commit",
             "as_of"
           ],
@@ -4336,7 +4367,7 @@
                 "type": "object"
               },
               "permalink": {
-                "description": "Source link for a declared GitHub snapshot.",
+                "description": "Source link for a declared repository snapshot.",
                 "minLength": 1,
                 "type": "string"
               },

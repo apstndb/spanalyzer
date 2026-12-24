@@ -13,6 +13,7 @@ import (
 	spannerapi "cloud.google.com/go/spanner/apiv1"
 	"cloud.google.com/go/spanner/apiv1/spannerpb"
 	"github.com/apstndb/spanalyzer"
+	"github.com/apstndb/spanalyzer/cmd/internal/pipequery"
 	"github.com/apstndb/spanalyzer/internal/profilecheck"
 	"github.com/apstndb/spanalyzer/internal/sqlinspect"
 	"github.com/apstndb/spanalyzer/plancontract"
@@ -327,22 +328,12 @@ func prepareProfilePair(pair profileWorkloadPair, writes bool) (preparedProfileP
 		texts = append(texts, execution.sql)
 	}
 	for i, sql := range texts {
-		statements, _, err := sqlinspect.ParseWithIntervalOperands("", sql, memefish.ParseStatements)
-		if err != nil || len(statements) != 1 {
-			return out, errors.New("each capture requires one parseable GoogleSQL statement")
-		}
-		verb := ""
-		switch statements[0].(type) {
-		case *ast.QueryStatement:
-		case *ast.Update:
-			verb = "UPDATE"
-		case *ast.Delete:
-			verb = "DELETE"
-		case *ast.Insert:
-			verb = "INSERT"
+		verb, query, err := captureStatement(sql)
+		if err != nil {
+			return out, err
 		}
 		switch {
-		case verb == "" && !isProfileQuery(statements[0]):
+		case verb == "" && !query:
 			if writes {
 				return out, errors.New("seeded profile capture accepts queries, INSERT, UPDATE and DELETE")
 			}
@@ -364,6 +355,30 @@ func prepareProfilePair(pair profileWorkloadPair, writes bool) (preparedProfileP
 func isProfileQuery(stmt ast.Statement) bool {
 	_, ok := stmt.(*ast.QueryStatement)
 	return ok
+}
+
+func captureStatement(sql string) (verb string, query bool, err error) {
+	statements, _, err := sqlinspect.ParseWithIntervalOperands("", sql, memefish.ParseStatements)
+	if err != nil {
+		if _, ok := pipequery.Parse(sql); ok {
+			return "", true, nil
+		}
+	}
+	if err != nil || len(statements) != 1 {
+		return "", false, errors.New("each capture requires one parseable GoogleSQL statement")
+	}
+	switch statements[0].(type) {
+	case *ast.QueryStatement:
+		return "", true, nil
+	case *ast.Update:
+		return "UPDATE", false, nil
+	case *ast.Delete:
+		return "DELETE", false, nil
+	case *ast.Insert:
+		return "INSERT", false, nil
+	default:
+		return "", false, nil
+	}
 }
 
 // profileCaptureTarget is the database one side of every pair runs against.

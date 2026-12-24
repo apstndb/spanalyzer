@@ -2,6 +2,7 @@ package querycli
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -136,7 +137,7 @@ func checkExtractionKeys(dec *json.Decoder, wantObject bool) error {
 			switch name {
 			case "snapshot":
 				snapshot = true
-			case "symbol", "commit", "permalink", "original_sql", "github_repository", "as_of", "branch", "branch_head":
+			case "symbol", "commit", "permalink", "original_sql", "github_repository", "provider", "repository_url", "as_of", "branch", "branch_head":
 				val, err := dec.Token()
 				if err != nil {
 					return err
@@ -331,7 +332,7 @@ func (m extractionEvidence) markdown(b *strings.Builder) {
 	b.WriteString("## Caller-declared SQL extraction\n\n")
 	fmt.Fprintf(b, "Manifest SHA-256: `%s`\n\n", m.ManifestSHA256)
 	if s := m.Snapshot; s != nil {
-		fmt.Fprintf(b, "Snapshot: %s at %s as of %s\n\n", extractionCode(s.Repository), extractionCode(s.Commit), extractionCode(s.AsOf))
+		fmt.Fprintf(b, "Snapshot: %s at %s as of %s\n\n", extractionCode(cmp.Or(s.RepositoryURL, s.Repository)), extractionCode(s.Commit), extractionCode(s.AsOf))
 		if s.Branch != "" {
 			fmt.Fprintf(b, "Observed branch: %s at %s (commit comparison: %s)\n\n", extractionCode(s.Branch), extractionCode(s.BranchHead), m.BranchRelation)
 		}
@@ -392,7 +393,7 @@ func extractionSchema(summary bool) map[string]interface{} {
 		delete(origin["properties"].(map[string]interface{}), "original_sql")
 	}
 	gap := objectSchema([]interface{}{"source", "reason"}, map[string]interface{}{"source": stringSchema("Logical source path."), "lines": lines, "reason": stringSchema("Reason for missing coverage.")})
-	gap["properties"].(map[string]any)["permalink"] = stringSchema("Source link for a declared GitHub snapshot.")
+	gap["properties"].(map[string]any)["permalink"] = stringSchema("Source link for a declared repository snapshot.")
 	// Independent extraction sites can report identical whole-source gaps.
 	gaps := map[string]any{"type": "array", "minItems": 1, "items": gap}
 	schema := objectSchema([]interface{}{"version", "attestation", "manifest_sha256"}, map[string]interface{}{"attestation": map[string]interface{}{"const": "caller"}, "manifest_sha256": patternStringSchema("^[0-9a-f]{64}$", "Digest of the supplied manifest bytes."), "version": map[string]interface{}{"const": "v1alpha1"}, "origins": arraySchema(origin), "unanalysed": gaps})

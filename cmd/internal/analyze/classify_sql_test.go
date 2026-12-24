@@ -169,3 +169,23 @@ func TestClassifySQLIntervalErrorPositions(t *testing.T) {
 		t.Fatalf("result = %v, error = %v, want original diagnostic %v", got, err, original)
 	}
 }
+
+func TestClassifySQLPipeFile(t *testing.T) {
+	const ddl = "CREATE TABLE T (ID INT64) PRIMARY KEY(ID)"
+	const dml = "INSERT INTO T (ID) VALUES (1)"
+	const pipe = "FROM T |> ORDER BY ID |> EXTEND ';' AS value |> LEFT JOIN X USING (ID) |> UNION ALL (FROM X)"
+	const prefix = ddl + ";\r\n-- 雪; ignored\r\n  "
+	result, err := classifySQLStatements("mixed.sql", prefix+pipe+"; "+dml+";")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result) != 3 || result[0].Kind != "ddl" || result[2].Kind != "dml" ||
+		result[1] != (sqlFileStatement{Ordinal: 2, Kind: "query", StartByte: len(prefix), EndByte: len(prefix + pipe), Line: 3, Column: 3, SQL: pipe}) {
+		t.Fatalf("got %+v", result)
+	}
+	for _, sql := range []string{pipe + ";\nSELECT FROM", "SELECT FROM;\n" + pipe, "FROM X |> INSERT INTO T", "FROM X |> ORDER BY"} {
+		if got, err := classifySQLStatements("bad.sql", sql); err == nil || got != nil || !strings.Contains(err.Error(), "bad.sql:") {
+			t.Errorf("%s: got %v, %v", sql, got, err)
+		}
+	}
+}

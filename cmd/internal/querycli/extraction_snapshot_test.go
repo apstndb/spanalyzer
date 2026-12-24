@@ -154,3 +154,63 @@ func TestExtractionSnapshotMarkdownLines(t *testing.T) {
 	m.Origins[0].Permalink = strings.Replace(want, "?plain=1", "", 1)
 	check(m.extractionManifest, true)
 }
+
+func TestExtractionSnapshotProvider(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "manifest.json")
+	valid := fmt.Sprintf(sampleSource, planReportDigest("SELECT 1 AS value"))
+	const legacy = `"github_repository":"example/sql-workload"`
+	for _, tc := range []struct{ provider, project, route, lines string }{
+		{"gitlab", "https://git.example:8443/org/group/project", "/-/blob/", "#L3-8"},
+		{"github", "https://git.example/owner/project", "/blob/", "#L3-L8"},
+	} {
+		fields := fmt.Sprintf(`"provider":%q,"repository_url":%q`, tc.provider, tc.project)
+		root := tc.project + tc.route + sampleRevision + "/"
+		src := strings.Replace(valid, legacy, fields, 1)
+		writeTestFile(t, file, src)
+		m, err := loadExtraction(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := root + "db/odd%20%23%3F%25.go" + tc.lines
+		if m.BranchRelation != "different" || m.Origins[0].Permalink != want || m.Unanalysed[0].Permalink != root+"db/users.go#L9" || m.Unanalysed[1].Permalink != root+"whole.sql" {
+			t.Fatalf("wrong pinned sources for %s: %+v", tc.provider, m)
+		}
+		var md strings.Builder
+		m.markdown(&md)
+		if !strings.Contains(md.String(), tc.project) || !strings.Contains(md.String(), "[source](<"+want+">)") {
+			t.Fatal(md.String())
+		}
+		m.Snapshot.BranchHead = sampleRevision
+		for _, conflict := range []bool{false, true} {
+			if conflict {
+				m.Origins[0].Permalink = strings.Replace(want, sampleRevision, otherRevision, 1)
+			}
+			b, err := json.Marshal(m.extractionManifest)
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeTestFile(t, file, string(b))
+			got, err := loadExtraction(file)
+			if conflict && err == nil || !conflict && (err != nil || got.BranchRelation != "matches" || got.Origins[0].Permalink != want) {
+				t.Fatalf("round trip conflict=%t: %v %v", conflict, got, err)
+			}
+		}
+	}
+}
+
+func TestExtractionSnapshotProviderRejected(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "manifest.json")
+	valid := fmt.Sprintf(sampleSource, planReportDigest("SELECT 1 AS value"))
+	const legacy = `"github_repository":"example/sql-workload"`
+	const base = `"repository_url":"https://code.example/team/project"`
+	invalid := []string{base, `"provider":"gitlab"`, legacy + "," + base, legacy + `,"provider":"gitlab",` + base, `"provider":null,` + base, `"provider":"other",` + base, `"provider":"gitlab","repository_url":null`, `"provider":"github","repository_url":"https://git.example/team/sub/project"`}
+	for _, bad := range []string{"http://host/a/b", "//host/a/b", "https://token@host/a/b", "https://host:/a/b", "https://host:65536/a/b", "https://host:0/a/b", "https://h../a/b", "https://host/a//b", "https://host/a/-/blob/b", "https://host/a/b/", "https://host/a/../b", "https://host/%2e%2e/b", "https://host/a/b?", "https://host/a/b#", "https://host/a/b.git", "https://host/a/b>", "https://host/a", "https://host/a\\b/c"} {
+		invalid = append(invalid, fmt.Sprintf(`"provider":"gitlab","repository_url":%q`, bad))
+	}
+	for _, fields := range invalid {
+		writeTestFile(t, file, strings.Replace(valid, legacy, fields, 1))
+		if _, err := loadExtraction(file); err == nil {
+			t.Errorf("accepted %s", fields)
+		}
+	}
+}

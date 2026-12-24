@@ -1,10 +1,12 @@
 package querycli
 
 import (
+	"cmp"
 	"fmt"
 	"net/url"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -13,27 +15,64 @@ import (
 // A single caller-observed checkout for all declared locations. No branch
 // lookup, wall clock, git remote or source-file access is involved.
 type extractionSnapshot struct {
-	Repository string `json:"github_repository"`
-	Commit     string `json:"commit"`
-	AsOf       string `json:"as_of"`
-	Branch     string `json:"branch,omitempty"`
-	BranchHead string `json:"branch_head,omitempty"`
+	Repository    string `json:"github_repository,omitempty"`
+	Provider      string `json:"provider,omitempty"`
+	RepositoryURL string `json:"repository_url,omitempty"`
+	Commit        string `json:"commit"`
+	AsOf          string `json:"as_of"`
+	Branch        string `json:"branch,omitempty"`
+	BranchHead    string `json:"branch_head,omitempty"`
 }
 
 const (
-	githubRevisionPattern   = "^[0-9a-f]{40}$"
+	snapshotRevisionPattern = "^[0-9a-f]{40}$"
+	// Restrict the authority and each namespace component. In particular
+	// credentials, percent escapes and GitLab's /-/ route cannot be supplied.
+	hostLabel               = "[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+	projectSegment          = "[A-Za-z0-9_][A-Za-z0-9._-]*"
+	repositoryURLPattern    = "^https://" + hostLabel + "(?:[.]" + hostLabel + ")*(?::[0-9]{1,5})?/" + projectSegment + "(?:/" + projectSegment + ")+$"
 	githubRepositoryPattern = "^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$"
 )
 
-var githubRevision = regexp.MustCompile(githubRevisionPattern)
+var snapshotRevision = regexp.MustCompile(snapshotRevisionPattern)
 var githubRepository = regexp.MustCompile(githubRepositoryPattern)
 
-func (s extractionSnapshot) validate() error {
-	if !githubRepository.MatchString(s.Repository) || strings.HasSuffix(s.Repository, "/.") || strings.HasSuffix(s.Repository, "/..") {
-		return fmt.Errorf("snapshot.github_repository must be a GitHub owner/repository pair")
+var repositoryURL = regexp.MustCompile(repositoryURLPattern)
+
+func (s extractionSnapshot) validateRepository() error {
+	if s.Provider == "" && s.RepositoryURL == "" {
+		if !githubRepository.MatchString(s.Repository) || strings.HasSuffix(s.Repository, "/.") || strings.HasSuffix(s.Repository, "/..") {
+			return fmt.Errorf("snapshot.github_repository must be a GitHub owner/repository pair")
+		}
+		return nil
 	}
-	if !githubRevision.MatchString(s.Commit) {
-		return fmt.Errorf("snapshot.commit must be a full 40-character lowercase GitHub commit ID")
+	if s.Repository != "" || (s.Provider != "gitlab" && s.Provider != "github") {
+		return fmt.Errorf("supply either snapshot.github_repository or snapshot.provider (github or gitlab) with snapshot.repository_url")
+	}
+	if !repositoryURL.MatchString(s.RepositoryURL) || strings.HasSuffix(strings.ToLower(s.RepositoryURL), ".git") {
+		return fmt.Errorf("snapshot.repository_url must be an HTTPS project URL without a .git suffix, credentials, query or fragment")
+	}
+	u, err := url.Parse(s.RepositoryURL)
+	if err != nil || len(u.Hostname()) > 253 {
+		return fmt.Errorf("invalid snapshot.repository_url host")
+	}
+	if port := u.Port(); port != "" {
+		if n, err := strconv.ParseUint(port, 10, 16); err != nil || n == 0 {
+			return fmt.Errorf("invalid snapshot.repository_url port")
+		}
+	}
+	if s.Provider == "github" && !githubRepository.MatchString(strings.TrimPrefix(u.Path, "/")) {
+		return fmt.Errorf("snapshot.repository_url must contain a GitHub owner/repository pair")
+	}
+	return nil
+}
+
+func (s extractionSnapshot) validate() error {
+	if err := s.validateRepository(); err != nil {
+		return err
+	}
+	if !snapshotRevision.MatchString(s.Commit) {
+		return fmt.Errorf("snapshot.commit must be a full 40-character lowercase commit ID")
 	}
 	if _, err := time.Parse(time.DateOnly, s.AsOf); err != nil {
 		return fmt.Errorf("snapshot.as_of must be a calendar date (YYYY-MM-DD)")
@@ -44,8 +83,8 @@ func (s extractionSnapshot) validate() error {
 	if s.Branch == "" {
 		return nil
 	}
-	if !githubRevision.MatchString(s.BranchHead) {
-		return fmt.Errorf("snapshot.branch_head must be a full 40-character lowercase GitHub commit ID")
+	if !snapshotRevision.MatchString(s.BranchHead) {
+		return fmt.Errorf("snapshot.branch_head must be a full 40-character lowercase commit ID")
 	}
 	// A descriptive short branch name, never a URL component or refspec.
 	if strings.HasPrefix(s.Branch, "-") || strings.Contains(s.Branch, "..") || strings.Contains(s.Branch, "@{") || strings.ContainsAny(s.Branch, " ~^:?*[\\") || strings.HasSuffix(s.Branch, ".") || strings.IndexFunc(s.Branch, unicode.IsControl) >= 0 {
@@ -60,19 +99,24 @@ func (s extractionSnapshot) validate() error {
 }
 
 func (s extractionSnapshot) link(l sourceLocation) string {
-	u := url.URL{Scheme: "https", Host: "github.com", Path: "/" + s.Repository + "/blob/" + s.Commit + "/" + l.Source}
+	base := cmp.Or(s.RepositoryURL, "https://github.com/"+s.Repository)
+	route, separator := "/blob/", "-L"
+	if s.Provider == "gitlab" {
+		route, separator = "/-/blob/", "-"
+	}
+	u := url.URL{Path: route + s.Commit + "/" + l.Source}
 	if l.Lines != nil {
-		// GitHub needs the source view to highlight lines in Markdown.
+		// Use the source view to highlight lines in Markdown.
 		switch strings.ToLower(path.Ext(l.Source)) {
 		case ".md", ".markdown":
 			u.RawQuery = "plain=1"
 		}
 		u.Fragment = fmt.Sprintf("L%d", l.Lines.Start)
 		if l.Lines.End != l.Lines.Start {
-			u.Fragment += fmt.Sprintf("-L%d", l.Lines.End)
+			u.Fragment += separator + strconv.Itoa(l.Lines.End)
 		}
 	}
-	return u.String()
+	return base + u.String()
 }
 
 // Compare IDs as supplied. A different tip says nothing about ancestry.
@@ -116,13 +160,16 @@ func (m *extractionEvidence) pinLocations() error {
 }
 
 func snapshotSchema() map[string]any {
-	s := objectSchema([]interface{}{"github_repository", "commit", "as_of"}, map[string]any{
+	s := objectSchema([]interface{}{"commit", "as_of"}, map[string]any{
+		"provider":          enumSchema([]any{"github", "gitlab"}, "Source hosting provider."),
+		"repository_url":    patternStringSchema(repositoryURLPattern, "HTTPS project URL without a .git suffix."),
 		"github_repository": patternStringSchema(githubRepositoryPattern, "GitHub owner/repository."),
-		"commit":            patternStringSchema(githubRevisionPattern, "Revision used for all generated links."),
+		"commit":            patternStringSchema(snapshotRevisionPattern, "Revision used for all generated links."),
 		"as_of":             map[string]any{"type": "string", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
 		"branch":            stringSchema("Observed branch name."),
-		"branch_head":       patternStringSchema(githubRevisionPattern, "Branch head observed on the stated date."),
+		"branch_head":       patternStringSchema(snapshotRevisionPattern, "Branch head observed on the stated date."),
 	})
-	s["dependentRequired"] = map[string]any{"branch": []string{"branch_head"}, "branch_head": []string{"branch"}}
+	s["oneOf"] = []any{map[string]any{"required": []string{"github_repository"}}, map[string]any{"required": []string{"provider", "repository_url"}}}
+	s["dependentRequired"] = map[string]any{"provider": []string{"repository_url"}, "repository_url": []string{"provider"}, "branch": []string{"branch_head"}, "branch_head": []string{"branch"}}
 	return s
 }
