@@ -6,6 +6,8 @@
 // respects SQL statement boundaries. Use AnalyzeTransaction to model DML
 // followed by buffered mutations. Keep observations and row facts separate
 // from the baseline estimate. Unknown upper bounds remain nil.
+// Use [Analyzer.UpdateBudgets] to compare individual and combined column
+// updates without supplying row values.
 package mutationcount
 
 import (

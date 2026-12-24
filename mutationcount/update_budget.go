@@ -63,7 +63,8 @@ type UpdateCost struct {
 }
 
 // UpdateCapacity divides the mutation limit by each endpoint of PerRow,
-// rounding down. Unknown or overflowing costs give no capacity guarantee.
+// rounding down. RowsAtLowerCost is an optimistic ceiling. RowsAtUpperCost
+// fits the mutation budget under this model, and is nil if unbounded.
 // Neither number checks commit size, deadlines or contention.
 type UpdateCapacity struct {
 	PerRow          Interval `json:"per_row" yaml:"per_row"`
@@ -121,13 +122,13 @@ func (a *Analyzer) UpdateBudgets(table string, columns []string, limit int64) (U
 		case mutationContainsFold(out.PrimaryKey, col.Name):
 			reason = "primary_key"
 		case t.Identity[k]:
-			reason = "identity"
+			reason = "identity_not_modeled"
 		case t.Expressions[k] != "":
 			reason = "generated"
 		}
 		if reason != "" {
 			if requested[k] {
-				return UpdateBudgetReport{}, fmt.Errorf("cannot update %s.%s (%s)", out.Table, col.Name, reason)
+				return UpdateBudgetReport{}, fmt.Errorf("update budget unavailable for %s.%s (%s)", out.Table, col.Name, reason)
 			}
 			out.Excluded = append(out.Excluded, ExcludedUpdateColumn{Column: col.Name, Reason: reason})
 			continue
@@ -214,9 +215,9 @@ func (s *mutationCountSchemaModel) updateBudget(t *mutationCountTableModel, colu
 	}
 	slices.Sort(b.Uncertainties)
 	b.Uncertainties = slices.Compact(b.Uncertainties)
-	cost := updateCapacity(mutationAdd(b.Base, effects), limit)
-	b.DML.UpdateCapacity = cost
-	b.Mutation.UpdateCapacity = cost
+	// Allocate independent bounds so editing one channel cannot change the other.
+	b.DML.UpdateCapacity = updateCapacity(mutationAdd(b.Base, effects), limit)
+	b.Mutation.UpdateCapacity = updateCapacity(mutationAdd(b.Base, effects), limit)
 	// A potentially changed generated PK invalidates the existing-key scenario.
 	keyInputChanged := slices.ContainsFunc(pk, func(name string) bool { return touched[strings.ToLower(name)] })
 	if len(b.StoredGenerated) > 0 && len(b.OnUpdate) == 0 && effects.Upper != nil && !keyInputChanged {

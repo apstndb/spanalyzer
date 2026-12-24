@@ -180,3 +180,36 @@ ALTER TABLE Items ADD CONSTRAINT Link FOREIGN KEY (Pid) REFERENCES Parents(Id);`
 	assertMutationInterval(t, b.DML.IfStoredWritten.PerRow, 7, mutationTestInt(15))
 	assertMutationInterval(t, b.Mutation.IfStoredWritten.PerRow, 8, mutationTestInt(16))
 }
+
+func TestUpdateBudgetIndependentChannels(t *testing.T) {
+	b := updateOne(t, mutationTestAnalyzer(t, mutationTestDDL), "Events", "Active")
+	*b.Mutation.PerRow.Upper = 0
+	*b.Mutation.RowsAtLowerCost = 0
+	*b.Mutation.RowsAtUpperCost = 0
+	if *b.DML.PerRow.Upper != 6 || *b.DML.RowsAtLowerCost != 26666 || *b.DML.RowsAtUpperCost != 13333 {
+		t.Fatal("coupled DML and Mutation API estimates")
+	}
+}
+
+func TestUpdateBudgetLimits(t *testing.T) {
+	for _, c := range []struct{ ddl, reason string }{
+		{`CREATE TABLE T(Id INT64 AS (V+1) STORED, V INT64 NOT NULL) PRIMARY KEY(Id);`, "generated_update_dependency_not_evaluated"},
+		{`CREATE TABLE T(Id INT64 NOT NULL,V STRING(MAX),Tokens TOKENLIST AS (TOKENIZE_FULLTEXT(V)) HIDDEN) PRIMARY KEY(Id);
+CREATE SEARCH INDEX SearchTitle ON T(Tokens);`, "search_index_accounting"},
+		{`CREATE TABLE P(A INT64 NOT NULL,B INT64 NOT NULL,C INT64 NOT NULL) PRIMARY KEY(A,B,C);
+CREATE TABLE T(X INT64 NOT NULL,Y INT64 NOT NULL,Z INT64 NOT NULL,V INT64,
+ FOREIGN KEY (X,Y,Z) REFERENCES P(B,C,A)) PRIMARY KEY(Y,Z,X);`, "cyclic_pk_permutation"},
+	} {
+		b := updateOne(t, mutationTestAnalyzer(t, c.ddl), "T", "V")
+		if b.DML.PerRow.Upper != nil || b.DML.IfStoredWritten != nil || b.Mutation.IfStoredWritten != nil || !slices.Contains(b.Uncertainties, c.reason) {
+			t.Fatalf("expected %s: %+v", c.reason, b)
+		}
+	}
+	a := mutationTestAnalyzer(t, `CREATE TABLE T(Id INT64 NOT NULL, V INT64) PRIMARY KEY(Id);
+CREATE INDEX ByV ON T(V) WHERE V IS NOT NULL;`)
+	b := updateOne(t, a, "T", "V")
+	assertMutationInterval(t, b.Mutation.PerRow, 2, mutationTestInt(4))
+	if !slices.Contains(b.Uncertainties, "index_predicate_not_evaluated:ByV") {
+		t.Fatal(b)
+	}
+}
