@@ -52,7 +52,7 @@ func TestObserveSQLMaskModes(t *testing.T) {
 				return next(observeTestRow(t, "GOOGLE_STANDARD_SQL", observationTime))
 			case strings.Contains(stmt.SQL, "QUERY_STATS_TOP"):
 				for _, sample := range samples {
-					if err := next(observeTestRow(t, observationTime, int64(99), sample.sql, sample.truncated, false, int64(5), 0.02, 0.03, 1.0, 0.0, []int64{9}, []string{"analyze_7"})); err != nil {
+					if err := next(observeTestRow(t, observationTime, int64(99), []byte(sample.sql), sample.truncated, false, int64(5), 0.02, 0.03, 1.0, 0.0, []int64{9}, []string{"analyze_7"})); err != nil {
 						return err
 					}
 				}

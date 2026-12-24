@@ -1174,9 +1174,12 @@ rank by estimated total CPU and profiles by latency. `--limit` applies to each
   A request tag can group distinct SQL under one fingerprint. Check `tagged`
   before associating samples with statistics.
 - `partial` flags incomplete text or an omitted payload. Stats omit `sql` for
-  missing or oversized text. Check `sql.incomplete` and `omitted` even under
-  `limited`. Caps are 64 KiB per SQL text, 1 MiB per profile, 10,000 index
-  columns and about 8 MiB of rows per section.
+  missing or oversized text. When a truncated `TEXT` sample splits a UTF-8
+  character at the end, `capture` trims only that incomplete trailing
+  sequence, masks the valid prefix, and leaves `sql.incomplete` true while
+  rejecting other invalid UTF-8 as `?`. Check `sql.incomplete` and `omitted`
+  even under `limited`. Caps are 64 KiB per SQL text, 1 MiB per profile,
+  10,000 index columns and about 8 MiB of rows per section.
 - `limited` means a row or section byte cap cut the result short. The newest
   bucket alone can fill the limit and leave older buckets unseen.
   `denied` or `error` discards that section's rows and exits 1 while preserving

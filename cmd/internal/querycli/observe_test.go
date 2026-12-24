@@ -161,7 +161,10 @@ func TestObserveFixedCapture(t *testing.T) {
 		}
 		switch {
 		case strings.Contains(q.SQL, "QUERY_STATS_TOP_10MINUTE "):
-			return next(observeTestRow(t, end, fp, "SELECT 'Canary9824", true, true, int64(5), 0.02, 0.03, 1.0, 0.0, []int64{9}, []string{"analyze_7"}))
+			if !strings.Contains(q.SQL, "CAST(TEXT AS BYTES)") || q.Params["maxBytes"] != int64(maxTextBytes) {
+				t.Fatal("query stats must fetch bounded bytes before gRPC can decode TEXT as a string")
+			}
+			return next(observeTestRow(t, end, fp, []byte("SELECT 'Canary9824"), true, true, int64(5), 0.02, 0.03, 1.0, 0.0, []int64{9}, []string{"analyze_7"}))
 		case strings.Contains(q.SQL, "QUERY_PROFILES_TOP_10MINUTE "):
 			for _, body := range []string{observedProfileFixture, observedProfileFixture, "Canary9824"} {
 				if err := next(observeTestRow(t, end, fp, 0.1, body)); err != nil {
@@ -267,11 +270,70 @@ func TestObservePayloadBounds(t *testing.T) {
 
 func TestObserveTruncatedAtCompleteToken(t *testing.T) {
 	// A server cut just after a complete token cannot be detected by lexing.
-	for _, text := range []spanner.NullString{{StringVal: "SELECT TenantId", Valid: true}, {}} {
+	for _, text := range [][]byte{[]byte("SELECT TenantId"), nil} {
 		row := observeTestRow(t, observationTime, int64(17), text, true, false, int64(1), 0.0, 1.0, 0.0, 0.0, []int64{9}, []string{"analyze_1"})
 		got, partial, err := sqlMask("").statRow(row)
-		if err != nil || !partial || !got.Truncated || (text.Valid && (got.SQL == nil || !got.SQL.Incomplete)) || !text.Valid && got.SQL != nil {
+		if err != nil || !partial || !got.Truncated || (text != nil && (got.SQL == nil || !got.SQL.Incomplete)) || text == nil && got.SQL != nil {
 			t.Fatalf("truncation lost: %+v %v", got, err)
+		}
+	}
+}
+
+func TestObserveCaptureSplitUTF8(t *testing.T) {
+	// QUERY_STATS_TOP can cut a quoted name in the middle of a UTF-8
+	// character. Exercise every interior byte at the 64 KiB client limit.
+	const prefix = "SELECT `Kept`, 'Canary9824', `Canary9824"
+	for _, char := range []string{"é", "列", "𠮷"} {
+		for cut := 1; cut < len(char); cut++ {
+			sql := strings.Repeat(" ", maxTextBytes-len(prefix)-cut) + prefix + char + "`"
+			raw := []byte(sql[:maxTextBytes])
+			for _, mode := range []sqlMask{"", structuralMask} {
+				reader := func(_ context.Context, stmt spanner.Statement, next func(*spanner.Row) error) error {
+					if !strings.Contains(stmt.SQL, "QUERY_STATS_TOP") {
+						return nil
+					}
+					for i, payload := range [][]byte{[]byte("SELECT 1"), raw, []byte("SELECT `列`")} {
+						if err := next(observeTestRow(t, observationTime, int64(i), payload, i == 1, false, int64(1), 0.0, 1.0, 0.0, 0.0, []int64{9}, []string{"analyze_1"})); err != nil {
+							return err
+						}
+					}
+					return nil
+				}
+				got, err := captureObservation(t.Context(), observeOptions{mask: mode, interval: "MINUTE", limit: 3}, observationTime, reader)
+				if err != nil || got.failed() || got.Stats.Status != "partial" || len(got.Stats.Rows) != 3 {
+					t.Fatalf("%q cut %d, %q: status %q, rows %d, error %v", char, cut, mode, got.Stats.Status, len(got.Stats.Rows), err)
+				}
+				for i, text := range []string{"SELECT ?", "SELECT `Kept`, ?, ?", "SELECT `列`"} {
+					row := got.Stats.Rows[i]
+					want := maskedText{Mode: mode, Text: text, Incomplete: i == 1}
+					if row.Fingerprint != int64(i) || row.Truncated != (i == 1) || row.SQL == nil || *row.SQL != want {
+						t.Errorf("%q cut %d, %q, row %d: got %+v, want %+v", char, cut, mode, i, row.SQL, want)
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestObserveStatsUTF8Guards(t *testing.T) {
+	for _, tc := range []struct {
+		sql       string
+		truncated bool
+		want      string
+	}{
+		{"SELECT `Kept`, `Bad\xe5", false, "?"},
+		{"SELECT `Kept`, \xff", true, "?"},
+		{"SELECT `Kept`, \x80", true, "?"},
+		{"SELECT `Kept`, \xe0\x80", true, "?"},
+		{"SELECT `Kept`, \xff, \xe5", true, "?"},
+		{"SELECT `Kept`, 'Canary9824\xf0\x90", true, "SELECT `Kept`, ?"},
+		{"SELECT `Kept`, Canary9824\xc3", true, "SELECT `Kept`, ?"},
+		{"SELECT `Kept`, `列` ", true, "SELECT `Kept`, `列`"},
+	} {
+		row := observeTestRow(t, observationTime, int64(17), []byte(tc.sql), tc.truncated, false, int64(1), 0.0, 1.0, 0.0, 0.0, []int64{9}, []string{"analyze_1"})
+		got, partial, err := sqlMask("").statRow(row)
+		if err != nil || !partial || got.Truncated != tc.truncated || got.SQL == nil || !got.SQL.Incomplete || got.SQL.Text != tc.want {
+			t.Errorf("%q, truncated=%v: got %+v, partial=%v, err=%v", tc.sql, tc.truncated, got.SQL, partial, err)
 		}
 	}
 }
