@@ -119,6 +119,17 @@ identity), optional `variant_label`, and one-based `query_number` or
 `write_number`. Failed targets set `workload.complete=false`, preserve good rows,
 and exit nonzero.
 
+### Index key advisories
+
+`spanalyzer schema inspect --suggest-indexes` adds an optional `advisories` list to each entry in `tables[].index_design.candidates[]`, including candidates that match existing declared indexes (`matching_indexes`). Each advisory reports `code`, the ordered `columns` that triggered it, and a `message`. Advisories inspect explicit physical key columns only. They do not change `create_index_sql`, key ordering, candidate ranking, or enforcement.
+
+- `low_cardinality_key`: The sole explicit physical key column is `BOOL`, `STRING(1)`, or a `STRING`/`INT64` column whose name (ignoring case and underscores) is `flag`, ends with `flag`, or matches `flag` followed by one ASCII letter (such as `FlagA`).
+- `soft_delete_time`: A leading `TIMESTAMP` column named `deleted_at` or `DeletedAt` (ignoring case and underscores). Active rows can cluster on `NULL`, timestamped updates can concentrate writes, and value changes may remove old index entries. Logical deletes are not storage tombstone measurements.
+- `commit_timestamp_leading`: A leading `TIMESTAMP` column declared with `allow_commit_timestamp=true` in either sort direction. The option alone does not prove monotonic writes.
+- `flag_time_prefix`: One or more possible low-cardinality key columns followed immediately by a `TIMESTAMP` column.
+
+Use these advisories to review value skew, write concentration, and actual query frequency against real data. For a sparse hot query, you can consider a nullable generated `BOOL AS (IF(<fixed condition>, TRUE, NULL)) STORED` column with a `NULL_FILTERED` index, provided you apply a matching query rewrite, verify null handling for every key column (`FALSE` remains indexed, whereas a `NULL` `DeletedAt` on a `NULL_FILTERED` index keyed on `DeletedAt` would exclude those rows), and validate read and write costs. The analyzer does not check predicate equivalence, emit generated-column rewrites as DDL, or make production performance claims.
+
 ## Queries and proto bundles
 
 ```sh

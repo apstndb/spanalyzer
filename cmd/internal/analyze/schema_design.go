@@ -27,6 +27,7 @@ type queryDesign struct {
 }
 
 type indexCandidate struct {
+	Advisories              []indexAdvisory  `json:"advisories,omitempty"`
 	Keys                    []keyInfo        `json:"keys"`
 	Implicit                []keyInfo        `json:"implicit"`
 	Queries                 []int            `json:"queries"`
@@ -263,6 +264,7 @@ func (r *indexDesignReport) finish(s schema.Snapshot, t schema.Table) {
 	next := 1
 	for i := range r.Candidates {
 		c := &r.Candidates[i]
+		c.Advisories = c.advisories(t)
 		for _, col := range t.Columns {
 			if len(c.StoringCandidateQueries[col.Name]) > 0 {
 				c.StoringCandidates = append(c.StoringCandidates, col.Name)

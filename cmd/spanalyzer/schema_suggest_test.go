@@ -17,6 +17,10 @@ type designKey struct {
 	Desc       bool
 }
 type designCandidate struct {
+	Advisories []struct {
+		Code, Message string
+		Columns       []string
+	}
 	Keys, Implicit []designKey
 	Queries        []int
 	Stored         []string         `json:"storing_candidates"`
@@ -478,5 +482,68 @@ func TestSchemaSuggestIndexesConstructedBounds(t *testing.T) {
 			len(r.Candidates) != 1 || !reflect.DeepEqual(r.Candidates[0].Queries, []int{2}) {
 			t.Errorf("%s: unexpected proposals: %+v", tc.typ, r)
 		}
+	}
+}
+
+func TestSchemaSuggestIndexAdvisories(t *testing.T) {
+	const ddlSQL = `CREATE TABLE People (
+        Id INT64 NOT NULL,
+        TenantId INT64 NOT NULL,
+        active BOOL,
+        FlagA STRING(12),
+        status_flag INT64,
+        Done STRING(1),
+        deleted_at TIMESTAMP OPTIONS (allow_commit_timestamp=true),
+        CreatedAt TIMESTAMP NOT NULL OPTIONS (allow_commit_timestamp=true),
+        EventAt TIMESTAMP,
+        Email STRING(128),
+        Label STRING(40)
+    ) PRIMARY KEY (Id);`
+	for _, tc := range []struct {
+		clause        string
+		want, columns []string
+	}{
+		{"WHERE active = TRUE", []string{"low_cardinality_key"}, []string{"active"}},
+		{"WHERE FlagA = 'on'", []string{"low_cardinality_key"}, []string{"FlagA"}},
+		{"WHERE status_flag = 1", []string{"low_cardinality_key"}, []string{"status_flag"}},
+		{"WHERE Done = '0' ORDER BY Id", []string{"low_cardinality_key"}, []string{"Done"}},
+		{"WHERE deleted_at IS NULL", []string{"soft_delete_time", "commit_timestamp_leading"}, []string{"deleted_at"}},
+		{"ORDER BY CreatedAt DESC LIMIT 1", []string{"commit_timestamp_leading"}, []string{"CreatedAt"}},
+		{"WHERE active = TRUE AND Done = '0' ORDER BY CreatedAt DESC", []string{"flag_time_prefix"}, []string{"active", "Done", "CreatedAt"}},
+		{"WHERE TenantId = 2 ORDER BY CreatedAt DESC", nil, nil},
+		{"WHERE TenantId = 2 ORDER BY deleted_at", nil, nil},
+		{"ORDER BY EventAt", nil, nil},
+		{"WHERE LOWER(Email)='a' ORDER BY CreatedAt DESC", nil, nil},
+		{"WHERE active = FALSE ORDER BY Label, CreatedAt", nil, nil},
+	} {
+		t.Run(tc.clause, func(t *testing.T) {
+			r := runDesign(t, ddlSQL, "SELECT Label FROM People "+tc.clause, false)
+			if len(r.Candidates) != 1 || r.Candidates[0].SQL == "" {
+				t.Fatalf("missing draft: %+v", r)
+			}
+			var codes []string
+			for _, a := range r.Candidates[0].Advisories {
+				codes = append(codes, a.Code)
+				if !reflect.DeepEqual(a.Columns, tc.columns) || a.Message == "" {
+					t.Errorf("unexpected advisory %+v", a)
+				}
+			}
+			if !reflect.DeepEqual(codes, tc.want) {
+				t.Errorf("advisories = %v, want %v", codes, tc.want)
+			}
+		})
+	}
+}
+
+func TestSchemaSuggestIndexMatchedAdvisories(t *testing.T) {
+	const ddlSQL = `CREATE TABLE People (Id INT64 NOT NULL, DeletedAt TIMESTAMP, Label STRING(64)) PRIMARY KEY (Id);
+    CREATE INDEX ByDeletedAt ON People (DeletedAt);`
+	r := runDesign(t, ddlSQL, "SELECT Label FROM People WHERE DeletedAt IS NULL; SELECT Id FROM People WHERE DeletedAt IS NULL;", true)
+	if len(r.Candidates) != 1 {
+		t.Fatalf("candidates: %+v", r)
+	}
+	c := r.Candidates[0]
+	if len(c.Advisories) != 1 || c.Advisories[0].Code != "soft_delete_time" || c.SQL != "" || !reflect.DeepEqual(c.Existing, []string{"ByDeletedAt"}) || !reflect.DeepEqual(c.Queries, []int{1, 2}) || !reflect.DeepEqual(c.Stored, []string{"Label"}) {
+		t.Fatalf("expected one shared advisory with unchanged match and coverage: %+v", c)
 	}
 }
