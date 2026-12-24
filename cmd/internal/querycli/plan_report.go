@@ -709,6 +709,11 @@ func buildPlanReportWithAnalyzer(ctx context.Context, config querygen.QueryCodeg
 		}
 	}()
 
+	for _, d := range ordinalDiagnostics(config, plan) {
+		if !d.Suppressed {
+			report.Warnings = append(report.Warnings, planReportDiagnostic{ID: d.ID, Message: fmt.Sprintf("query %s: %s %s", d.Name, d.Message, d.Remediation)})
+		}
+	}
 	targets := 0
 	for _, query := range querygen.ExpandPlanReportQueries(plan.Queries) {
 		reportQuery, params := initialReportQuery(query, planReportConfigQuery(configQueries, query))
