@@ -341,17 +341,7 @@ func estimateMutationCount(s *mutationCountSchemaModel, op mutationCountOperatio
 				}
 				write := indexWrite{table: t, old: old, after: after, touched: touched, replace: op.Kind == "replace"}
 				for _, i := range s.Indexes[strings.ToLower(op.Table)] {
-					effect := write.cost(i, present, strategy, s.DeclaredIndexUnique)
-					if present && (op.Kind == "update" || op.Kind == "upsert") {
-						for _, col := range i.Stored {
-							key := strings.ToLower(col)
-							if touched[key] && !mutationContainsFold(op.Columns, key) && (t.Expressions[key] != "" || t.OnUpdate[key]) {
-								// Automatic STORING maintenance is not calibrated to
-								// the explicit same-value stored-cell write rule.
-								effect.Lower = 0
-							}
-						}
-					}
+					effect := write.effect(i, present, strategy, s.DeclaredIndexUnique, op)
 					q = mutationAdd(q, effect)
 					if branch == 0 {
 						perIndex[i.Name] = effect
@@ -388,7 +378,7 @@ func estimateMutationCount(s *mutationCountSchemaModel, op mutationCountOperatio
 				r.Reasons = append(r.Reasons, "row_existence_or_old_index_values")
 			}
 			if perRow.Upper != nil && *perRow.Upper > 0 && strategy == "bounds" {
-				n := int64(80000) / *perRow.Upper
+				n := MaxMutationsPerCommit / *perRow.Upper
 				r.MutationLimitedBatchRows = &n
 			}
 			if op.Kind == "replace" && len(s.cascadeDescendants(op.Table)) > 0 {
@@ -444,9 +434,9 @@ func classifyMutationCount(r *Estimate) {
 		r.LimitVerdict = "comparison_only"
 		return
 	}
-	if r.Count.Lower > 80000 {
+	if r.Count.Lower > MaxMutationsPerCommit {
 		r.LimitVerdict = "model_exceeds_mutation_limit"
-	} else if r.Count.Upper != nil && *r.Count.Upper <= 80000 {
+	} else if r.Count.Upper != nil && *r.Count.Upper <= MaxMutationsPerCommit {
 		r.LimitVerdict = "within_model_mutation_limit_only"
 	}
 }
@@ -564,6 +554,21 @@ type indexWrite struct {
 	old, after map[string]interface{}
 	touched    map[string]bool
 	replace    bool
+}
+
+func (w indexWrite) effect(i Index, present bool, strategy string, declarations map[string]bool, op mutationCountOperation) Interval {
+	effect := w.cost(i, present, strategy, declarations)
+	if present && (op.Kind == "update" || op.Kind == "upsert") {
+		for _, col := range i.Stored {
+			key := strings.ToLower(col)
+			if w.touched[key] && !mutationContainsFold(op.Columns, key) && (w.table.Expressions[key] != "" || w.table.OnUpdate[key]) {
+				// Automatic STORING maintenance is not calibrated to
+				// the explicit same-value stored-cell write rule.
+				effect.Lower = 0
+			}
+		}
+	}
+	return effect
 }
 
 func (w indexWrite) cost(i Index, present bool, strategy string, declarations map[string]bool) Interval {

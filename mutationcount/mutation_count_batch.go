@@ -176,9 +176,9 @@ func analyzeMutationCount(s *mutationCountSchemaModel, ops []mutationCountOperat
 			r := Estimate{Strategy: strategy, Count: statements[id]}
 			classifyMutationCount(&r)
 			a.Statements = append(a.Statements, Statement{Ordinal: id, Count: r.Count, Verdict: r.LimitVerdict})
-			if r.Count.Lower > 80000 {
+			if r.Count.Lower > MaxMutationsPerCommit {
 				a.LimitVerdict = "model_exceeds_dml_statement_limit"
-			} else if (r.Count.Upper == nil || *r.Count.Upper > 80000) && a.LimitVerdict != "model_exceeds_dml_statement_limit" {
+			} else if (r.Count.Upper == nil || *r.Count.Upper > MaxMutationsPerCommit) && a.LimitVerdict != "model_exceeds_dml_statement_limit" {
 				a.LimitVerdict = "indeterminate"
 			}
 		}
