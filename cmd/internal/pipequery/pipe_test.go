@@ -5,6 +5,10 @@ import "testing"
 func TestParse(t *testing.T) {
 	for _, sql := range []string{
 		"FROM X |> ORDER BY k",
+		"FROM X |> AS x |> SET k = x.k + 1",
+		"FROM X |> AGGREGATE COUNT(*) AS n",
+		"FROM X |> SELECT k |> DISTINCT",
+		"FROM X |> WHERE k = 1 |> LIMIT 1",
 		"FROM X |> LEFT JOIN Y USING (k)",
 		"FROM X |> UNION ALL (FROM Y)",
 		"FROM X |> EXTEND x+1 AS y",
@@ -21,6 +25,7 @@ func TestParse(t *testing.T) {
 	}
 	for _, sql := range []string{
 		"SELECT 1", "SELECT '|>'", "SELECT 1 /* |> ORDER BY 1 */",
+		"FROM T |> ORDER BY k FOR UPDATE", "FROM T |> ORDER BY k |> DROP k",
 		"FROM T |> INSERT INTO T", "FROM T |> CREATE TABLE X",
 		"FROM T |> EXPORT DATA OPTIONS(uri='test')", "FROM T |> TEE (|> INSERT INTO T)",
 		"FROM T |> FORK (|> INSERT INTO T), (|> SELECT *)",

@@ -162,6 +162,7 @@ func TestExtractionSnapshotProvider(t *testing.T) {
 	for _, tc := range []struct{ provider, project, route, lines string }{
 		{"gitlab", "https://git.example:8443/org/group/project", "/-/blob/", "#L3-8"},
 		{"github", "https://git.example/owner/project", "/blob/", "#L3-L8"},
+		{"github", "https://git.example/owner/.github", "/blob/", "#L3-L8"},
 	} {
 		fields := fmt.Sprintf(`"provider":%q,"repository_url":%q`, tc.provider, tc.project)
 		root := tc.project + tc.route + sampleRevision + "/"
@@ -204,7 +205,7 @@ func TestExtractionSnapshotProviderRejected(t *testing.T) {
 	const legacy = `"github_repository":"example/sql-workload"`
 	const base = `"repository_url":"https://code.example/team/project"`
 	invalid := []string{base, `"provider":"gitlab"`, legacy + "," + base, legacy + `,"provider":"gitlab",` + base, `"provider":null,` + base, `"provider":"other",` + base, `"provider":"gitlab","repository_url":null`, `"provider":"github","repository_url":"https://git.example/team/sub/project"`}
-	for _, bad := range []string{"http://host/a/b", "//host/a/b", "https://token@host/a/b", "https://host:/a/b", "https://host:65536/a/b", "https://host:0/a/b", "https://h../a/b", "https://host/a//b", "https://host/a/-/blob/b", "https://host/a/b/", "https://host/a/../b", "https://host/%2e%2e/b", "https://host/a/b?", "https://host/a/b#", "https://host/a/b.git", "https://host/a/b>", "https://host/a", "https://host/a\\b/c"} {
+	for _, bad := range []string{"http://host/a/b", "//host/a/b", "https://token@host/a/b", "https://host:/a/b", "https://host:65536/a/b", "https://host:0/a/b", "https://h../a/b", "https://host/a//b", "https://host/a/-/blob/b", "https://host/a/b/", "https://host/a/../b", "https://host/a/./b", "https://host/a/.", "https://host/a/..", "https://host/%2e%2e/b", "https://host/a/b?", "https://host/a/b#", "https://host/a/b.git", "https://host/a/b>", "https://host/a", "https://host/a\\b/c"} {
 		invalid = append(invalid, fmt.Sprintf(`"provider":"gitlab","repository_url":%q`, bad))
 	}
 	for _, fields := range invalid {

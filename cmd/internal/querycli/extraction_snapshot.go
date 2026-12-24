@@ -29,7 +29,7 @@ const (
 	// Restrict the authority and each namespace component. In particular
 	// credentials, percent escapes and GitLab's /-/ route cannot be supplied.
 	hostLabel               = "[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
-	projectSegment          = "[A-Za-z0-9_][A-Za-z0-9._-]*"
+	projectSegment          = "(?:[A-Za-z0-9_]|[.]+[A-Za-z0-9_-])[A-Za-z0-9._-]*"
 	repositoryURLPattern    = "^https://" + hostLabel + "(?:[.]" + hostLabel + ")*(?::[0-9]{1,5})?/" + projectSegment + "(?:/" + projectSegment + ")+$"
 	githubRepositoryPattern = "^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$"
 )
