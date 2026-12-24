@@ -71,3 +71,19 @@ func TestOperatorCountsAbsentVersusZero(t *testing.T) {
 		t.Fatal("expected observed zeros")
 	}
 }
+
+func TestOperatorCountsKeepUnfamiliarWrappersSeparate(t *testing.T) {
+	plan := &spannerpb.QueryPlan{}
+	for _, name := range []string{
+		"Distributed Anti-Semi Apply", "Future Hash Join", "Future Hash Aggregate", "Recursive Spool Scan",
+		"Push Broadcast Hash Join", "Hash Join", "Distributed Cross Apply", " Cross   APPLY ",
+	} {
+		plan.PlanNodes = append(plan.PlanNodes, &spannerpb.PlanNode{Kind: spannerpb.PlanNode_RELATIONAL, DisplayName: name})
+	}
+	plan.PlanNodes[0].ShortRepresentation = &spannerpb.PlanNode_ShortRepresentation{Description: "Hash Aggregate"}
+	got := countOperators(plan)
+	if got == nil || len(got.ByDisplayName) != 8 || got.HashJoin != 1 || got.ApplyJoin != 1 ||
+		got.HashAggregate != 0 || got.SpoolScan != 0 || got.ByDisplayName["Distributed Anti-Semi Apply"] != 1 {
+		t.Fatalf("wrapper names leaked into physical counters: %+v", got)
+	}
+}

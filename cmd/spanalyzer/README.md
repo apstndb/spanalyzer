@@ -661,15 +661,18 @@ field is absent.
 `operator_counts.by_display_name` counts each physical `RELATIONAL` node
 once under its exact display name. The numbers stay the same if an operator
 runs repeatedly. The following counters report zero for an absent operator in
-a measured plan.
+an observed relational plan.
 
 - `hash_aggregate` and `stream_aggregate` use `iterator_type` on `Aggregate`.
   An untyped `Aggregate` appears only in `by_display_name`.
 - `spool_build` and `spool_scan` count spool producers and consumers.
+  Look up `Recursive Spool Scan` separately in `by_display_name`.
 - `sort`, `minor_sort`, `sort_limit` and `minor_sort_limit` are separate.
 - `hash_join` and `apply_join` count physical joins. The latter covers local
   `Apply Join`, `Cross Apply` and `Outer Apply` nodes. Distributed, semi and
   anti wrappers keep separate entries in `by_display_name`.
+  A `Hash Join` under `Push Broadcast Hash Join` and a `Cross Apply` under
+  `Distributed Cross Apply` each contribute one local node.
 
 The normalized `operator_family_counts` used in contracts has its own grouping
 rules. Use the physical counts to inspect shape and the PROFILE counters to

@@ -34,41 +34,37 @@ func countOperators(plan *spannerpb.QueryPlan) *operatorCounts {
 			counts = &operatorCounts{ByDisplayName: make(map[string]int)}
 		}
 		counts.ByDisplayName[n.GetDisplayName()]++
-		// Use the same metadata rules as plan-report, but without suppressing
-		// internal physical nodes under distributed joins.
-		switch planReportOperatorFamily(n) {
-		case "hash_aggregate":
-			counts.HashAggregate++
-		case "stream_aggregate":
-			counts.StreamAggregate++
-		case "hash_join":
-			counts.HashJoin++
-		case "apply_join":
-			counts.ApplyJoin++
-		case "spool_build":
-			counts.SpoolBuild++
-		case "spool_scan":
-			counts.SpoolScan++
-		default:
-			name := strings.ToLower(strings.Join(strings.Fields(n.GetDisplayName()), " "))
-			switch name {
-			case "hash aggregate":
+		// Match exact names here. The broader contract classifier infers
+		// families from substrings, including new distributed wrappers.
+		name := strings.ToLower(strings.Join(strings.Fields(n.GetDisplayName()), " "))
+		switch name {
+		case "aggregate":
+			switch planReportOperatorMetadataString(n, "iterator_type") {
+			case "hash":
 				counts.HashAggregate++
-			case "stream aggregate":
+			case "stream":
 				counts.StreamAggregate++
-			case "spool build":
-				counts.SpoolBuild++
-			case "spool scan":
-				counts.SpoolScan++
-			case "sort", "local sort", "global sort":
-				counts.Sort++
-			case "minor sort", "local minor sort", "global minor sort":
-				counts.MinorSort++
-			case "sort limit", "local sort limit", "global sort limit":
-				counts.SortLimit++
-			case "minor sort limit", "local minor sort limit", "global minor sort limit":
-				counts.MinorSortLimit++
 			}
+		case "hash aggregate":
+			counts.HashAggregate++
+		case "stream aggregate":
+			counts.StreamAggregate++
+		case "hash join":
+			counts.HashJoin++
+		case "apply join", "cross apply", "outer apply":
+			counts.ApplyJoin++
+		case "spoolbuild", "spool build":
+			counts.SpoolBuild++
+		case "spoolscan", "spool scan":
+			counts.SpoolScan++
+		case "sort", "local sort", "global sort":
+			counts.Sort++
+		case "minor sort", "local minor sort", "global minor sort":
+			counts.MinorSort++
+		case "sort limit", "local sort limit", "global sort limit":
+			counts.SortLimit++
+		case "minor sort limit", "local minor sort limit", "global minor sort limit":
+			counts.MinorSortLimit++
 		}
 	}
 	return counts
