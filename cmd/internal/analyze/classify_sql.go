@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/apstndb/spanalyzer/cmd/internal/pipequery"
 	"github.com/apstndb/spanalyzer/internal/sqlinspect"
 	"github.com/cloudspannerecosystem/memefish"
 	"github.com/cloudspannerecosystem/memefish/ast"
@@ -84,15 +85,15 @@ func classifySQLStatements(path, src string) ([]sqlFileStatement, error) {
 	if err != nil {
 		return nil, err
 	}
-	nodes, err := parseSQLFile(file, statements)
+	kinds, err := parseSQLFile(file, statements)
 	if err != nil {
 		return nil, err
 	}
-	if len(statements) != len(nodes) {
-		return nil, fmt.Errorf("%s: parsed %d statements but found %d token spans", path, len(nodes), len(statements))
+	if len(statements) != len(kinds) {
+		return nil, fmt.Errorf("%s: parsed %d statements but found %d token spans", path, len(kinds), len(statements))
 	}
-	for i, node := range nodes {
-		statements[i].Kind = sqlStatementKind(node)
+	for i, kind := range kinds {
+		statements[i].Kind = kind
 	}
 	return statements, nil
 }
@@ -135,19 +136,28 @@ func splitSQLStatements(file *token.File) ([]sqlFileStatement, error) {
 
 // parseSQLFile takes only the statement kinds from the ASTs. Offset reporting
 // and SQL extraction always use the original file's token spans.
-func parseSQLFile(file *token.File, statements []sqlFileStatement) ([]ast.Statement, error) {
+func parseSQLFile(file *token.File, statements []sqlFileStatement) ([]string, error) {
 	nodes, original := memefish.ParseStatements(file.FilePath, file.Buffer)
 	if original == nil {
-		return nodes, nil
+		kinds := make([]string, len(nodes))
+		for i, node := range nodes {
+			kinds[i] = sqlStatementKind(node)
+		}
+		return kinds, nil
 	}
 
 	// Retry one statement at a time. Large seed scripts can have an
 	// expression-valued INTERVAL in every statement.
-	nodes = make([]ast.Statement, len(statements))
+	kinds := make([]string, len(statements))
 	recovered := false
 	for i, statement := range statements {
 		stmt, rewritten, err := sqlinspect.ParseWithIntervalOperands(file.FilePath, statement.SQL, memefish.ParseStatement)
 		if err != nil {
+			if _, ok := pipequery.Parse(statement.SQL); ok {
+				kinds[i] = "query"
+				recovered = true
+				continue
+			}
 			if !recovered {
 				return nil, original
 			}
@@ -161,13 +171,13 @@ func parseSQLFile(file *token.File, statements []sqlFileStatement) ([]ast.Statem
 			}
 			return nil, fmt.Errorf("statement %d: %w", i+1, err)
 		}
-		nodes[i] = stmt
+		kinds[i] = sqlStatementKind(stmt)
 		recovered = recovered || rewritten
 	}
 	if !recovered {
 		return nil, original
 	}
-	return nodes, nil
+	return kinds, nil
 }
 
 type sqlStatementSpan struct {

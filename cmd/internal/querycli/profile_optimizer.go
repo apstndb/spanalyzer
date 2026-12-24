@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"cloud.google.com/go/spanner/apiv1/spannerpb"
+	"github.com/apstndb/spanalyzer/cmd/internal/pipequery"
 	"github.com/apstndb/spanalyzer/internal/profilecheck"
 	"github.com/apstndb/spanalyzer/internal/sqlinspect"
 	"github.com/apstndb/spanalyzer/plancontract"
@@ -189,19 +190,23 @@ func (r profileOptimizerRequest) checkHints(pairs []preparedProfilePair) error {
 // with rewritten INTERVAL operands, since that AST must not be printed.
 func profileStatementHint(sql, key string) (string, bool, error) {
 	stmt, rewritten, err := sqlinspect.ParseWithIntervalOperands("", sql, memefish.ParseStatement)
-	if err != nil {
-		return "", false, errors.New("cannot parse capture SQL to check its statement hint")
-	}
 	var hint *ast.Hint
-	switch s := stmt.(type) {
-	case *ast.QueryStatement:
-		hint = s.Hint
-	case *ast.Update:
-		hint = s.Hint
-	case *ast.Delete:
-		hint = s.Hint
-	case *ast.Insert:
-		hint = s.Hint
+	if err != nil {
+		var ok bool
+		if hint, ok = pipequery.Parse(sql); !ok {
+			return "", false, errors.New("cannot parse capture SQL to check its statement hint")
+		}
+	} else {
+		switch s := stmt.(type) {
+		case *ast.QueryStatement:
+			hint = s.Hint
+		case *ast.Update:
+			hint = s.Hint
+		case *ast.Delete:
+			hint = s.Hint
+		case *ast.Insert:
+			hint = s.Hint
+		}
 	}
 	if hint == nil {
 		return "", false, nil
