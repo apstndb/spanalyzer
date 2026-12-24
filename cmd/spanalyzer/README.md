@@ -1296,6 +1296,8 @@ Usage of spanner-query-gen profile-compare:
         with --config and --cases, the Spanner catalog whose DDL --baseline-ddl and --candidate-ddl replace
   -commit-stats-policy string
         with --measure-commit-stats: strict (default) requires every INSERT, UPDATE or DELETE pair to execute the same DML on both sides; eligible skips the commit probe of pairs that do not and reports commit_stats null with a reason
+  -compare-analyze
+        compare identical read-only pairs on one seeded fixture before manual ANALYZE and with its frozen package
   -config string
         with --cases, query code generation config whose registered targets of --catalog form the schema-pair workload
   -database string
@@ -1331,7 +1333,7 @@ Usage of spanner-query-gen profile-compare:
   -phase-ddl value
         cumulative additive DDL file or :analyze (no DDL) after the baseline on one seeded --fixture with analyze and seed_check, repeatable, read-only --capture pairs only
   -phase-wait duration
-        with --phase-ddl, time to wait after freezing each new statistics package, including the initial one (default 3m0s)
+        with --phase-ddl or --compare-analyze, wait after freezing each new statistics package (default 3m0s)
   -repeat int
         measured rounds per --capture pair; even rounds run the candidate first (default 1)
   -rewrites string
@@ -1840,6 +1842,47 @@ go run ./cmd/spanner-query-gen profile-compare \
 On Omni `2026.r4-lts.3`, both fixtures returned 20 rows. The query reported 20
 live rows and 980 deleted rows at both stages. This example checks the timing of
 `ANALYZE` without assuming a plan change.
+
+### Compare statistics before and after `ANALYZE` (`--compare-analyze`)
+
+Use `profile compare --compare-analyze` with `analyze: true` and a final
+`seed_check` on one fresh, command-owned Spanner Omni database per invocation
+to compare read-only query pairs before and after a manual `ANALYZE` without
+applying schema changes. The flag is mutually exclusive with `--phase-ddl`.
+Run the following from the repository root.
+
+```sh
+spanalyzer profile compare --compare-analyze \
+  --fixture cmd/spanalyzer/testdata/compare_analyze/soft.json \
+  --capture cmd/spanalyzer/testdata/compare_analyze/reads.json \
+  --optimizer-version 9 \
+  --fixture-timeout 20m
+```
+
+- **Fixtures and churn setup.** `soft.json` and `hard.json` share the same
+  table and index layout, using soft-delete markers and physical deletes
+  respectively. Put seed DML in `seed_commits` and keep DDL separate. Each
+  commit list inserts 1,000 `Events` rows in the first commit, deletes or
+  marks 800 rows in the second commit, and verifies 200 active rows and 40
+  distinct keys via `seed_check`. There is no separate churn flag and no
+  guarantee about storage compaction or tombstone removal.
+- **Read workload.** `reads.json` pairs identical executed read-only SQL to
+  compare distinct active keys across automatic optimizer selection, an
+  ordinary index, a filtered index, and a base-table scan.
+- **Phase 0 and phase 1.** Phase 0 runs before manual analysis under the
+  runtime default statistics selection. An automatic statistics package may
+  already exist, and `not_recorded` covers missing and empty package names. It
+  does not prove the optimizer had no statistics. Phase 1 runs `ANALYZE`,
+  identifies the newly created package from the catalog difference, freezes
+  it, waits `--phase-wait` (default `3m`), requests that package explicitly,
+  and verifies the reported effective package name. Both phases verify the
+  same seed summary with `seed_check`.
+- **Reading results and alternatives.** Compare phase 1 against the recorded
+  phase 0 baseline without claiming an isolated optimizer or speed effect.
+  Inspect `ddl_phases.complete`, per-phase optimizer fields, scan work, and
+  deleted-row metrics when present. To model statistics captured at an earlier
+  commit boundary instead, run separate fixtures with
+  `analyze_after_seed_commit`.
 
 ### Compare cumulative DDL phases on one database (`--phase-ddl`)
 

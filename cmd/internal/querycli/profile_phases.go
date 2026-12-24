@@ -17,11 +17,13 @@ import (
 // A phase is cumulative. An analysis-only phase lets callers repeat ANALYZE
 // without treating a no-op DDL statement as an index change.
 type profilePhaseFlags struct {
-	paths []string
-	wait  time.Duration
+	compareAnalyze bool
+	paths          []string
+	wait           time.Duration
 }
 
 func (f *profilePhaseFlags) bind(fs *flag.FlagSet) {
+	fs.BoolVar(&f.compareAnalyze, "compare-analyze", false, "compare identical read-only pairs on one seeded fixture before manual ANALYZE and with its frozen package")
 	fs.Func("phase-ddl", "cumulative additive DDL file or :analyze (no DDL) after the baseline on one seeded --fixture with analyze and seed_check, repeatable, read-only --capture pairs only", func(value string) error {
 		if strings.TrimSpace(value) == "" {
 			return errors.New("phase DDL path is empty")
@@ -29,12 +31,13 @@ func (f *profilePhaseFlags) bind(fs *flag.FlagSet) {
 		f.paths = append(f.paths, value)
 		return nil
 	})
-	fs.DurationVar(&f.wait, "phase-wait", 3*time.Minute, "with --phase-ddl, time to wait after freezing each new statistics package, including the initial one")
+	fs.DurationVar(&f.wait, "phase-wait", 3*time.Minute, "with --phase-ddl or --compare-analyze, wait after freezing each new statistics package")
 }
 
 type profilePhasePlan struct {
-	wait  time.Duration
-	steps []profileSchemaDDL
+	compareAnalyze bool
+	wait           time.Duration
+	steps          []profileSchemaDDL
 }
 
 func (f profilePhaseFlags) prepare(fs *flag.FlagSet, fixtures int, capture, purpose string) (*profilePhasePlan, error) {
@@ -44,30 +47,40 @@ func (f profilePhaseFlags) prepare(fs *flag.FlagSet, fixtures int, capture, purp
 		switch item.Name {
 		case "phase-wait":
 			waitSet = true
-		case "phase-ddl", "fixture", "capture", "optimizer-version", "include-rendered-tree", "measurement-purpose", "measurement-out", "fixture-timeout", "omni-tag", "runtime-targets", "extraction-manifest":
+		case "compare-analyze", "phase-ddl", "fixture", "capture", "optimizer-version", "include-rendered-tree", "measurement-purpose", "measurement-out", "fixture-timeout", "omni-tag", "runtime-targets", "extraction-manifest":
 		default:
 			if conflict == "" {
 				conflict = item.Name
 			}
 		}
 	})
-	if len(f.paths) == 0 {
+	if len(f.paths) == 0 && !f.compareAnalyze {
 		if waitSet {
-			return nil, errors.New("--phase-wait requires --phase-ddl")
+			return nil, errors.New("--phase-wait requires --phase-ddl or --compare-analyze")
 		}
 		return nil, nil
 	}
+	mode := "--phase-ddl"
+	if f.compareAnalyze {
+		mode = "--compare-analyze"
+		if len(f.paths) > 0 {
+			return nil, errors.New("--compare-analyze cannot be combined with --phase-ddl")
+		}
+	}
 	if conflict != "" {
-		return nil, fmt.Errorf("--phase-ddl cannot be combined with --%s", conflict)
+		return nil, fmt.Errorf("%s cannot be combined with --%s", mode, conflict)
 	}
 	if fixtures != 1 || strings.TrimSpace(capture) == "" {
-		return nil, errors.New("--phase-ddl requires --capture and exactly one --fixture")
+		return nil, fmt.Errorf("%s requires --capture and exactly one --fixture", mode)
 	}
 	if f.wait < 0 {
 		return nil, errors.New("--phase-wait must be nonnegative")
 	}
 	if purpose != "work" && purpose != "correctness" {
-		return nil, errors.New("--phase-ddl requires measurement purpose work or correctness")
+		return nil, fmt.Errorf("%s requires measurement purpose work or correctness", mode)
+	}
+	if f.compareAnalyze {
+		return &profilePhasePlan{wait: f.wait, compareAnalyze: true, steps: make([]profileSchemaDDL, 2)}, nil
 	}
 	// Index zero is the initial schema. Read all files before opening Omni.
 	plan := &profilePhasePlan{wait: f.wait, steps: make([]profileSchemaDDL, 1+len(f.paths))}
@@ -112,15 +125,22 @@ func (plan *profilePhasePlan) validate(f preparedProfileFixture, pairs []prepare
 	if plan == nil {
 		return nil
 	}
+	mode := "--phase-ddl"
+	if plan.compareAnalyze {
+		mode = "--compare-analyze"
+	}
 	if f.SeedCheck == nil || !f.Analyze {
-		return errors.New("--phase-ddl requires fixture analyze and seed_check")
+		return fmt.Errorf("%s requires fixture analyze and seed_check", mode)
 	}
 	if n := f.AnalyzeAfterSeedCommit; n != nil && *n != len(f.commits) {
-		return errors.New("--phase-ddl requires ANALYZE after the last seed commit")
+		return fmt.Errorf("%s requires ANALYZE after the last seed commit", mode)
 	}
-	for _, p := range pairs {
+	for i, p := range pairs {
 		if p.dml != "" {
-			return errors.New("--phase-ddl accepts only read-only PROFILE pairs")
+			return fmt.Errorf("%s accepts only read-only PROFILE pairs", mode)
+		}
+		if plan.compareAnalyze && (p.Baseline != p.Candidate || profileExecutedSQL(p.Baseline, p.BaselineExecution) != profileExecutedSQL(p.Candidate, p.CandidateExecution)) {
+			return fmt.Errorf("--compare-analyze pair %d requires identical SQL and executed SQL for both sides", i+1)
 		}
 	}
 	return nil
@@ -185,6 +205,9 @@ func (plan *profilePhasePlan) run(ctx context.Context, initial []string, ops pro
 		kind := "additive_ddl"
 		if i == 0 {
 			kind = "baseline"
+			if plan.compareAnalyze {
+				kind = "before_analyze"
+			}
 		} else if step.digest == "" {
 			kind = "analyze_only"
 		}
@@ -208,22 +231,25 @@ func (plan *profilePhasePlan) run(ctx context.Context, initial []string, ops pro
 			phase.Confirmed++
 			ddl = append(ddl, sql)
 		}
-		name, err := ops.analyze()
-		if err != nil {
-			phase.fail("analyze_failed", err)
-			return r, ctx.Err()
-		}
-		if !profileAnalyzePackagePattern.MatchString(name) || seen[strings.ToLower(name)] {
-			phase.Status = "invalid_package"
-			return r, nil
-		}
-		seen[strings.ToLower(name)] = true
-		pinned := time.Now()
-		phase.Package, phase.FrozenAt = name, new(pinned.UTC())
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-time.After(plan.wait):
+		var pinned time.Time
+		if !plan.compareAnalyze || i > 0 {
+			name, err := ops.analyze()
+			if err != nil {
+				phase.fail("analyze_failed", err)
+				return r, ctx.Err()
+			}
+			if !profileAnalyzePackagePattern.MatchString(name) || seen[strings.ToLower(name)] {
+				phase.Status = "invalid_package"
+				return r, nil
+			}
+			seen[strings.ToLower(name)] = true
+			pinned = time.Now()
+			phase.Package, phase.FrozenAt = name, new(pinned.UTC())
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(plan.wait):
+			}
 		}
 		before, err := ops.seed()
 		if err != nil {
@@ -235,7 +261,9 @@ func (plan *profilePhasePlan) run(ctx context.Context, initial []string, ops pro
 			phase.Status = "seed_changed"
 			return r, nil
 		}
-		phase.CaptureAfterUS = new(time.Since(pinned).Microseconds())
+		if phase.FrozenAt != nil {
+			phase.CaptureAfterUS = new(time.Since(pinned).Microseconds())
+		}
 		captureErr := ops.capture(phase, ddl)
 		if err := ops.verify(before); err != nil {
 			phase.fail("seed_recheck_failed", err)
@@ -267,6 +295,15 @@ func phaseWorkload(pairs []preparedProfilePair, initial bool) []preparedProfileP
 	return control
 }
 
+func (p profilePhase) optimizerRequest(request profileOptimizerRequest) profileOptimizerRequest {
+	if p.Kind == "before_analyze" {
+		// A fresh database can already have automatic statistics. Leave
+		// the package unset and record what the runtime actually reports.
+		request.StatisticsPackage, request.StatisticsPackageSource = "", profileOptimizerSourceNone
+	}
+	return request
+}
+
 func runProfilePhases(ctx context.Context, prepared preparedSeededProfiles, deps profileSeededDeps, selected planReportRuntimeSelection, db *profileSeededDB) (profileBatchComparison, error) {
 	opts, fixture := prepared.options, prepared.fixture
 	var original profileCaptureTarget
@@ -279,12 +316,13 @@ func runProfilePhases(ctx context.Context, prepared preparedSeededProfiles, deps
 			return verifyProfileSeedAfter(ctx, db.clients.Client, fixture, s)
 		},
 		capture: func(p *profilePhase, ddl []string) error {
-			observer := newProfileOptimizerObserver(opts.Optimizer)
+			request := p.optimizerRequest(opts.Optimizer)
+			observer := newProfileOptimizerObserver(request)
 			targets, indexes := profileObservedScanTargets(ctx, deps.ObserveIndexes, db.clients.Client, ddl)
 			p.IndexObservation = indexes
 			current := profileCaptureTarget{client: db.clients.Client, fixtureDigest: fixture.digest,
 				optimizer: observer, statisticsPackage: p.Package, scanTargets: targets,
-				queryOptions: opts.Optimizer.queryOptionsFor(p.Package)}
+				queryOptions: request.queryOptionsFor(p.Package)}
 			recording.replaying = p.Number > 0
 			if !recording.replaying {
 				original = current
@@ -296,7 +334,9 @@ func runProfilePhases(ctx context.Context, prepared preparedSeededProfiles, deps
 				return err
 			}
 			p.Optimizer = observer.receipt(false)
-			p.Optimizer.Requested.StatisticsPackage = p.Package
+			if p.Package != "" {
+				p.Optimizer.Requested.StatisticsPackage = p.Package
+			}
 			p.ReadTimestamp, p.ReadTimestamps = batch.ReadTimestamp, batch.ReadTimestamps
 			p.Comparisons = batch.Comparisons
 			return nil
@@ -308,7 +348,11 @@ func runProfilePhases(ctx context.Context, prepared preparedSeededProfiles, deps
 	}
 	receipt := fixture.captureSetup(true)
 	first := phases.Phases[0]
-	if first.Package == "" {
+	analyzed := first
+	if opts.Phases.compareAnalyze {
+		analyzed = phases.Phases[1]
+	}
+	if analyzed.Package == "" {
 		receipt.AnalyzeAfterSeedCommit = nil
 	}
 	receipt.SeedCheck = first.SeedCheck

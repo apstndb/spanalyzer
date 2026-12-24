@@ -1,0 +1,27 @@
+{
+  "version": "v1alpha1",
+  "ddl": [
+    "CREATE TABLE Events (Id INT64 NOT NULL, RefKey INT64 NOT NULL, DeletedAt TIMESTAMP, IsActive BOOL AS (IF(DeletedAt IS NULL, TRUE, NULL)) STORED) PRIMARY KEY (Id)",
+    "CREATE INDEX ByDeleted ON Events(DeletedAt, RefKey)",
+    "CREATE NULL_FILTERED INDEX ByActive ON Events(IsActive, RefKey)"
+  ],
+  "seed_commits": [
+    [
+      "INSERT INTO Events (Id, RefKey, DeletedAt) SELECT i, IF(i < 200, MOD(i, 40), i), CAST(NULL AS TIMESTAMP) FROM UNNEST(GENERATE_ARRAY(0, 999)) AS i"
+    ],
+    [
+      "UPDATE Events SET DeletedAt = TIMESTAMP '2024-01-01T00:00:00Z' WHERE Id >= 200"
+    ]
+  ],
+  "seed_check": {
+    "sql": "SELECT COUNT(*), COUNTIF(DeletedAt IS NULL), COUNT(DISTINCT IF(DeletedAt IS NULL, RefKey, NULL)) FROM Events",
+    "expected_rows": [
+      [
+        "1000",
+        "200",
+        "40"
+      ]
+    ]
+  },
+  "analyze": true
+}
