@@ -1877,12 +1877,15 @@ spanalyzer profile compare --compare-analyze \
   it, waits `--phase-wait` (default `3m`), requests that package explicitly,
   and verifies the reported effective package name. Both phases verify the
   same seed summary with `seed_check`.
-- **Reading results and alternatives.** Compare phase 1 against the recorded
-  phase 0 baseline without claiming an isolated optimizer or speed effect.
-  Inspect `ddl_phases.complete`, per-phase optimizer fields, scan work, and
-  deleted-row metrics when present. To model statistics captured at an earlier
-  commit boundary instead, run separate fixtures with
-  `analyze_after_seed_commit`.
+- **Reading results and alternatives.** The JSON report uses mode `ddl_phases`
+  with phase kinds `before_analyze` (phase 0) and `analyze_only` (phase 1).
+  Phase 0 runs the baseline and candidate once each on one shared read-only
+  snapshot. Phase 1 replays the recorded phase 0 baseline and runs the
+  candidate on a new snapshot. Inspect `ddl_phases.complete`, per-phase
+  optimizer receipts, scan counters, and deleted-row metrics when present,
+  without making causal performance claims. Cancellation or `--fixture-timeout` can suppress all JSON
+  output, including phase 0. To model statistics captured at an earlier commit
+  boundary instead, run separate fixtures with `analyze_after_seed_commit`.
 
 ### Compare cumulative DDL phases on one database (`--phase-ddl`)
 

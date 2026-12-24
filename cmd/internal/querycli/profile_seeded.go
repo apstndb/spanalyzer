@@ -140,7 +140,7 @@ func readProfileFixture(path string, externalDDL bool) (preparedProfileFixture, 
 	}
 	for i, ddl := range out.DDL {
 		if _, err := memefish.ParseDDL("", ddl); err != nil {
-			return out, fmt.Errorf("PROFILE fixture ddl %d: %w (only DDL is accepted here, put seed DML in fixture seed or seed_commits)", i+1, err)
+			return out, fmt.Errorf("PROFILE fixture ddl %d: %w (expected only DDL here. If this is seed DML, put it in fixture seed or seed_commits)", i+1, err)
 		}
 	}
 	_, hasSeed := fields["seed"]
