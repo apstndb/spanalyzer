@@ -86,6 +86,7 @@ type preparedProfilePair struct {
 
 // profileDatabaseOptions configures --capture --database.
 type profileDatabaseOptions struct {
+	Rewrites               *profileRewrites
 	Versions               optimizerVersions
 	IncludeTree            bool
 	Extraction             *extractionEvidence
@@ -179,11 +180,7 @@ func captureAndCompareProfiles(ctx context.Context, opts profileDatabaseOptions,
 	if strings.TrimSpace(opts.Database) == "" {
 		return profileBatchComparison{}, errors.New("--capture requires --database")
 	}
-	data, err := os.ReadFile(opts.WorkloadPath)
-	if err != nil {
-		return profileBatchComparison{}, err
-	}
-	pairs, err := readProfileWorkload(data, opts.RollbackDML)
+	pairs, err := opts.Rewrites.workload(opts.WorkloadPath, opts.RollbackDML)
 	if err != nil {
 		return profileBatchComparison{}, err
 	}
@@ -231,7 +228,7 @@ func captureAndCompareProfiles(ctx context.Context, opts profileDatabaseOptions,
 		writer.options = opts.Optimizer.queryOptions()
 		target.writer = writer
 	}
-	report, err := executeSingleProfileTarget(ctx, target, pairs, opts.Schedule, opts.IncludeTree, opts.Versions)
+	report, err := executeSingleProfileTarget(ctx, target, pairs, opts.Schedule, opts.IncludeTree, opts.Versions, opts.Rewrites)
 	if err != nil {
 		return profileBatchComparison{}, err
 	}

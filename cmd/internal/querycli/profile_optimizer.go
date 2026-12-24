@@ -317,23 +317,27 @@ func (o *profileOptimizerObserver) observeOn(p *loadedProfile, statisticsPackage
 	if statisticsPackage == "" {
 		statisticsPackage = o.request.StatisticsPackage
 	}
-	if err := o.observePackage(p, statisticsPackage); err != nil {
-		return err
-	}
+	// Partial rewrite reports include captures with a failed pin. Record
+	// both effective fields even if the first one differs from the request.
+	pkgErr := o.observePackage(p, statisticsPackage)
 	value := profilecheck.Metric(p.Result.GetStats().GetQueryStats().GetFields()["optimizer_version"])
 	if value == nil {
 		o.missing = true
-		return nil
+		return pkgErr
 	}
-	version := strings.TrimSpace(value.GetStringValue())
-	if _, ok := value.GetKind().(*structpb.Value_NumberValue); ok {
-		version = strconv.FormatFloat(value.GetNumberValue(), 'f', -1, 64)
-	}
+	version := profileOptimizerScalar(value)
 	o.observed[version] = true
 	if o.request.pinned() && !strings.EqualFold(version, o.request.Version) {
-		return fmt.Errorf("PROFILE reported optimizer version %s, but %s was requested", version, o.request.Version)
+		return errors.Join(pkgErr, fmt.Errorf("PROFILE reported optimizer version %s, but %s was requested", version, o.request.Version))
 	}
-	return nil
+	return pkgErr
+}
+
+func profileOptimizerScalar(value *structpb.Value) string {
+	if _, ok := value.GetKind().(*structpb.Value_NumberValue); ok {
+		return strconv.FormatFloat(value.GetNumberValue(), 'f', -1, 64)
+	}
+	return strings.TrimSpace(value.GetStringValue())
 }
 
 // observePackage records one capture's optimizer_statistics_package. Spanner
@@ -351,15 +355,12 @@ func (o *profileOptimizerObserver) observePackage(p *loadedProfile, requested st
 		}
 		return nil
 	}
-	name := strings.TrimSpace(value.GetStringValue())
-	if _, ok := value.GetKind().(*structpb.Value_NumberValue); ok {
-		name = strconv.FormatFloat(value.GetNumberValue(), 'f', -1, 64)
+	name := profileOptimizerScalar(value)
+	if _, seen := o.packages[strings.ToLower(name)]; !seen {
+		o.packages[strings.ToLower(name)] = name
 	}
 	if requested != "" && !strings.EqualFold(name, requested) {
 		return fmt.Errorf("PROFILE reported optimizer statistics package %s, but %s was requested", name, requested)
-	}
-	if _, seen := o.packages[strings.ToLower(name)]; !seen {
-		o.packages[strings.ToLower(name)] = name
 	}
 	return nil
 }
