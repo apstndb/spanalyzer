@@ -29,17 +29,17 @@ type profileSideTimestamps struct {
 }
 
 type profileBatchComparison struct {
-	Measurement   *profileMeasurement `json:"measurement,omitempty"`
-	Extraction    *extractionEvidence `json:"extraction,omitempty"`
-	Version       string              `json:"version"`
-	ReadTimestamp *time.Time          `json:"read_timestamp,omitempty"`
-	Schedule      *profileSchedule    `json:"schedule,omitempty"`
+	OptimizerMatrix *optimizerMatrix    `json:"optimizer_matrix,omitempty"`
+	Measurement     *profileMeasurement `json:"measurement,omitempty"`
+	Extraction      *extractionEvidence `json:"extraction,omitempty"`
+	Version         string              `json:"version"`
+	ReadTimestamp   *time.Time          `json:"read_timestamp,omitempty"`
+	Schedule        *profileSchedule    `json:"schedule,omitempty"`
 	// Runtime, Optimizer and Fixture are set by the seeded --fixture mode.
 	Runtime   *planReportBackendIdentity `json:"runtime,omitempty"`
 	Optimizer *profileOptimizerReceipt   `json:"optimizer,omitempty"`
 	Fixture   *profileFixtureReceipt     `json:"fixture,omitempty"`
-	// Mode is "schema_pair" when --baseline-ddl and --candidate-ddl ran the
-	// workload against two databases; it is omitted otherwise.
+	// Mode names a schema pair or an explicit optimizer comparison.
 	Mode    string                    `json:"mode,omitempty"`
 	Schemas *profileSchemaPairReceipt `json:"schemas,omitempty"`
 	// Config is set when --config and --cases supplied the workload.

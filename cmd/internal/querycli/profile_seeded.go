@@ -398,6 +398,7 @@ func startOwnedProfileRuntime(deps profileSeededDeps, runtimeTargets string) (pl
 
 // profileSeededOptions configures a single-fixture seeded capture.
 type profileSeededOptions struct {
+	Versions                  optimizerVersions
 	IncludeTree               bool
 	Extraction                *extractionEvidence
 	FixturePath, WorkloadPath string
@@ -461,7 +462,7 @@ func prepareSeededProfiles(opts profileSeededOptions) (preparedSeededProfiles, e
 	if opts.Optimizer, err = opts.Optimizer.withFixtureAnalyze(fixture.Analyze); err != nil {
 		return preparedSeededProfiles{}, err
 	}
-	if err := opts.Optimizer.checkHints(pairs); err != nil {
+	if err := opts.Versions.preflight(pairs, opts.Optimizer); err != nil {
 		return preparedSeededProfiles{}, err
 	}
 	return preparedSeededProfiles{options: opts, fixture: fixture, pairs: pairs}, nil
@@ -495,7 +496,7 @@ func runSeededProfiles(ctx context.Context, prepared preparedSeededProfiles, dep
 		queryOptions: db.writer.options, optimizer: observer,
 		scanTargets: scanTargets, statisticsPackage: statisticsPackage,
 	}
-	report, err = executeProfileWorkload(ctx, [2]profileCaptureTarget{target, target}, pairs, opts.Schedule, opts.IncludeTree)
+	report, err = executeSingleProfileTarget(ctx, target, pairs, opts.Schedule, opts.IncludeTree, opts.Versions)
 	// The seed is verified after a failed workload too.
 	if checkErr := verifyProfileSeedAfter(ctx, db.clients.Client, fixture, before); checkErr != nil {
 		err = errors.Join(err, checkErr)
@@ -509,7 +510,9 @@ func runSeededProfiles(ctx context.Context, prepared preparedSeededProfiles, dep
 	identity := selected.Identity
 	report.Extraction = opts.Extraction
 	report.Runtime = &identity
-	report.Optimizer = observer.receipt(false)
+	if opts.Versions == nil {
+		report.Optimizer = observer.receipt(false)
+	}
 	receipt.SeedCheck = before
 	receipt.IndexObservation = indexObservation
 	receipt.StatisticsPackage = statisticsPackage

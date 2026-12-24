@@ -73,6 +73,45 @@ CREATE INDEX BySeq ON SampleItems(Seq);`
 		}
 		t.Logf("%s: %d rows, baseline read %v, candidate read %v", pair.CaseID, pair.ResultRows, pair.Baseline.RowsScanned, pair.Candidate.RowsScanned)
 	}
+	t.Run("optimizer versions", func(t *testing.T) {
+		t.Setenv("SPANNER_OPTIMIZER_VERSION", "9")
+		t.Setenv(profileStatisticsPackageEnv, "")
+		// PLAN-only UPDATE must leave Seq=1 after both requests.
+		rows := planVersionRows(t.Context(), &spannerPlanReportAnalyzer{clients: clients}, spanner.NewStatement("UPDATE SampleItems SET Seq=0 WHERE Id=1"), true, optimizerVersions{"4", "9"}, "")
+		for _, row := range rows {
+			if row.Status != "ok" || row.Effective != nil || row.RowsScanned != nil || row.PlanNodesSHA256 == "" {
+				t.Fatalf("PLAN row: %+v", row)
+			}
+		}
+
+		file := filepath.Join(t.TempDir(), "versions.json")
+		writeTestFile(t, file, `{"version":"v1alpha1","pairs":[
+		  {"case_id":"mismatch","baseline_sql":"SELECT Seq FROM SampleItems WHERE Id=1","candidate_sql":"SELECT Seq FROM SampleItems WHERE Id=2","bindings":{}},
+		  {"case_id":"unchanged","baseline_sql":"SELECT Seq FROM SampleItems WHERE Id=1","candidate_sql":"SELECT 1 AS Seq","bindings":{}}
+		]}`)
+		var output bytes.Buffer
+		err := run([]string{"profile-compare", "--database", db, "--capture", file, "--optimizer-versions", "4,9"}, &output, &bytes.Buffer{})
+		if err == nil || !strings.Contains(err.Error(), "optimizer matrix") {
+			t.Fatalf("expected a result mismatch, got %v", err)
+		}
+		var batch profileBatchComparison
+		if err := json.Unmarshal(output.Bytes(), &batch); err != nil {
+			t.Fatal(err)
+		}
+		m := batch.OptimizerMatrix
+		if batch.Mode != optimizerMatrixMode || batch.ReadTimestamp == nil || batch.Measurement == nil || batch.Measurement.Status != "failed" || m == nil || m.Complete || len(m.Rows) != 8 {
+			t.Fatalf("incomplete report lost: %+v", batch)
+		}
+		for i, row := range m.Rows {
+			want := "ok"
+			if i == 1 || i == 3 {
+				want = "result_mismatch"
+			}
+			if row.Status != want || row.Effective == nil || *row.Effective != []string{"4", "9"}[i/2%2] {
+				t.Errorf("row %d: %+v", i, row)
+			}
+		}
+	})
 }
 
 // TestIntegrationProfileCaptureScheduleOnOmni repeats captures with
