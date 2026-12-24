@@ -106,6 +106,11 @@ satisfy the requested descending order. Treat `create_index_sql` as a static
 draft, and compare actual `PLAN`, `PROFILE`, and write costs before adopting
 any index.
 
+Check `tables[].index_design.candidates[].advisories` on new drafts and
+`matching_indexes` candidates. Advisories do not alter `create_index_sql`,
+ordering, or ranking. Review actual skew, write concentration, and read/write
+costs before acting on them.
+
 Inspect `tables[].index_design.queries` for unhandled predicates, ordering, and
 grouping. Restricting a primary key column to a list of possible values can
 cause the analyzer to withhold a competing design.
