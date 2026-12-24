@@ -14,16 +14,16 @@ type indexAdvisory struct {
 	Message string   `json:"message"`
 }
 
-// These hints intentionally use the proposed explicit key order. Implicit
-// primary keys increase uniqueness without changing a hot leading prefix.
-// Stop at expressions rather than guessing their value distribution.
+// A sole explicit flag can precede a timestamp in the implicit primary
+// key suffix. Inspect that physical order for flag_time_prefix, stopping at
+// expressions where the underlying value distribution is unknown.
 func (c indexCandidate) advisories(t schema.Table) []indexAdvisory {
 	var result []indexAdvisory
 	var prefix []string
 	report := func(code, message string) {
 		result = append(result, indexAdvisory{Code: code, Columns: slices.Clone(prefix), Message: message})
 	}
-	for i, key := range c.Keys {
+	for i, key := range slices.Concat(c.Keys, c.Implicit) {
 		p := slices.IndexFunc(t.Columns, func(col schema.Column) bool { return col.Name == key.Name })
 		if key.Name == "" || p < 0 {
 			break
@@ -35,7 +35,9 @@ func (c indexCandidate) advisories(t schema.Table) []indexAdvisory {
 			if i > 0 {
 				report("flag_time_prefix", "A possible low-cardinality key prefix followed by a TIMESTAMP can concentrate writes or skew partitions. Review actual frequency and skew, and for a sparse hot subset consider a nullable generated BOOL STORED column with a NULL_FILTERED index and matching query rewrite after validating null handling and read/write cost.")
 			} else {
-				if name == "deletedat" {
+				if name == "deletedat" && col.NotNull {
+					report("soft_delete_time", "If the leading non-null timestamp tracks soft deletes, active rows may cluster on a sentinel value and timestamps may concentrate writes. Check how updates affect old index entries.")
+				} else if name == "deletedat" {
 					report("soft_delete_time", "If the leading timestamp tracks soft deletes, active rows may cluster on NULL and timestamps may concentrate writes. Check how updates affect old index entries.")
 				}
 				if col.AllowCommitTimestamp {
@@ -47,7 +49,7 @@ func (c indexCandidate) advisories(t schema.Table) []indexAdvisory {
 		if !possibleFlag(col, name) {
 			break
 		}
-		if len(c.Keys) == 1 {
+		if i == 0 && len(c.Keys) == 1 {
 			report("low_cardinality_key", "The sole explicit key column may have low cardinality. Review actual selectivity, skew, and write concentration before adding or keeping this index.")
 		}
 	}
@@ -62,7 +64,7 @@ func possibleFlag(col schema.Column, name string) bool {
 		if col.Type.GetCode() == spannerpb.TypeCode_STRING && col.Length != nil && *col.Length == 1 {
 			return true
 		}
-		return strings.HasSuffix(name, "flag") || (len(name) == 5 && strings.HasPrefix(name, "flag") && name[4] >= 'a' && name[4] <= 'z')
+		return strings.HasSuffix(name, "flag") || (name != "flags" && len(name) == 5 && strings.HasPrefix(name, "flag") && name[4] >= 'a' && name[4] <= 'z')
 	}
 	return false
 }

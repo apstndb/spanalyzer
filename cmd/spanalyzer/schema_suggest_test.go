@@ -547,3 +547,36 @@ func TestSchemaSuggestIndexMatchedAdvisories(t *testing.T) {
 		t.Fatalf("expected one shared advisory with unchanged match and coverage: %+v", c)
 	}
 }
+
+func TestSchemaSuggestIndexImplicitAdvisories(t *testing.T) {
+	const ddl = `CREATE TABLE People (CreatedAt TIMESTAMP NOT NULL, Id INT64 NOT NULL, Active BOOL, Label STRING(40)) PRIMARY KEY (CreatedAt DESC, Id);`
+	for _, matched := range []bool{false, true} {
+		input := ddl
+		if matched {
+			input += "CREATE INDEX ActivePeople ON People (Active);"
+		}
+		r := runDesign(t, input, "SELECT Label FROM People WHERE Active=TRUE ORDER BY CreatedAt DESC", false)
+		if len(r.Candidates) != 1 {
+			t.Fatalf("matched=%v: %+v", matched, r)
+		}
+		c := r.Candidates[0]
+		if len(c.Keys) != 1 || len(c.Implicit) != 2 || !c.Implicit[0].Desc || (c.SQL == "") != matched || (len(c.Existing) > 0) != matched {
+			t.Fatalf("unexpected physical layout: %+v", c)
+		}
+		if len(c.Advisories) != 2 || c.Advisories[0].Code != "low_cardinality_key" || !reflect.DeepEqual(c.Advisories[0].Columns, []string{"Active"}) || c.Advisories[1].Code != "flag_time_prefix" || !reflect.DeepEqual(c.Advisories[1].Columns, []string{"Active", "CreatedAt"}) {
+			t.Errorf("matched=%v: %+v", matched, c)
+		}
+	}
+}
+
+func TestSchemaSuggestIndexAdvisoryBoundaries(t *testing.T) {
+	const ddl = `CREATE TABLE People (Id INT64 NOT NULL, Flags INT64, DeletedAt TIMESTAMP NOT NULL) PRIMARY KEY (Id);`
+	r := runDesign(t, ddl, "SELECT Id FROM People WHERE Flags=17", false)
+	if len(r.Candidates) != 1 || len(r.Candidates[0].Advisories) != 0 {
+		t.Errorf("unexpected bitmask advisory: %+v", r)
+	}
+	r = runDesign(t, ddl, "SELECT Id FROM People ORDER BY DeletedAt", false)
+	if len(r.Candidates) != 1 || len(r.Candidates[0].Advisories) != 1 || r.Candidates[0].Advisories[0].Code != "soft_delete_time" || !strings.Contains(strings.ToLower(r.Candidates[0].Advisories[0].Message), "sentinel") {
+		t.Errorf("unexpected NOT NULL advisory: %+v", r)
+	}
+}
