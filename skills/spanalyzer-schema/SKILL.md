@@ -37,6 +37,18 @@ Read `tables[].primary_key` and `tables[].regular_indexes[]`. The example
 declares `ByActive` on `Active`. Its `implicit` keys are `Shard` and `Id`, and
 its `stored` list includes `Note`. Only `Extra` appears in `coverage.missing`.
 
+Pass `--update-budget` to `schema inspect` for offline per-row update
+mutation intervals and mutation-only row ceilings per writable non-key
+column, or combine `--table` with repeated `--update-column` flags to
+model one combined, non-additive update over that column set. Unmodeled
+features and unbounded automatic updates (such as affected `STORED`
+generated columns, implicit `ON UPDATE` expressions, or unresolved FK
+layouts) leave upper bounds `null`. Treat `if_stored_written` as a
+conditional what-if scenario that never makes an unknown general upper
+bound finite. Row ceilings do not check commit byte size or deadlines.
+Validate against actual
+`CommitStats`.
+
 Pass one query with `--sql` and choose its table with `--table`. Queries that
 read through views or property graphs are unsupported because they can hide
 base column references.

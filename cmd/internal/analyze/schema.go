@@ -26,6 +26,9 @@ func InspectSchema(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 	fs.BoolVar(&options.expressions, "include-expressions", false, "include column DEFAULT, generated and ON UPDATE SQL (may reveal literals)")
 	fs.BoolVar(&options.overlaps, "check-overlaps", false, "compare declared keys and, with --predict-backing-indexes, predicted FK index keys")
 	fs.BoolVar(&options.backing, "predict-backing-indexes", false, "estimate FK layouts separately from declared indexes (requires a supported mutation schema)")
+	fs.BoolVar(&options.budget, "update-budget", false, "estimate existing-row update mutation costs by column or one explicit set")
+	fs.Int64Var(&options.limit, "mutation-limit", mutationcount.MaxMutationsPerCommit, "mutation-only limit for --update-budget (1 to 80000)")
+	fs.Var(&options.update, "update-column", "column in one combined --update-budget estimate for --table (repeatable)")
 	q := &options.queries
 	q.addFlags(fs)
 	var requested, descriptors repeatedStringFlag
@@ -39,6 +42,19 @@ func InspectSchema(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 	}
 	if (*path == "" && q.config == "") || fs.NArg() != 0 || (len(requested) > 0 && *table == "") {
 		fs.Usage()
+		return 2
+	}
+	var limitSet bool
+	fs.Visit(func(f *flag.Flag) { limitSet = limitSet || f.Name == "mutation-limit" })
+	switch {
+	case !options.budget && (limitSet || len(options.update) > 0):
+		_, _ = fmt.Fprintln(stderr, "--mutation-limit and --update-column require --update-budget")
+		return 2
+	case len(options.update) > 0 && *table == "":
+		_, _ = fmt.Fprintln(stderr, "--update-column requires --table")
+		return 2
+	case options.limit < 1 || options.limit > mutationcount.MaxMutationsPerCommit:
+		_, _ = fmt.Fprintf(stderr, "--mutation-limit must be between 1 and %d\n", mutationcount.MaxMutationsPerCommit)
 		return 2
 	}
 	if err := q.validate(*table, *path, len(descriptors)); err != nil {
@@ -75,6 +91,9 @@ func readInspectionFile(path string, stdin io.Reader) ([]byte, error) {
 }
 
 type inspectionOptions struct {
+	budget                         bool
+	limit                          int64
+	update                         repeatedStringFlag
 	expressions, overlaps, backing bool
 	queries                        inspectionQueries
 }
@@ -104,17 +123,18 @@ type foreignKeyInfo struct {
 	DeleteAction     string   `json:"delete_action,omitempty"`
 }
 type tableInfo struct {
-	IndexDesign       *indexDesignReport     `json:"index_design,omitempty"`
-	Name              string                 `json:"name"`
-	Columns           []columnInfo           `json:"columns"`
-	PrimaryKey        []keyInfo              `json:"primary_key"`
-	Indexes           []indexInfo            `json:"regular_indexes"`
-	Interleave        *interleaveInfo        `json:"interleave,omitempty"`
-	Policy            *policyInfo            `json:"row_deletion_policy,omitempty"`
-	ForeignKeys       []foreignKeyInfo       `json:"foreign_keys"`
-	Overlaps          *[]indexOverlap        `json:"index_overlaps,omitempty"`
-	BackingOverlaps   *[]backingIndexOverlap `json:"backing_index_overlaps,omitempty"`
-	BackingIncomplete bool                   `json:"backing_index_overlaps_incomplete,omitempty"`
+	UpdateBudget      *mutationcount.UpdateBudgetReport `json:"update_budget,omitempty"`
+	IndexDesign       *indexDesignReport                `json:"index_design,omitempty"`
+	Name              string                            `json:"name"`
+	Columns           []columnInfo                      `json:"columns"`
+	PrimaryKey        []keyInfo                         `json:"primary_key"`
+	Indexes           []indexInfo                       `json:"regular_indexes"`
+	Interleave        *interleaveInfo                   `json:"interleave,omitempty"`
+	Policy            *policyInfo                       `json:"row_deletion_policy,omitempty"`
+	ForeignKeys       []foreignKeyInfo                  `json:"foreign_keys"`
+	Overlaps          *[]indexOverlap                   `json:"index_overlaps,omitempty"`
+	BackingOverlaps   *[]backingIndexOverlap            `json:"backing_index_overlaps,omitempty"`
+	BackingIncomplete bool                              `json:"backing_index_overlaps_incomplete,omitempty"`
 }
 type columnInfo struct {
 	Name                 string          `json:"name"`
@@ -241,11 +261,28 @@ func describeSchema(s schema.Snapshot, only string, columns []string, options in
 		}
 		out.Workload = report
 	}
-	if options.backing {
-		analyzer, err := mutationcount.New(s)
-		if err != nil {
-			return schemaReport{}, fmt.Errorf("--predict-backing-indexes: %w", err)
+	if !options.backing && !options.budget {
+		return out, nil
+	}
+	analyzer, err := mutationcount.New(s)
+	if err != nil {
+		flagName := "--predict-backing-indexes"
+		if options.budget {
+			flagName = "--update-budget"
 		}
+		return schemaReport{}, fmt.Errorf("%s: %w", flagName, err)
+	}
+	if options.budget {
+		for i := range out.Tables {
+			row := &out.Tables[i]
+			budget, err := analyzer.UpdateBudgets(row.Name, options.update, options.limit)
+			if err != nil {
+				return schemaReport{}, fmt.Errorf("--update-budget: %w", err)
+			}
+			row.UpdateBudget = &budget
+		}
+	}
+	if options.backing {
 		prediction := analyzer.PredictBackingIndexes()
 		if only != "" {
 			prediction.Indexes = slices.DeleteFunc(prediction.Indexes, func(i mutationcount.PredictedBackingIndex) bool { return i.Table != only })

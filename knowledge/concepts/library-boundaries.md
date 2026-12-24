@@ -209,6 +209,19 @@ regular indexes declared by a DDL script. Add `--table <name>` and repeat
 `--column <name>` to check which referenced columns each index lacks. This check
 cannot establish runtime eligibility or actual access paths.
 
+`--update-budget` attaches `tables[].update_budget` via
+`mutationcount.Analyzer.UpdateBudgets` (default `--mutation-limit 80000`) for
+per-writable-column budgets across the inspected tables, or one combined update
+when paired with `--table` and repeated `--update-column` flags. It remains
+independent of `--column` coverage checks and omits `update_budget` unless
+requested. Foreign-key layouts come from DDL prediction alone, leaving their
+physical index names unknown, and general upper bounds stay `null` whenever
+effects are unresolved, unmodeled, or unbounded (`if_stored_written` stays a
+separate conditional scenario). Like `--predict-backing-indexes`,
+`--update-budget` requires a supported `mutationcount` schema across the whole
+catalog, so an expression index key on any table causes an error even when
+`--table` filters to another table.
+
 Use `--table <name> --sql '<query>'` with `schema inspect` for per-index
 `storing_candidates`. Pass one query and supply parameter types with
 `--param name=TYPE` or `--positional-param TYPE`. Each regular index lists

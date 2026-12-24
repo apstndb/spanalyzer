@@ -79,6 +79,39 @@ conservative headroom in bounds and row-image estimates for inserts, upserts,
 updates, and deletes. The four-column study tested matching inserts only. A
 complete observed snapshot overrides DDL-only index accounting.
 
+### Estimate update mutation budgets (`--update-budget`)
+
+```sh
+spanalyzer schema inspect --ddl schema.sql --update-budget --mutation-limit 60000
+spanalyzer schema inspect --ddl schema.sql --update-budget --table Items --update-column A --update-column B
+```
+
+`--update-budget` calls `mutationcount.Analyzer.UpdateBudgets` (default
+`--mutation-limit 80000`, leaving ordinary `schema inspect` output unchanged)
+to estimate separate DML and Mutation API costs for existing-row full-PK
+updates on distinct keys with no other writes. It stays independent of
+`--column` coverage checks. By default each non-key writable column is
+evaluated alone, while `--table` with repeated `--update-column` models one
+combined, non-additive update. On `Items(Id PK, RefKey, A, B)` with
+`ByRef(RefKey) STORING (A, B)`, `A` alone costs `4`, `B` `4`, both `6`, and
+`RefKey` `2..6`.
+
+For a `per_row` range `[lower, upper]`, `rows_at_lower_cost`
+(`floor(limit/lower)`) is an optimistic ceiling and `rows_at_upper_cost`
+(`floor(limit/upper)`) is a conservative mutation-only model (`null` when
+unresolved, unmodeled, or unbounded by stored/`ON UPDATE` effects), never a
+commit-size, byte, or deadline guarantee ([Spanner
+quotas](https://docs.cloud.google.com/spanner/quotas)). Affected `STORED`
+columns add a separate conditional `if_stored_written` scenario (each stored
+column once plus one full PK on Mutation API rewrites) without making an
+unknown upper bound finite.
+
+Foreign-key layouts are predicted from DDL only, so their physical index names
+remain unknown. Because the flag requires a schema supported by
+`mutationcount.New`, an expression index key on any table in the catalog fails
+the command even when `--table` selects a different table. Compare estimates
+against actual `CommitStats`.
+
 ### Workloads across tables
 
 Keep `--sql` paired with `--table`. Omit `--table` with `--sql-file` to inspect
