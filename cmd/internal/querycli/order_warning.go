@@ -18,8 +18,11 @@ func ordinalDiagnostics(config querygen.QueryCodegenConfig, plan *querygen.Query
 	}
 	schemas := queryCodegenSchemasByName(config.Schemas)
 	var out []vetDiagnostic
+	emitted := make(map[string]bool)
 	for _, q := range plan.Queries {
-		if q.Kind != "sql" || q.PlanningError != "" || q.ReportSkipReason != "" || q.ReportScope == "write" || schemas[q.Catalog].Dialect != "spanner" {
+		// Comparison modes split one query into several targets. Mark a
+		// source only after its first positional sort, not on first sight.
+		if emitted[q.Name] || q.Kind != "sql" || q.PlanningError != "" || q.ReportSkipReason != "" || q.ReportScope == "write" || schemas[q.Catalog].Dialect != "spanner" {
 			continue
 		}
 		if len(q.Variants) == 0 {
@@ -29,6 +32,7 @@ func ordinalDiagnostics(config querygen.QueryCodegenConfig, plan *querygen.Query
 		} else if !slices.ContainsFunc(q.Variants, func(v querygen.QueryCodegenPlanQueryVariant) bool { return hasOrderByOrdinal(v.SQL) }) {
 			continue
 		}
+		emitted[q.Name] = true
 		w := querygen.QueryCodegenPlanWarning{
 			Rule: orderByOrdinalRule, Severity: "warning",
 			Message:     "ORDER BY uses a column position. Reordering the SELECT list can change the sort key.",

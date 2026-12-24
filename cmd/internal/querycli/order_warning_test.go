@@ -156,3 +156,29 @@ func TestQueryOrderPosition(t *testing.T) {
 		}
 	}
 }
+
+func TestOrdinalComparison(t *testing.T) {
+	config, dir, _ := feedbackReportFixture(t)
+	const ordinal = "SELECT Id FROM T ORDER BY 1"
+	plan := &querygen.QueryCodegenPlan{Queries: []querygen.QueryCodegenPlanQuery{{Name: "List", Catalog: "good", Kind: "sql", SQL: ordinal}}}
+	if err := prepareIndexComparison(config, plan, dir, "query/List", "", 0); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(plan.Queries); n != 2 {
+		t.Fatalf("want automatic and forced base scans, got %d", n)
+	}
+	if ds := ordinalDiagnostics(config, plan); len(ds) != 1 {
+		t.Errorf("repeated comparison: %+v", ds)
+	}
+	// A file can also select different variants of the same source query.
+	plan.Queries[0].SQL = "SELECT Id FROM T ORDER BY Id"
+	if ds := ordinalDiagnostics(config, plan); len(ds) != 1 {
+		t.Errorf("later ordinal missed: %+v", ds)
+	}
+	second := plan.Queries[1]
+	second.Name = "Other"
+	plan.Queries = append(plan.Queries, second)
+	if ds := ordinalDiagnostics(config, plan); len(ds) != 2 || ds[0].Name != "List" || ds[1].Name != "Other" {
+		t.Errorf("different sources: %+v", ds)
+	}
+}

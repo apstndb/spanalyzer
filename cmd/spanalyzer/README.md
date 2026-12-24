@@ -2382,8 +2382,9 @@ Spanner GoogleSQL query `ORDER BY` list contains a bare unsigned integer
 literal, including inside expanded choice variants. The check emits a warning
 only. It leaves the SQL and exit status unchanged. Reordering the SELECT list
 can change a positional sort key. An ordinal alone does not predict a physical
-Sort operator. Each source query emits at most one
-`order-by-ordinal` warning, and you can suppress it under `rules.suppressions`
+Sort operator. Comparisons inspect the selected variants. Run `vet` to check
+all choices. Each source query emits at most one `order-by-ordinal` warning.
+You can suppress it under `rules.suppressions`
 using scope `query/FindLedger` with a `reason`.
 
 ```yaml
@@ -2395,8 +2396,8 @@ rules:
 ```
 
 This warning does not cover computed expressions, window or aggregate `ORDER BY`
-clauses, pipe-only syntax, or unparseable SQL. Keep separate named queries for different result
-shapes. A truncated or masked observation may lose the sort clause or change
+clauses, pipe-only syntax, or unparseable SQL. Keep separate named queries
+for different result shapes. A truncated or masked observation may lose the sort clause or change
 seekability. Use complete SQL with explicit bindings to verify a variant.
 
 ## Plan-report contracts
