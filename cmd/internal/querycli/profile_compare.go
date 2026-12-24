@@ -161,6 +161,8 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 	mutationScenarios := fs.String("mutation-scenarios", "", "with --fixture, --baseline-ddl and --candidate-ddl, JSON Mutation API write and delete scenarios; each commits once per schema in a fresh fixture database and reports CommitStats mutation counts; --capture is then optional")
 	measureCommitStats := fs.Bool("measure-commit-stats", false, "with --baseline-ddl and --candidate-ddl, commit each INSERT, UPDATE or DELETE case once per schema in a fresh fixture database and report CommitStats mutation counts")
 	commitStatsPolicy := fs.String("commit-stats-policy", "", "with --measure-commit-stats: strict (default) requires every INSERT, UPDATE or DELETE pair to execute the same DML on both sides; eligible skips the commit probe of pairs that do not and reports commit_stats null with a reason")
+	var versions optimizerVersions
+	versions.bind(fs)
 	optimizerVersion := fs.String("optimizer-version", "", "with --fixture or --database, optimizer version sent with every PROFILE capture and commit probe; defaults to SPANNER_OPTIMIZER_VERSION, then the runtime default")
 	optimizerStatisticsPackage := fs.String("optimizer-statistics-package", "", "with --fixture or --database, optimizer statistics package sent with every PROFILE capture and commit probe; defaults to SPANNER_OPTIMIZER_STATISTICS_PACKAGE, then none; conflicts with a fixture that sets analyze")
 	extractionPath := fs.String("extraction-manifest", "", "caller-declared SQL origins and gaps for --capture or --cases (config-relative with --cases)")
@@ -178,6 +180,12 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 	}
 	if fs.NArg() > 0 {
 		return fmt.Errorf("unexpected positional arguments: %v", fs.Args())
+	}
+	if err := versions.checkFlags(fs, "capture", "database", "fixture", "extraction-manifest"); err != nil {
+		return err
+	}
+	if versions != nil && (*capture == "" || len(fixtures) > 1 || len(fixtures) == 0 && strings.TrimSpace(*database) == "") {
+		return errors.New("--optimizer-versions requires --capture with one --fixture or --database")
 	}
 	if *includeTree && *mutationScenarios != "" && *cases == "" && *capture == "" {
 		return errors.New("--include-rendered-tree requires PROFILE comparisons")
@@ -255,7 +263,10 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 		var err error
 		var optimizer profileOptimizerRequest
 		if fixture != "" || strings.TrimSpace(*database) != "" {
-			if optimizer, err = resolveProfileOptimizer(*optimizerVersion, os.Getenv); err != nil {
+			if versions != nil {
+				// Each matrix cell supplies its own request-level version.
+				optimizer.Source = profileOptimizerSourceFlag
+			} else if optimizer, err = resolveProfileOptimizer(*optimizerVersion, os.Getenv); err != nil {
 				return err
 			}
 			if err = optimizer.resolveStatisticsPackage(*optimizerStatisticsPackage, os.Getenv); err != nil {
@@ -279,6 +290,7 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 			Optimizer: optimizer, RuntimeTargets: *runtimeTargets, Config: profileConfigOptions(*configPath, *catalog, *cases),
 		}
 		seededOptions := profileSeededOptions{
+			Versions:    versions,
 			FixturePath: fixture, WorkloadPath: *capture, Extraction: extraction, Schedule: schedule, IncludeTree: *includeTree, Optimizer: optimizer, RuntimeTargets: *runtimeTargets,
 		}
 		deps := defaultProfileSeededDeps()
@@ -296,11 +308,22 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 				return captureProfileFixtureMatrix(ctx, deps, *runtimeTargets, fixtures, prepare)
 			}
 			return captureAndCompareProfiles(ctx, profileDatabaseOptions{
+				Versions: versions,
 				Database: *database, WorkloadPath: *capture, Extraction: extraction, Schedule: schedule, IncludeTree: *includeTree, Optimizer: optimizer, RollbackDML: *rollbackDML, ScanDDLPath: *scanDDL,
 			}, defaultProfileDatabaseDeps())
 		})
 		if err != nil {
 			return err
+		}
+		if batch, ok := report.(profileBatchComparison); ok && batch.OptimizerMatrix != nil && !batch.OptimizerMatrix.Complete {
+			batch.Measurement.Status = "failed"
+			batch.Measurement.TimingUse = "incomplete"
+			// The opt-in matrix can return a partial report after setup,
+			// capture and teardown finish without infrastructure errors.
+			if len(batch.Measurement.Fixtures) == 1 {
+				batch.Measurement.Fixtures[0].Status = "failed"
+			}
+			return errors.Join(enc.Encode(batch), errors.New("PROFILE optimizer matrix contains failed captures or result comparisons"))
 		}
 		return enc.Encode(report)
 	}

@@ -49,17 +49,21 @@ func (a *spannerPlanReportAnalyzer) Close() error { return a.clients.Close() }
 var errPlanReportRollback = errors.New("rollback PLAN-only transaction")
 
 func (a *spannerPlanReportAnalyzer) AnalyzePlan(ctx context.Context, stmt spanner.Statement, dml bool) (*spannerpb.QueryPlan, error) {
+	return a.analyzeVersion(ctx, stmt, dml, nil)
+}
+
+func (a *spannerPlanReportAnalyzer) analyzeVersion(ctx context.Context, stmt spanner.Statement, dml bool, opts *spannerpb.ExecuteSqlRequest_QueryOptions) (*spannerpb.QueryPlan, error) {
 	if !dml {
-		return a.clients.Client.Single().AnalyzeQuery(ctx, stmt)
+		return queryPlanWithOptions(ctx, a.clients.Client.Single(), stmt, opts)
 	}
 	var plan *spannerpb.QueryPlan
 	_, err := a.clients.Client.ReadWriteTransaction(ctx, func(ctx context.Context, txn *spanner.ReadWriteTransaction) error {
 		var err error
-		plan, err = txn.AnalyzeQuery(ctx, stmt)
+		plan, err = queryPlanWithOptions(ctx, txn, stmt, opts)
 		if err != nil {
 			return err
 		}
-		// AnalyzeQuery is PLAN-only. Explicit rollback also prevents a future
+		// Both paths use PLAN. Explicit rollback also prevents a future
 		// collector change from silently committing transaction side effects.
 		return errPlanReportRollback
 	})

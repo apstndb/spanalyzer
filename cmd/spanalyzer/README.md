@@ -611,6 +611,8 @@ Usage of spanner-query-gen plan-report:
         Spanner optimizer statistics package to pass to AnalyzeQuery
   -optimizer-version string
         Spanner optimizer version to pass to AnalyzeQuery
+  -optimizer-versions value
+        compare a comma-separated list of distinct optimizer versions (e.g. 4,5,6), instead of --optimizer-version
   -output string
         report output format: markdown, yaml, or json (default "markdown")
   -require-optimizer-pinning
@@ -630,6 +632,24 @@ Usage of spanner-query-gen plan-report:
   -wrap-width int
         maximum rendered plan width; 0 disables wrapping
 ```
+
+## Optimizer version matrix
+
+Pass `--optimizer-versions` to sweep a comma-separated list of two or more distinct positive decimal optimizer versions without leading zeros (preserving the requested order) across `plan report` or `profile compare`. The examples below use illustrative file names.
+
+```sh
+spanalyzer plan report --config querygen.yaml --optimizer-versions 4,5,6,7,8,9 --output json --drop-created-databases
+spanalyzer profile compare --capture workload.json --fixture fixture.json --optimizer-versions 4,5,6,7,8,9
+```
+
+This opt-in preview uses a separate `v1alpha1` envelope (`mode: optimizer_matrix`) and keeps the single-version workflow intact. `--optimizer-versions` is mutually exclusive with `--optimizer-version` and fixed statement-level `OPTIMIZER_VERSION` hints, overrides ambient `SPANNER_OPTIMIZER_VERSION`, and accepts `--optimizer-statistics-package`. Use `--omni-tag` and `--runtime-targets` for cold starts.
+
+- **`plan report --optimizer-versions`** runs on registered Omni targets, sharing one database per catalog and rolling back `PLAN`-only DML. Emits Markdown by default or JSON/YAML (`--output`). Records requested versions only and never infers effective versions or execution counters from `PLAN`. Targets without applicable SQL (such as mutation-only writes) stay visible with status `skipped` and no error code. They do not mark the matrix incomplete. Setup or per-version errors remain failures. Matrix mode rejects `--summary` and `--stable` because the matrix uses its own compact format.
+- **`profile compare --optimizer-versions`** emits JSON only with `--capture` and either one seeded Omni `--fixture` or one `--database` read target (obtain explicit approval before live database access). Runs both SQL texts per case at every version inside one read-only transaction. A seeded fixture can create a database and commit seed data, and `analyze: true` pins one newly generated statistics package. DML workloads, commit probes, multi-schema or multi-fixture matrices, saved pairs, `--repeat`, `--warmup`, and contract checks are unavailable in this mode.
+
+In JSON and YAML, `optimizer_matrix.rows[]` records one entry per target and requested version (`PROFILE` also records a one-based `pair_number` and `side` as `baseline` or `candidate`). `plan_nodes_sha256` excludes `execution_stats`, while `operator_tree_digest`, `full_scans`, `spool_builds`, and `spool_scans` summarize plan structure. In `PROFILE`, `rows_scanned` is query-wide, `seek_count` sums only reported scan-node totals (with `scans_reporting_seeks` and per-node `scans[]`), and missing counters remain `null`. Each row records `requested_version`, `effective_version`, `version_matches`, `requested_statistics_package` when specified, and `effective_statistics_package`. Effective version drift is retained as an observation and counted in `optimizer_matrix.version_mismatches`. Unknown effective values stay `null`. Before attributing plan or counter differences to optimizer versions, compare `effective_statistics_package` across rows because an unpinned setting or `latest` can resolve to different packages. Pin a fixed statistics package or enable `analyze: true` on one fixture for controlled sweeps.
+
+In `PROFILE`, `vs_baseline` checks `candidate` against `baseline` at each version, and `vs_first_version` checks each side against itself at the first requested version. A missing anchor is never replaced by a later version. Typed multiset checks include duplicate counts, while `ordered_equal` and `column_names_equal` are diagnostic only (queries without `ORDER BY` carry no ordering guarantee). Per-cell errors, result type or multiset mismatches, and fixed statistics package contradictions leave readable partial output with `optimizer_matrix.complete` set to `false` and a nonzero exit status. Setup and statement-hint errors can fail before any cells run. When a runtime rejects an individual version, those cells can fail and leave other cells visible in the partial report.
 
 ## Plan-report investigations
 
@@ -1272,6 +1292,8 @@ Usage of spanner-query-gen profile-compare:
         with --fixture or --database, optimizer statistics package sent with every PROFILE capture and commit probe; defaults to SPANNER_OPTIMIZER_STATISTICS_PACKAGE, then none; conflicts with a fixture that sets analyze
   -optimizer-version string
         with --fixture or --database, optimizer version sent with every PROFILE capture and commit probe; defaults to SPANNER_OPTIMIZER_VERSION, then the runtime default
+  -optimizer-versions value
+        compare a comma-separated list of distinct optimizer versions (e.g. 4,5,6), instead of --optimizer-version
   -repeat int
         measured rounds per --capture pair; even rounds run the candidate first (default 1)
   -rollback-dml

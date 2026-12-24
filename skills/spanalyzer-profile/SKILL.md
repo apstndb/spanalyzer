@@ -62,6 +62,38 @@ can create databases and commit seed writes. Keep DML rollback and explicit comm
 measurements separate, and never infer final data equality from identical affected
 counts.
 
+Pass `profile compare --capture <workload> --fixture <fixture>
+--optimizer-versions 4,5,6,7,8,9` (or one authorized read-only `--database`
+target with explicit live-access approval) to collect a preview `v1alpha1`
+`optimizer_matrix` JSON report inside one read-only transaction. The flag
+requires two or more distinct positive decimal versions without leading zeros,
+overrides ambient `SPANNER_OPTIMIZER_VERSION`, conflicts with
+`--optimizer-version` and fixed version hints, and supports
+`--optimizer-statistics-package`, `analyze: true` on one seeded Omni fixture,
+plus cold-start `--omni-tag` and `--runtime-targets`. DML workloads, commit
+probes, multi-fixture or multi-schema matrices, saved pairs, `--repeat`,
+`--warmup`, and contract checks are rejected in this mode.
+
+Inspect `optimizer_matrix.version_mismatches` and each row in
+`optimizer_matrix.rows[]` for `requested_version`, `effective_version`,
+`version_matches`, `effective_statistics_package`, `rows_scanned` (query-wide),
+`seek_count` (sum of reported scan-node totals with `scans_reporting_seeks` and
+`scans[]`, leaving missing counters `null`), and structural plan fields
+(`plan_nodes_sha256`, `operator_tree_digest`, `full_scans`, `spool_builds`,
+`spool_scans`). `vs_baseline` checks candidate against baseline per version and
+`vs_first_version` checks each side against its first requested version (never
+substituting a missing anchor), with typed multiset checks including duplicates
+and diagnostic-only `ordered_equal` and `column_names_equal` (no ordering
+guarantee without `ORDER BY`). Per-cell errors, result mismatches, and
+statistics package contradictions emit partial output with `complete: false` and
+exit nonzero.
+
+When a runtime rejects an individual version, those cells can fail and leave
+other cells visible. Before attributing differences to optimizer versions,
+compare `effective_statistics_package` across rows because unpinned or `latest`
+requests can change packages, and pin a fixed package or use `analyze: true` on
+one fixture.
+
 When comparing two schemas, `fixture_comparison: different` can reflect a DDL
 change alone. Check `fixture.seed_check.equal_across_schemas` and
 `unchanged_after_workload` for the rows selected by the seed check.

@@ -50,6 +50,27 @@ relative to the config directory. Check `target_summary` and each `queries[].sta
 forced index can produce exit 0 and top-level `status: ok` with zero plans and one
 error. For `plan compare`, check `targets[].status` on every pair.
 
+Pass `plan report --config <file> --output json --optimizer-versions
+4,5,6,7,8,9` (two or more distinct positive decimal versions without leading
+zeros, preserving order) to collect a preview `v1alpha1` `optimizer_matrix`
+across registered Omni targets using one shared database per catalog, rolling
+back `PLAN`-only DML. The flag is mutually exclusive with `--optimizer-version`
+and fixed `OPTIMIZER_VERSION` statement hints, overrides ambient
+`SPANNER_OPTIMIZER_VERSION`, and accepts `--optimizer-statistics-package`. Use
+`--omni-tag` and `--runtime-targets` for cold starts.
+Matrix mode rejects `--summary` and `--stable` because the matrix uses a
+separate compact format.
+
+Inspect `optimizer_matrix.rows[]` for structural plan changes
+(`plan_nodes_sha256` excluding `execution_stats`, `operator_tree_digest`,
+`full_scans`, `spool_builds`, and `spool_scans`). `PLAN` records requested
+versions only and leaves `effective_version`, `version_matches`, and execution
+counters `null`. Per-cell failures preserve partial output with `complete:
+false` and a nonzero exit, while setup and hint errors can fail before any cells
+run. Targets with no applicable SQL (such as mutation-only writes) remain
+visible as `skipped` with no error code and do not mark the matrix incomplete,
+while setup and per-version errors remain failures.
+
 Distinguish key coverage (`leading_equality_prefix`) from `seekable_key_size`, check
 `physical_source_index_scan` for lookups, and record backend and optimizer settings.
 Run `plan report --index-compare` for a query or a DML-enabled UPDATE or DELETE

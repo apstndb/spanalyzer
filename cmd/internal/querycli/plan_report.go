@@ -54,6 +54,8 @@ func runPlanReport(name string, args []string, stdout, stderr io.Writer) error {
 	annotate := fs.String("annotate", "", "rendered annotation: seekability (k/N compares backend width with schema key width; prefix coverage is separate)")
 	wrapWidth := fs.Int("wrap-width", 0, "maximum rendered plan width; 0 disables wrapping")
 	stable := fs.Bool("stable", false, "omit volatile metadata from report output")
+	var versions optimizerVersions
+	versions.bind(fs)
 	optimizerVersion := fs.String("optimizer-version", "", "Spanner optimizer version to pass to AnalyzeQuery")
 	optimizerStatisticsPackage := fs.String("optimizer-statistics-package", "", "Spanner optimizer statistics package to pass to AnalyzeQuery")
 	backendVersion := fs.String("backend-version", "", "attached-endpoint identity assertion, or a cold-start check that must match the configured Omni pin tag")
@@ -73,6 +75,21 @@ func runPlanReport(name string, args []string, stdout, stderr io.Writer) error {
 	}
 	if fs.NArg() != 0 {
 		return fmt.Errorf("unexpected positional arguments: %v", fs.Args())
+	}
+	if versions != nil {
+		if err := versions.checkFlags(fs, "config", "output", "backend", "drop-created-databases", "backend-version", "backend-image-digest", "require-targets"); err != nil {
+			return err
+		}
+		switch *output {
+		case "markdown", "md", "json", "yaml":
+		default:
+			return fmt.Errorf("unsupported --output %q", *output)
+		}
+		var request profileOptimizerRequest
+		if err := request.resolveStatisticsPackage(*optimizerStatisticsPackage, os.Getenv); err != nil {
+			return err
+		}
+		*optimizerStatisticsPackage = request.StatisticsPackage
 	}
 	comparisonTarget := strings.TrimSpace(*seekTarget)
 	if comparisonTarget == "" && *seekSizes != "" {
@@ -209,6 +226,7 @@ func runPlanReport(name string, args []string, stdout, stderr io.Writer) error {
 		return err
 	}
 	report, err := buildPlanReport(context.Background(), config, plan, baseDir, planReportOptions{
+		Versions:              versions,
 		SeekComparison:        seekComparison,
 		MutationInputs:        mutationInputs,
 		MeasureMutationCounts: *measureMutationCounts,
@@ -254,10 +272,18 @@ func runPlanReport(name string, args []string, stdout, stderr io.Writer) error {
 	if *includeTree {
 		report.includeRenderedTrees()
 	}
-	if err := writePlanReport(stdout, *output, report); err != nil {
+	var operationErrors []error
+	if versions != nil {
+		matrix := buildPlanOptimizerMatrix(report, versions, *optimizerStatisticsPackage)
+		if err := writePlanOptimizerMatrix(stdout, *output, matrix); err != nil {
+			return err
+		}
+		if !matrix.OptimizerMatrix.Complete {
+			operationErrors = append(operationErrors, errors.New("incomplete optimizer matrix: see each target and version in the report"))
+		}
+	} else if err := writePlanReport(stdout, *output, report); err != nil {
 		return err
 	}
-	var operationErrors []error
 	for _, warning := range report.Warnings {
 		if warning.ID == "mutation-count-measurement-failed" {
 			operationErrors = append(operationErrors, fmt.Errorf("mutation count measurement failed: %s", warning.Message))
@@ -289,6 +315,7 @@ func runPlanReport(name string, args []string, stdout, stderr io.Writer) error {
 }
 
 type planReportOptions struct {
+	Versions              optimizerVersions
 	SeekComparison        *seekComparisonOptions
 	MutationInputs        querygen.MutationCountInputs
 	MeasureMutationCounts bool
@@ -422,6 +449,7 @@ type planReportExcludedTarget struct {
 }
 
 type planReportQuery struct {
+	versionRows           []optimizerMatrixRow
 	includeRenderedTree   bool
 	MutationCounts        map[string]spanalyzer.MutationCountReport `json:"mutation_counts,omitempty" yaml:"mutation_counts,omitempty"`
 	MutationCountError    string                                    `json:"mutation_count_error,omitempty" yaml:"mutation_count_error,omitempty"`
@@ -856,7 +884,25 @@ func buildPlanReportWithAnalyzer(ctx context.Context, config querygen.QueryCodeg
 			continue
 		}
 		stmt.Params = values
-		queryPlan, err := clients.AnalyzePlan(ctx, stmt, query.Result == "row_count" || query.Result == "row_set")
+		dml := query.Result == "row_count" || query.Result == "row_set"
+		if opts.Versions != nil {
+			reportQuery.versionRows = planVersionRows(ctx, clients, stmt, dml, opts.Versions, opts.Optimizer.StatisticsPackage)
+			reportQuery.Status = "ok"
+			for _, row := range reportQuery.versionRows {
+				if row.Status != "ok" {
+					reportQuery.Status = "error"
+					break
+				}
+			}
+			if reportQuery.Status == "ok" {
+				report.TargetSummary.Planned++
+			} else {
+				report.TargetSummary.Errors++
+			}
+			report.Queries = append(report.Queries, reportQuery)
+			continue
+		}
+		queryPlan, err := clients.AnalyzePlan(ctx, stmt, dml)
 		if err != nil && reportQuery.SeekComparison != nil {
 			if rpc, ok := status.FromError(err); ok {
 				reportQuery.SeekComparison.ErrorCode = rpc.Code().String()

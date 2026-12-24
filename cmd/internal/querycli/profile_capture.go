@@ -86,6 +86,7 @@ type preparedProfilePair struct {
 
 // profileDatabaseOptions configures --capture --database.
 type profileDatabaseOptions struct {
+	Versions               optimizerVersions
 	IncludeTree            bool
 	Extraction             *extractionEvidence
 	Database, WorkloadPath string
@@ -204,7 +205,7 @@ func captureAndCompareProfiles(ctx context.Context, opts profileDatabaseOptions,
 		scanTargets, scanDDL = catalogScanTargets(catalog), ddl.statements
 		scanSchema = &profileScanSchemaReceipt{DDLSHA256: ddl.digest, Source: "local_ddl_unverified"}
 	}
-	if err := opts.Optimizer.checkHints(pairs); err != nil {
+	if err := opts.Versions.preflight(pairs, opts.Optimizer); err != nil {
 		return profileBatchComparison{}, err
 	}
 	client, err := deps.NewClient(ctx, opts.Database)
@@ -230,11 +231,13 @@ func captureAndCompareProfiles(ctx context.Context, opts profileDatabaseOptions,
 		writer.options = opts.Optimizer.queryOptions()
 		target.writer = writer
 	}
-	report, err := executeProfileWorkload(ctx, [2]profileCaptureTarget{target, target}, pairs, opts.Schedule, opts.IncludeTree)
+	report, err := executeSingleProfileTarget(ctx, target, pairs, opts.Schedule, opts.IncludeTree, opts.Versions)
 	if err != nil {
 		return profileBatchComparison{}, err
 	}
-	report.Optimizer = observer.receipt(false)
+	if opts.Versions == nil {
+		report.Optimizer = observer.receipt(false)
+	}
 	report.Extraction = opts.Extraction
 	report.ScanSchema = scanSchema
 	if writes {
