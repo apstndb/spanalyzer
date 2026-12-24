@@ -314,6 +314,51 @@ func TestIntegrationProfileSeededCaptureOnOmni(t *testing.T) {
 			}
 		}
 	})
+	t.Run("compare analyze", func(t *testing.T) {
+		preset := filepath.Join("..", "..", "spanalyzer", "testdata", "compare_analyze")
+		opts := profileSeededOptions{
+			FixturePath:  filepath.Join(preset, "soft.json"),
+			WorkloadPath: filepath.Join(preset, "reads.json"),
+			Phases:       &profilePhasePlan{compareAnalyze: true, steps: make([]profileSchemaDDL, 2)},
+			Optimizer:    profileOptimizerRequest{Version: "9", Source: profileOptimizerSourceFlag},
+		}
+		broken := deps
+		broken.Analyze = func(context.Context, *spanemuboost.Clients) (string, error) { return "", context.DeadlineExceeded }
+		failed, err := captureSeededProfiles(t.Context(), opts, broken)
+		if err != nil || !failed.failedPhases() || failed.DDLPhases.Phases[0].Status != "ok" ||
+			failed.DDLPhases.Phases[1].Status != "analyze_failed" || failed.Fixture.AnalyzeAfterSeedCommit != nil {
+			t.Fatalf("failed manual analysis: %+v, %v", failed.DDLPhases, err)
+		}
+
+		got, err := captureSeededProfiles(t.Context(), opts, deps)
+		if err != nil || got.DDLPhases == nil || !got.DDLPhases.Complete || len(got.DDLPhases.Phases) != 2 {
+			t.Fatalf("phases: %+v, %v", got.DDLPhases, err)
+		}
+		if got.Fixture.AnalyzeAfterSeedCommit == nil || *got.Fixture.AnalyzeAfterSeedCommit != 2 {
+			t.Fatalf("manual analysis boundary: %+v", got.Fixture)
+		}
+		before, after := got.DDLPhases.Phases[0], got.DDLPhases.Phases[1]
+		if before.Kind != "before_analyze" || before.Package != "" || before.Optimizer == nil ||
+			before.Optimizer.Requested.StatisticsPackage != "not_pinned" || after.Kind != "analyze_only" ||
+			after.Package == "" || after.Optimizer == nil || after.Optimizer.Requested.StatisticsPackage != after.Package ||
+			after.Optimizer.Effective.StatisticsPackage != after.Package {
+			t.Fatalf("statistics receipts: %+v", got.DDLPhases)
+		}
+		if before.ReadTimestamp == nil || after.ReadTimestamps == nil ||
+			after.ReadTimestamps.Baseline == nil || !after.ReadTimestamps.Baseline.Equal(*before.ReadTimestamp) ||
+			after.ReadTimestamps.Candidate == nil || !after.ReadTimestamps.Candidate.After(*before.ReadTimestamp) ||
+			len(before.Comparisons) != 4 || len(after.Comparisons) != 4 {
+			t.Fatalf("snapshots: %+v", got.DDLPhases)
+		}
+		for i, c := range after.Comparisons {
+			first := before.Comparisons[i]
+			if c.ResultRows != 40 || first.ResultRows != 40 ||
+				c.Baseline.OptimizerStatisticsPackage.GetStringValue() != first.Baseline.OptimizerStatisticsPackage.GetStringValue() ||
+				c.Candidate.OptimizerStatisticsPackage.GetStringValue() != after.Package {
+				t.Fatalf("replayed comparison %d: %+v", i, c)
+			}
+		}
+	})
 	if after := databases(); !slices.Equal(before, after) {
 		t.Fatalf("databases before %v, after %v", before, after)
 	}

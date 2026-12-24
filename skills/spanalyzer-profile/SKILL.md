@@ -113,6 +113,21 @@ When comparing two schemas, `fixture_comparison: different` can reflect a DDL
 change alone. Check `fixture.seed_check.equal_across_schemas` and
 `unchanged_after_workload` for the rows selected by the seed check.
 
+Use `profile compare --compare-analyze` on a fresh command-owned Omni database
+(mutually exclusive with `--phase-ddl`, with no schema changes) to compare
+identical read-only pairs (`analyze: true`) before and after manual `ANALYZE`.
+Put multi-step seed DML in `seed_commits` and compare the seed summary at both
+phases with `seed_check`. There is no separate churn flag and no compaction or
+tombstone guarantee. Phase 0 uses runtime default statistics (an automatic
+package may already exist, and `not_recorded` covers missing or empty package
+names), while phase 1 runs `ANALYZE`, picks the new package from the catalog
+difference, freezes it, waits `--phase-wait` (default `3m`), requests it
+explicitly, and verifies the reported name. Compare phase 1 against the
+recorded phase 0 baseline, check `ddl_phases.complete`, per-phase optimizer
+fields, scan work, and deleted-row metrics when present. Use
+`analyze_after_seed_commit` separately for earlier statistics. Avoid claiming
+an isolated speed effect.
+
 Use `profile compare --fixture <fixture> --capture <pairs> --phase-ddl <file>`
 for cumulative changes on one owned Omni database. Require `analyze: true`,
 a stable `seed_check`, and read-only pairs. Phase 0 runs `baseline_sql` twice.

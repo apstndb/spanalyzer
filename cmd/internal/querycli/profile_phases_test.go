@@ -258,3 +258,160 @@ func TestDDLPhaseWaitCanceled(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCompareAnalyzeFlags(t *testing.T) {
+	var f profilePhaseFlags
+	fs := flag.NewFlagSet("test", flag.ContinueOnError)
+	f.bind(fs)
+	if err := fs.Parse([]string{"--compare-analyze"}); err != nil {
+		t.Fatal(err)
+	}
+	p, err := f.prepare(fs, 1, "workload", "work")
+	if err != nil || p == nil || !p.compareAnalyze || p.wait != 3*time.Minute || len(p.steps) != 2 {
+		t.Fatalf("plan=%+v err=%v", p, err)
+	}
+	for _, tc := range [][]string{
+		{"--compare-analyze"},
+		{"--compare-analyze", "--fixture", "f", "--capture", "w", "--phase-ddl", ":analyze"},
+		{"--compare-analyze", "--fixture", "f", "--capture", "w", "--database", "db"},
+		{"--compare-analyze", "--fixture", "f", "--capture", "w", "--repeat", "1"},
+		{"--compare-analyze", "--fixture", "f", "--capture", "w", "--optimizer-statistics-package", "old"},
+		{"--compare-analyze", "--fixture", "f", "--capture", "w", "--measurement-purpose", "performance"},
+		{"--compare-analyze", "--fixture", "f", "--capture", "w", "--fixture", "g"},
+	} {
+		var out bytes.Buffer
+		err := runProfileCompare("profile compare", tc, &out, io.Discard)
+		if err == nil || !strings.Contains(err.Error(), "--compare-analyze") || out.Len() != 0 {
+			t.Errorf("%v rejected too late: %v %s", tc, err, out.String())
+		}
+	}
+}
+
+func TestCompareAnalyzeFixtures(t *testing.T) {
+	dir := filepath.Join("..", "..", "spanalyzer", "testdata", "compare_analyze")
+	for _, file := range []string{"soft.json", "hard.json"} {
+		opts := profileSeededOptions{Phases: &profilePhasePlan{compareAnalyze: true}, FixturePath: filepath.Join(dir, file), WorkloadPath: filepath.Join(dir, "reads.json")}
+		prepared, err := prepareSeededProfiles(opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(prepared.pairs) != 4 || len(prepared.fixture.commits) != 2 || len(prepared.fixture.expected) != 1 {
+			t.Fatal("expected two commits, one seed check row and four pairs")
+		}
+		for _, bad := range []struct {
+			mutate func(*preparedProfilePair)
+			want   string
+		}{
+			{func(p *preparedProfilePair) { p.Candidate = "SELECT 2" }, "identical"},
+			{func(p *preparedProfilePair) { p.BaselineExecution = "SELECT 1" }, "identical"},
+			{func(p *preparedProfilePair) { p.dml = "UPDATE" }, "read-only"},
+		} {
+			p := slices.Clone(prepared.pairs)
+			bad.mutate(&p[1])
+			if err := opts.Phases.validate(prepared.fixture, p); err == nil || !strings.Contains(err.Error(), bad.want) {
+				t.Errorf("want %q got %v", bad.want, err)
+			}
+		}
+		if _, err := prepareSeededProfiles(profileSeededOptions{Phases: opts.Phases, FixturePath: opts.FixturePath, WorkloadPath: opts.WorkloadPath, Optimizer: profileOptimizerRequest{StatisticsPackage: "old", StatisticsPackageSource: profileOptimizerSourceEnvironment}}); err == nil {
+			t.Error("accepted environment package")
+		}
+	}
+}
+
+func TestProfileMixedDDLGuidance(t *testing.T) {
+	d := t.TempDir()
+	fixture := filepath.Join(d, "bad.json")
+	sql := filepath.Join(d, "mix.sql")
+	writeTestFile(t, fixture, `{"version":"v1alpha1","ddl":["CREATE TABLE T (Id INT64) PRIMARY KEY (Id)", "INSERT INTO T(Id) VALUES(1)"]}`)
+	writeTestFile(t, sql, "CREATE TABLE T (Id INT64) PRIMARY KEY (Id); INSERT INTO T(Id) VALUES(1)")
+	_, inline := readProfileFixture(fixture, false)
+	_, external := readProfileSchemaDDL("--baseline-ddl", sql)
+	for _, err := range []error{inline, external} {
+		if err == nil || !strings.Contains(err.Error(), "seed or seed_commits") {
+			t.Errorf("expected actionable mixed-input error, got %v", err)
+		}
+	}
+}
+
+func TestCompareAnalyzeSequence(t *testing.T) {
+	plan := profilePhasePlan{compareAnalyze: true, steps: make([]profileSchemaDDL, 2)}
+	for _, fail := range []string{"", "seed", "capture", "analyze", "mismatch"} {
+		t.Run("fail-"+fail, func(t *testing.T) {
+			var order []string
+			log := func(action string) { order = append(order, action) }
+			request := profileOptimizerRequest{Version: "9", StatisticsPackageSource: profileOptimizerSourceFixtureAnalyze}
+			ops := profilePhaseOps{
+				analyze: func() (string, error) {
+					log("analyze")
+					if fail == "analyze" {
+						return "", errors.New("stop")
+					}
+					return "analyze_2", nil
+				},
+				seed: func() (*profileSeedCheckReceipt, error) {
+					log("seed")
+					if fail == "seed" {
+						return nil, errors.New("stop")
+					}
+					s := &profileSeedCheckReceipt{Rows: 1, RowsSHA256: "rows"}
+					if fail == "mismatch" && len(order) > 1 {
+						s.RowsSHA256 = "changed"
+					}
+					return s, nil
+				},
+				verify: func(*profileSeedCheckReceipt) error { log("verify"); return nil },
+				capture: func(p *profilePhase, ddl []string) error {
+					log(p.Kind)
+					if !slices.Equal(ddl, []string{"initial"}) || p.Statements != 0 || p.Confirmed != 0 {
+						t.Fatalf("unexpected DDL %v %+v", ddl, p)
+					}
+					q := p.optimizerRequest(request)
+					options := q.queryOptionsFor(p.Package)
+					if options.GetOptimizerVersion() != "9" {
+						t.Fatal("lost optimizer version")
+					}
+					observer := newProfileOptimizerObserver(q)
+					profile := func(pkg string) *loadedProfile {
+						fields := map[string]*structpb.Value{"optimizer_version": structpb.NewStringValue("9")}
+						if pkg != "-" {
+							fields["optimizer_statistics_package"] = structpb.NewStringValue(pkg)
+						}
+						stats := &spannerpb.ResultSetStats{QueryStats: &structpb.Struct{Fields: fields}}
+						return &loadedProfile{Decoded: &profilecheck.Decoded{Result: spannerpb.ResultSet{Stats: stats}}}
+					}
+					if p.Number == 0 {
+						if options.GetOptimizerStatisticsPackage() != "" || p.FrozenAt != nil || p.CaptureAfterUS != nil || q.StatisticsPackageSource != profileOptimizerSourceNone {
+							t.Fatalf("baseline pinned: %+v", p)
+						}
+						// The shared PROFILE observer reports both blank and absent names as not_recorded.
+						for pkg, want := range map[string]string{"auto_1": "auto_1", "": "not_recorded", "-": "not_recorded"} {
+							o := newProfileOptimizerObserver(q)
+							if err := o.observeOn(profile(pkg), ""); err != nil || o.receipt(false).Effective.StatisticsPackage != want {
+								t.Errorf("baseline %q: %+v, %v", pkg, o.receipt(false), err)
+							}
+						}
+					} else {
+						if options.GetOptimizerStatisticsPackage() != "analyze_2" || p.FrozenAt == nil || p.CaptureAfterUS == nil || q != request {
+							t.Fatalf("missing package: %+v", p)
+						}
+						if err := observer.observeOn(profile("analyze_2"), p.Package); err != nil {
+							t.Fatal(err)
+						}
+						if err := observer.observeOn(profile("auto_1"), p.Package); err == nil {
+							t.Error("accepted a stale package")
+						}
+					}
+					if fail == "capture" {
+						return errors.New("stop")
+					}
+					return nil
+				},
+			}
+			r, err := plan.run(t.Context(), []string{"initial"}, ops)
+			want := map[string]string{"": "seed before_analyze verify analyze seed analyze_only verify", "seed": "seed", "capture": "seed before_analyze verify", "analyze": "seed before_analyze verify analyze", "mismatch": "seed before_analyze verify analyze seed"}
+			if err != nil || r.Complete != (fail == "") || strings.Join(order, " ") != want[fail] {
+				t.Fatalf("err=%v result=%+v order=%v", err, r, order)
+			}
+		})
+	}
+}

@@ -58,6 +58,7 @@ asset_families:
       - cmd/spanalyzer/testdata/plan_fixtures/*.json
       - cmd/spanalyzer/testdata/profile_compare/*.json
       - cmd/spanalyzer/testdata/profile_measurement/*.json
+      - cmd/spanalyzer/testdata/compare_analyze/*.json
       - cmd/spanalyzer/testdata/profile_index_lifecycle/*.json
       - cmd/spanalyzer/testdata/profile_index_lifecycle/*.sql
       - cmd/spanalyzer/testdata/scan_relationships/*.json
@@ -195,6 +196,7 @@ plan-report and classification tests, the raw
 [scan-relationship plan fixtures](../../cmd/spanalyzer/testdata/scan_relationships/),
 the captured [PROFILE comparison fixtures](../../cmd/spanalyzer/testdata/profile_compare/),
 [seeded workload inputs](../../cmd/spanalyzer/testdata/profile_measurement/),
+[before-and-after ANALYZE fixtures](../../cmd/spanalyzer/testdata/compare_analyze/),
 and the repository's [`querygen.yaml`](../../testdata/querygen.yaml) example
 configuration.
 

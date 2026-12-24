@@ -1,0 +1,29 @@
+{
+  "version": "v1alpha1",
+  "pairs": [
+    {
+      "case_id": "auto",
+      "baseline_sql": "SELECT DISTINCT RefKey FROM Events WHERE DeletedAt IS NULL",
+      "candidate_sql": "SELECT DISTINCT RefKey FROM Events WHERE DeletedAt IS NULL",
+      "bindings": {}
+    },
+    {
+      "case_id": "ordinary",
+      "baseline_sql": "SELECT DISTINCT RefKey FROM Events@{FORCE_INDEX=ByDeleted} WHERE DeletedAt IS NULL",
+      "candidate_sql": "SELECT DISTINCT RefKey FROM Events@{FORCE_INDEX=ByDeleted} WHERE DeletedAt IS NULL",
+      "bindings": {}
+    },
+    {
+      "case_id": "filtered",
+      "baseline_sql": "SELECT DISTINCT RefKey FROM Events@{FORCE_INDEX=ByActive} WHERE IsActive=TRUE",
+      "candidate_sql": "SELECT DISTINCT RefKey FROM Events@{FORCE_INDEX=ByActive} WHERE IsActive=TRUE",
+      "bindings": {}
+    },
+    {
+      "case_id": "base",
+      "baseline_sql": "SELECT DISTINCT RefKey FROM Events@{FORCE_INDEX=_BASE_TABLE} WHERE DeletedAt IS NULL",
+      "candidate_sql": "SELECT DISTINCT RefKey FROM Events@{FORCE_INDEX=_BASE_TABLE} WHERE DeletedAt IS NULL",
+      "bindings": {}
+    }
+  ]
+}

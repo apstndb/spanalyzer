@@ -110,7 +110,7 @@ func readProfileSchemaDDL(flag, path string) (profileSchemaDDL, error) {
 	}
 	ddls, err := schemaStatements(abs, string(data))
 	if err != nil {
-		return profileSchemaDDL{}, fmt.Errorf("%s: %w", flag, err)
+		return profileSchemaDDL{}, fmt.Errorf("%s: %w (expected only DDL here. If this is seed DML, put it in fixture seed or seed_commits)", flag, err)
 	}
 	if len(ddls) == 0 {
 		return profileSchemaDDL{}, fmt.Errorf("%s: no DDL statements", flag)
