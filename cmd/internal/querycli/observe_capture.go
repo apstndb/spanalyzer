@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"time"
+	"unicode/utf8"
 
 	"cloud.google.com/go/spanner"
 	"google.golang.org/grpc/codes"
@@ -151,7 +152,10 @@ func captureObservation(ctx context.Context, opts observeOptions, at time.Time, 
 			Params: map[string]any{"startTime": obs.After, "endTime": obs.Through, "take": int64(opts.limit + 1), "maxBytes": size},
 		}
 	}
-	stats := top(`IF(BYTE_LENGTH(TEXT)<=@maxBytes,TEXT,NULL), TEXT_TRUNCATED,
+	// A byte cut in QUERY_STATS_TOP can split a UTF-8 character. Returning
+	// TEXT as STRING would fail gRPC decoding for the whole section before
+	// the masker could handle the affected row.
+	stats := top(`IF(BYTE_LENGTH(TEXT)<=@maxBytes,CAST(TEXT AS BYTES),NULL), TEXT_TRUNCATED,
         COALESCE(REQUEST_TAG,'') != '', EXECUTION_COUNT, AVG_LATENCY_SECONDS, AVG_CPU_SECONDS,
         AVG_ROWS, AVG_ROWS_SCANNED, QUERY_OPTIMIZER_VERSIONS, STATISTICS_PACKAGE_NAMES`,
 		"QUERY_STATS", "EXECUTION_COUNT * AVG_CPU_SECONDS", maxTextBytes)
@@ -215,7 +219,7 @@ func collectSection[T any](ctx context.Context, read observationRead, stmt spann
 
 func (mode sqlMask) statRow(row *spanner.Row) (observedStats, bool, error) {
 	var item observedStats
-	var sql spanner.NullString
+	var sql []byte
 	err := row.Columns(&item.End, &item.Fingerprint, &sql, &item.Truncated, &item.Tagged, &item.Executions,
 		&item.Latency, &item.CPU, &item.Rows, &item.Scanned, &item.Versions, &item.Packages)
 	if err != nil {
@@ -226,12 +230,30 @@ func (mode sqlMask) statRow(row *spanner.Row) (observedStats, bool, error) {
 			item.Packages[i] = "?"
 		}
 	}
-	if !sql.Valid || len(sql.StringVal) > maxTextBytes {
+	if sql == nil || len(sql) > maxTextBytes {
 		return item, true, nil
 	}
-	text := mode.text(sql.StringVal, item.Truncated)
+	if item.Truncated {
+		sql = trimIncompleteRune(sql)
+	}
+	text := mode.text(string(sql), item.Truncated)
 	item.SQL = &text
 	return item, text.Incomplete, nil
+}
+
+// trimIncompleteRune removes only a possible prefix of a final rune.
+// FullRune treats invalid encodings as complete. Leave them in place so
+// the masker's UTF-8 check still rejects the entire text.
+func trimIncompleteRune(b []byte) []byte {
+	for i := len(b) - 1; i >= 0 && len(b)-i < utf8.UTFMax; i-- {
+		if utf8.RuneStart(b[i]) {
+			if !utf8.FullRune(b[i:]) {
+				return b[:i]
+			}
+			break
+		}
+	}
+	return b
 }
 
 func profileRow(row *spanner.Row) (observedProfile, bool, error) {
