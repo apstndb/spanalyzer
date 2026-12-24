@@ -39,8 +39,16 @@ func prepareProfileRewrites(fs *flag.FlagSet, path string, values bool, fixtures
 	var conflict string
 	fs.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "rewrites", "include-diff-values", "include-rendered-tree", "fixture", "database", "scan-ddl",
-			"optimizer-version", "optimizer-statistics-package", "omni-tag", "runtime-targets", "fixture-timeout", "measurement-out", "measurement-purpose":
+		case "rewrites", "include-diff-values", "include-rendered-tree", "fixture", "database",
+			"optimizer-version", "optimizer-statistics-package", "measurement-out", "measurement-purpose":
+		case "omni-tag", "runtime-targets", "fixture-timeout":
+			if fixtures == 0 && conflict == "" {
+				conflict = f.Name
+			}
+		case "scan-ddl":
+			if strings.TrimSpace(database) == "" && conflict == "" {
+				conflict = f.Name
+			}
 		default:
 			if conflict == "" {
 				conflict = f.Name
@@ -119,14 +127,15 @@ func (r *profileRewrites) workload(path string, writes bool) ([]preparedProfileP
 }
 
 type rewriteReport struct {
-	CaseID           string             `json:"case_id"`
-	Comparison       string             `json:"comparison"`
-	MatchesBaseline  *bool              `json:"matches_baseline"`
-	Baseline         rewriteCapture     `json:"baseline"`
-	BaselineRepeat   rewriteCapture     `json:"baseline_repeat"`
-	Stable           *bool              `json:"baseline_repeat_matches"`
-	RepeatDifference *rewriteDifference `json:"baseline_repeat_difference,omitempty"`
-	Variants         []rewriteVariant   `json:"variants"`
+	CaseID              string             `json:"case_id"`
+	Comparison          string             `json:"comparison"`
+	MatchesBaseline     *bool              `json:"matches_baseline"`
+	Baseline            rewriteCapture     `json:"baseline"`
+	BaselineRepeat      rewriteCapture     `json:"baseline_repeat"`
+	RepeatSameOptimizer *bool              `json:"baseline_repeat_same_effective_optimizer"`
+	Stable              *bool              `json:"baseline_repeat_matches"`
+	RepeatDifference    *rewriteDifference `json:"baseline_repeat_difference,omitempty"`
+	Variants            []rewriteVariant   `json:"variants"`
 }
 
 type rewriteCapture struct {
@@ -312,6 +321,7 @@ func (r *profileRewrites) capture(ctx context.Context, target profileCaptureTarg
 		return nil, err
 	}
 	repeat := run(first.Baseline, &report.BaselineRepeat)
+	report.RepeatSameOptimizer = matchingOptimizer(report.Baseline.Metrics, report.BaselineRepeat.Metrics)
 	if baseline != nil && repeat != nil {
 		check, err := compareRewrite(baseline, repeat, r.order, r.values)
 		if err != nil {
@@ -328,6 +338,7 @@ func (r *profileRewrites) capture(ctx context.Context, target profileCaptureTarg
 		}
 		v := rewriteVariant{Name: r.names[i]}
 		candidate := run(pair.Candidate, &v.rewriteCapture)
+		v.SameOptimizer = matchingOptimizer(report.Baseline.Metrics, v.Metrics)
 		switch {
 		case candidate == nil:
 			complete = false
@@ -342,7 +353,6 @@ func (r *profileRewrites) capture(ctx context.Context, target profileCaptureTarg
 				return nil, err
 			}
 			v.rewriteComparison = result
-			v.SameOptimizer = matchingOptimizer(report.Baseline.Metrics, v.Metrics)
 			allMatch = allMatch && *result.Matches
 		}
 		report.Variants = append(report.Variants, v)
@@ -357,13 +367,16 @@ func (r *profileRewrites) capture(ctx context.Context, target profileCaptureTarg
 }
 
 func matchingOptimizer(a, b *profileMetrics) *bool {
+	if a == nil || b == nil {
+		return nil
+	}
 	unknown := false
 	for _, p := range [][2]*structpb.Value{{a.OptimizerVersion, b.OptimizerVersion}, {a.OptimizerStatisticsPackage, b.OptimizerStatisticsPackage}} {
-		if p[0] == nil || p[1] == nil {
+		if profilecheck.Metric(p[0]) == nil || profilecheck.Metric(p[1]) == nil {
 			unknown = true
 			continue
 		}
-		if !strings.EqualFold(fmt.Sprint(p[0].AsInterface()), fmt.Sprint(p[1].AsInterface())) {
+		if !strings.EqualFold(profileOptimizerScalar(p[0]), profileOptimizerScalar(p[1])) {
 			return new(false)
 		}
 	}

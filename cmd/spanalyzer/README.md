@@ -1559,12 +1559,16 @@ following manifest as `rewrites.json`.
 }
 ```
 
-Within one read-only transaction the command executes the baseline twice,
-then each variant in file order. Pin the optimizer version and a fixed
-statistics package or enable fixture `analyze`. Check `same_effective_optimizer`
-on each variant. It compares the effective version and package against the
-first baseline. A known difference gives `false`. Missing evidence without a
-known difference gives `null`. A failed pin makes the comparison unavailable.
+Within one read-only transaction the command executes the baseline twice, then
+each variant in file order. Every variant must use exactly the same named
+parameters as the baseline and supplied `bindings` (no parameters when `bindings` is `{}`).
+Pin the optimizer version and a fixed statistics package or enable fixture
+`analyze`. Check `rewrites.baseline_repeat_same_effective_optimizer` and
+`same_effective_optimizer` on each variant. Both compare the effective version
+and package against the first baseline whenever both captures have metrics,
+even on mismatches or an unstable baseline (`false` on a known difference,
+`null` when evidence is insufficient). A failed pin makes row equality
+unavailable.
 
 - `ordered` compares rows by position. Use a total order without ties.
 - `multiset` preserves duplicate counts and ignores only top-level row order.

@@ -12,6 +12,7 @@ import (
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/structpb"
 )
 
 const rewriteWorkload = `{"version":"v1alpha1","case_id":"lookup","comparison":"ordered",
@@ -48,6 +49,8 @@ func TestProfileRewriteFlagsRejectBeforeOpening(t *testing.T) {
 		{"--rewrites", "x", "--fixture", "f", "--optimizer-versions", "4,6"},
 		{"--rewrites", "x", "--database", "db", "--rollback-dml"},
 		{"--rewrites", "x", "--database", "db", "--repeat", "1"},
+		{"--rewrites", "x", "--database", "db", "--runtime-targets", "local"},
+		{"--rewrites", "x", "--fixture", "fixture", "--scan-ddl", "local"},
 		{"--rewrites", "x", "--database", "db", "--measurement-purpose", "performance"},
 	} {
 		var out bytes.Buffer
@@ -200,5 +203,80 @@ func TestRewriteCompleteAndPartial(t *testing.T) {
 				t.Fatalf("receipt %s %v", data, err)
 			}
 		})
+	}
+}
+
+func TestRewriteOptimizerReceiptIncludesFailures(t *testing.T) {
+	r, err := readProfileRewrites([]byte(rewriteWorkload), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sample := func(version, pkg string) *loadedProfile {
+		p := profileRewriteSample(t, `["redacted"]`, 1)
+		stats := p.Result.Stats.QueryStats.Fields
+		stats["optimizer_version"] = structpb.NewStringValue(version)
+		stats["optimizer_statistics_package"] = structpb.NewStringValue(pkg)
+		return p
+	}
+	request := profileOptimizerRequest{Version: "9", StatisticsPackageSource: profileOptimizerSourceFixtureAnalyze}
+	observer := newProfileOptimizerObserver(request)
+	target := profileCaptureTarget{optimizer: observer, statisticsPackage: "analyze_A"}
+	list := []*loadedProfile{sample("9", "analyze_A"), sample("9", "analyze_A"), sample("8", "analyze_B"), sample("9", "analyze_A")}
+	report, err := r.capture(t.Context(), target, false, func(string) (*loadedProfile, error) {
+		p := list[0]
+		list = list[1:]
+		return p, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := observer.receipt(false).Effective
+	if got.Version != "mixed" || got.StatisticsPackage != "mixed" {
+		t.Fatalf("effective receipt excludes failed pin: %+v", got)
+	}
+	bad, later := report.Variants[0], report.Variants[1]
+	if bad.Status != "optimizer_mismatch" || bad.Matches != nil || bad.SameOptimizer == nil || *bad.SameOptimizer || report.MatchesBaseline != nil {
+		t.Fatalf("lost mismatch: %+v", report)
+	}
+	if later.Matches == nil || !*later.Matches || later.SameOptimizer == nil || !*later.SameOptimizer {
+		t.Fatal("failed pin suppressed a later match")
+	}
+}
+
+func TestRewriteOptimizerIndependentOfRowOutcome(t *testing.T) {
+	r, err := readProfileRewrites([]byte(rewriteWorkload), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile := func(row, pkg string) *loadedProfile {
+		p := profileRewriteSample(t, `["`+row+`"]`, 1)
+		stats := p.Result.Stats.QueryStats.Fields
+		stats["optimizer_version"] = structpb.NewStringValue(" 9 ")
+		stats["optimizer_statistics_package"] = structpb.NewStringValue(pkg)
+		return p
+	}
+	a, b, c, d := profile("a", "analyze_A"), profile("b", "analyze_B"), profile("a", " ANALYZE_a "), profile("a", "")
+	c.Result.Stats.QueryStats.Fields["optimizer_version"] = structpb.NewNumberValue(9)
+	list := []*loadedProfile{a, b, c, d}
+	report, err := r.capture(t.Context(), profileCaptureTarget{}, false, func(string) (*loadedProfile, error) {
+		p := list[0]
+		list = list[1:]
+		return p, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Stable == nil || *report.Stable || report.RepeatSameOptimizer == nil || *report.RepeatSameOptimizer || report.MatchesBaseline != nil ||
+		report.Variants[0].SameOptimizer == nil || !*report.Variants[0].SameOptimizer || report.Variants[1].SameOptimizer != nil {
+		t.Fatalf("optimizer comparison must be independent: %+v", report)
+	}
+	if diff := report.RepeatDifference; diff == nil || diff.BaselineValues.AsSlice()[0] != "a" || diff.CandidateValues.AsSlice()[0] != "b" {
+		t.Fatalf("missing repeat difference: %+v", diff)
+	}
+	// A known difference takes precedence over an unreported field.
+	x, y := a.metrics(), d.metrics()
+	y.OptimizerVersion = structpb.NewStringValue("8")
+	if same := matchingOptimizer(&x, &y); same == nil || *same {
+		t.Fatal("missing package masked a known version difference")
 	}
 }
