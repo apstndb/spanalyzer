@@ -79,6 +79,17 @@ conservative headroom in bounds and row-image estimates for inserts, upserts,
 updates, and deletes. The four-column study tested matching inserts only. A
 complete observed snapshot overrides DDL-only index accounting.
 
+### Estimate update mutation budgets (`--update-budget`)
+
+```sh
+spanalyzer schema inspect --ddl schema.sql --update-budget --mutation-limit 60000
+spanalyzer schema inspect --ddl schema.sql --update-budget --table Items --update-column A --update-column B
+```
+
+`--update-budget` (default limit `80000`, leaving ordinary `schema inspect` output unchanged) estimates separate DML and Mutation API costs for full-PK existing-row updates with distinct keys and no other writes. The separate `--column` flag selects columns for coverage checks. By default each non-key writable column is evaluated alone, while `--table` and `--update-column` model one combined update. On `Items(Id PK, RefKey, A, B)` with `ByRef(RefKey) STORING (A, B)`, `A` alone costs `4`, `B` `4`, both `6`, and `RefKey` `2..6`.
+
+For a `per_row` range `[lower, upper]`, `rows_at_lower_cost` (`floor(limit/lower)`) is an optimistic ceiling and `rows_at_upper_cost` (`floor(limit/upper)`) is a conservative mutation-only model (`null` when unresolved, unmodeled, or unbounded by stored/`ON UPDATE` effects), never a commit-size, byte, or deadline guarantee ([Spanner quotas](https://docs.cloud.google.com/spanner/quotas)). Affected `STORED` columns add a separate `if_stored_written` what-if (each stored column once plus one full PK on Mutation API rewrites). Foreign-key layouts are predicted from DDL without inferred names or observed-index double-counting. Compare against actual `CommitStats`.
+
 ### Workloads across tables
 
 Keep `--sql` paired with `--table`. Omit `--table` with `--sql-file` to inspect

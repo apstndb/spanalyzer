@@ -27,6 +27,8 @@ layouts. Check `backing_index_overlaps`, `backing_index_overlaps_incomplete`, an
 index. Its physical name can change across databases. Overlap alone cannot
 establish a safe `DROP`. Verify with `PLAN` and `PROFILE`.
 
+Pass `--update-budget` to `schema inspect` for offline per-row update mutation intervals and mutation-only row ceilings per writable non-key column, or combine `--table` with repeated `--update-column` flags to model one combined, non-additive update over that column set. Unmodeled features and unbounded automatic updates (such as affected `STORED` generated columns, implicit `ON UPDATE` expressions, or unresolved FK layouts) leave upper bounds `null`. Treat `if_stored_written` as a conditional what-if scenario that never makes an unknown general upper bound finite. Row ceilings do not check commit byte size or deadlines. Validate against actual `CommitStats`.
+
 ```sh
 spanalyzer schema inspect \
   --ddl testdata/mutation-count/schema.sql --table Events \
