@@ -31,7 +31,12 @@ CREATE NULL_FILTERED INDEX ByActive ON Items(IsActive,RefKey);`
 	}
 	type report struct {
 		Tables []struct {
-			Budget *mutationcount.UpdateBudgetReport `json:"update_budget"`
+			Budget  *mutationcount.UpdateBudgetReport `json:"update_budget"`
+			Indexes []struct {
+				Coverage struct {
+					Requested []string `json:"requested"`
+				} `json:"coverage"`
+			} `json:"regular_indexes"`
 		} `json:"tables"`
 	}
 	read := func(flags ...string) map[string]*mutationcount.UpdateBudgetReport {
@@ -45,6 +50,16 @@ CREATE NULL_FILTERED INDEX ByActive ON Items(IsActive,RefKey);`
 		for _, row := range raw.Tables {
 			if row.Budget == nil {
 				t.Fatal(out)
+			}
+			if slices.Contains(flags, "--column") {
+				if len(row.Indexes) != 2 {
+					t.Fatal(out)
+				}
+				for _, idx := range row.Indexes {
+					if !slices.Equal(idx.Coverage.Requested, []string{"A"}) {
+						t.Fatalf("--update-column leaked into index coverage: %s", out)
+					}
+				}
 			}
 			byTable[row.Budget.Table] = row.Budget
 		}
