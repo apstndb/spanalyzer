@@ -175,6 +175,14 @@ func (m *profileMeasurement) capture(path string, run func() (any, error)) (any,
 	} else if m.Environment.PeakFixtures > 1 {
 		m.TimingUse = "under_load"
 	}
+	// A completed capture can still have an inconclusive or unequal result.
+	// Record the failure before serializing either receipt.
+	if batch, ok := report.(profileBatchComparison); ok && batch.failedRewrites() {
+		m.Status, m.TimingUse = "failed", "incomplete"
+		if len(m.Fixtures) == 1 {
+			m.Fixtures[0].Status = "failed"
+		}
+	}
 	if sidecar != nil {
 		err = errors.Join(err, json.NewEncoder(sidecar).Encode(m), sidecar.Close())
 	}

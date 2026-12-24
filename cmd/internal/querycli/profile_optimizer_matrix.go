@@ -29,7 +29,10 @@ func (versions optimizerVersions) preflight(pairs []preparedProfilePair, r profi
 	return nil
 }
 
-func executeSingleProfileTarget(ctx context.Context, target profileCaptureTarget, pairs []preparedProfilePair, schedule *profileSchedule, tree bool, versions optimizerVersions) (profileBatchComparison, error) {
+func executeSingleProfileTarget(ctx context.Context, target profileCaptureTarget, pairs []preparedProfilePair, schedule *profileSchedule, tree bool, versions optimizerVersions, rewrites *profileRewrites) (profileBatchComparison, error) {
+	if rewrites != nil {
+		return rewrites.run(ctx, target, tree)
+	}
 	if versions == nil {
 		return executeProfileWorkload(ctx, [2]profileCaptureTarget{target, target}, pairs, schedule, tree)
 	}

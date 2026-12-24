@@ -1308,6 +1308,8 @@ Usage of spanner-query-gen profile-compare:
         maximum concurrent fixtures on one owned Omni (1-8); pairs within a fixture stay serial (default 1)
   -fixture-timeout duration
         per-fixture timeout after runtime startup (0 disables); cleanup may take longer
+  -include-diff-values
+        with --rewrites, include the first differing row values (may expose sensitive data)
   -include-rendered-tree
         include a projected PROFILE tree in each measured side (retains identifiers)
   -measure-commit-stats
@@ -1328,6 +1330,8 @@ Usage of spanner-query-gen profile-compare:
         compare a comma-separated list of distinct optimizer versions (e.g. 4,5,6), instead of --optimizer-version
   -repeat int
         measured rounds per --capture pair; even rounds run the candidate first (default 1)
+  -rewrites string
+        JSON read-only SQL variants to compare with one repeated baseline and shared bindings on --database or one --fixture
   -rollback-dml
         with --capture and --database, allow INSERT, UPDATE and DELETE pairs: each side runs in its own read-write transaction that is always rolled back, so its row writes are not committed, but it can lock rows and contend with other work until the rollback; the seed and any effects outside the transaction are not attested
   -runtime-targets string
@@ -1525,6 +1529,65 @@ Seeded fixture, schema-pair, and `--scan-ddl` attached `PROFILE` captures read `
 - **Receipts & reconciled scope:** Seeded fixtures record `fixture.index_observation` and schema pairs record `schemas.{baseline,candidate}.index_observation`, reconciling against the whole database. Attached `--scan-ddl` captures record `scan_schema.index_observation` with `scope: "scan_ddl_tables"` and filter the observed snapshot locally to the fully qualified, case-insensitive table names declared in `--scan-ddl`. `indexes` and `managed` count in-scope indexes on those declared tables, while `ignored_indexes` and `ignored_managed` count regular and managed indexes on other tables in the attached database (`--scan-ddl` correspondence to the rest of the database remains unverified).
 - **Outcomes & fallback:** `status` is `observed`, `unavailable`, or `rejected`. If the snapshot cannot be read or disagrees with a declared index on an included table, the capture continues with DDL-only targets and records the reason. Attached captures still require `--scan-ddl` for schema attribution. Omitting `--scan-ddl` leaves no `index_observation` receipt.
 - **Observed Omni behavior:** On Omni `2026.r4-lts.3` (optimizer version 9), matching partial `--scan-ddl` exposed `leading_equality_prefix: 1` on a foreign-key backing index and linked the base-table back-join (`source_index_scan: 6`) even when an unrelated table and index existed in the attached database (`ignored_indexes: 1`, `ignored_managed: 0`).
+
+### Compare named SQL rewrites against a baseline (`--rewrites`)
+
+Use `profile compare --rewrites` to compare read-only SQL variants with one
+baseline using the same explicit typed bindings. Choose one seeded Omni
+`--fixture` or one authorized `--database` target.
+
+```sh
+spanalyzer profile compare --rewrites rewrites.json --fixture fixture.json --optimizer-version 9
+```
+
+For a fixture with `Logs(Shard INT64 NOT NULL, Id INT64 NOT NULL)`, save the
+following manifest as `rewrites.json`.
+
+```json
+{
+  "version": "v1alpha1",
+  "case_id": "count",
+  "comparison": "ordered",
+  "baseline_sql": "SELECT Shard, COUNT(*) AS N FROM Logs GROUP BY Shard ORDER BY Shard",
+  "bindings": {},
+  "variants": [
+    {
+      "name": "pipe",
+      "sql": "FROM Logs |> AGGREGATE COUNT(*) AS N GROUP BY Shard |> SELECT Shard, N |> ORDER BY Shard"
+    }
+  ]
+}
+```
+
+Within one read-only transaction the command executes the baseline twice,
+then each variant in file order. Pin the optimizer version and a fixed
+statistics package or enable fixture `analyze`. Check `same_effective_optimizer`
+on each variant. It compares the effective version and package against the
+first baseline. A known difference gives `false`. Missing evidence without a
+known difference gives `null`. A failed pin makes the comparison unavailable.
+
+- `ordered` compares rows by position. Use a total order without ties.
+- `multiset` preserves duplicate counts and ignores only top-level row order.
+  Order inside arrays still matters. Order the input to `ARRAY_AGG` explicitly.
+- Both modes compare positional column types and row wire values. Top-level
+  column aliases are informational. Avoid volatile expressions. Agreement on
+  one seed only describes those observations.
+
+Read `rewrites.matches_baseline` for the whole set and
+`rewrites.variants[].matches_baseline` for each variant. A match gives `true`
+and a difference gives `false`. An unstable baseline or capture error gives
+`null`. Any incomplete comparison makes the overall result `null`. The command
+emits JSON after successful setup and cleanup and exits nonzero unless
+the whole set matches. A failed setup or cleanup can prevent a report.
+
+For a row mismatch, `first_difference` gives one-based `baseline_row_number`
+and `candidate_row_number` (`null` on a missing side). In multiset mode it picks
+the smallest differing deterministic encoded row key and gives both counts.
+Use `--include-diff-values` only when the actual values are safe to disclose.
+
+Keep this mode separate from `--capture`, DML, repeated fixtures, schema
+comparisons, `--repeat` and `--optimizer-versions`. Reusing one baseline
+does not support a performance comparison.
 
 ### Repeat live PROFILE captures
 

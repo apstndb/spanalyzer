@@ -29,6 +29,7 @@ type profileSideTimestamps struct {
 }
 
 type profileBatchComparison struct {
+	Rewrites        *rewriteReport      `json:"rewrites,omitempty"`
 	OptimizerMatrix *optimizerMatrix    `json:"optimizer_matrix,omitempty"`
 	Measurement     *profileMeasurement `json:"measurement,omitempty"`
 	Extraction      *extractionEvidence `json:"extraction,omitempty"`

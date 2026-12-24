@@ -68,6 +68,15 @@ can create databases and commit seed writes. Keep DML rollback and explicit comm
 measurements separate, and never infer final data equality from identical affected
 counts.
 
+Use `profile compare --rewrites <file>` with one fixture or an authorized
+read-only database for named SQL variants. The baseline runs twice in the
+same transaction. Choose `ordered` with a total order or `multiset` for
+duplicate-preserving equality. Arrays stay ordered. Pin optimizer settings
+and inspect `same_effective_optimizer` and `rewrites.matches_baseline`.
+Check the per-variant results even on a nonzero exit. A null result means
+the comparison is unavailable. Omit `--include-diff-values` unless it is
+safe to disclose the first differing values.
+
 Pass `profile compare --capture <workload> --fixture <fixture>
 --optimizer-versions 4,5,6,7,8,9` (or one authorized read-only `--database`
 target with explicit live-access approval) to collect a preview `v1alpha1`

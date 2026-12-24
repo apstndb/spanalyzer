@@ -135,6 +135,8 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 	baseline := fs.String("baseline", "", "baseline PROFILE capture JSON")
 	candidate := fs.String("candidate", "", "candidate PROFILE capture JSON")
 	batch := fs.String("batch", "", "JSON manifest of PROFILE capture pairs")
+	rewriteFile := fs.String("rewrites", "", "JSON read-only SQL variants to compare with one repeated baseline and shared bindings on --database or one --fixture")
+	diffValues := fs.Bool("include-diff-values", false, "with --rewrites, include the first differing row values (may expose sensitive data)")
 	capture := fs.String("capture", "", "JSON workload of PROFILE statement pairs (DML requires --fixture, or --database with --rollback-dml)")
 	configPath := fs.String("config", "", "with --cases, query code generation config whose registered targets of --catalog form the schema-pair workload")
 	catalog := fs.String("catalog", "", "with --config and --cases, the Spanner catalog whose DDL --baseline-ddl and --candidate-ddl replace")
@@ -181,6 +183,13 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 	}
 	if fs.NArg() > 0 {
 		return fmt.Errorf("unexpected positional arguments: %v", fs.Args())
+	}
+	rewrites, err := prepareProfileRewrites(fs, *rewriteFile, *diffValues, len(fixtures), *database)
+	if err != nil {
+		return err
+	}
+	if rewrites != nil {
+		*capture = *rewriteFile
 	}
 	if err := versions.checkFlags(fs, "capture", "database", "fixture", "extraction-manifest"); err != nil {
 		return err
@@ -290,7 +299,7 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 			Schedule: schedule, IncludeTree: *includeTree, MeasureCommitStats: *measureCommitStats, CommitStatsPolicy: *commitStatsPolicy,
 			Optimizer: optimizer, RuntimeTargets: *runtimeTargets, Config: profileConfigOptions(*configPath, *catalog, *cases),
 		}
-		seededOptions := profileSeededOptions{
+		seededOptions := profileSeededOptions{Rewrites: rewrites,
 			Versions:    versions,
 			FixturePath: fixture, WorkloadPath: *capture, Extraction: extraction, Schedule: schedule, IncludeTree: *includeTree, Optimizer: optimizer, RuntimeTargets: *runtimeTargets,
 		}
@@ -308,13 +317,16 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 				}
 				return captureProfileFixtureMatrix(ctx, deps, *runtimeTargets, fixtures, prepare)
 			}
-			return captureAndCompareProfiles(ctx, profileDatabaseOptions{
+			return captureAndCompareProfiles(ctx, profileDatabaseOptions{Rewrites: rewrites,
 				Versions: versions,
 				Database: *database, WorkloadPath: *capture, Extraction: extraction, Schedule: schedule, IncludeTree: *includeTree, Optimizer: optimizer, RollbackDML: *rollbackDML, ScanDDLPath: *scanDDL,
 			}, defaultProfileDatabaseDeps())
 		})
 		if err != nil {
 			return err
+		}
+		if batch, ok := report.(profileBatchComparison); ok && batch.failedRewrites() {
+			return errors.Join(enc.Encode(batch), errors.New("PROFILE rewrites contain a mismatch, an unstable baseline or an incomplete comparison"))
 		}
 		if batch, ok := report.(profileBatchComparison); ok && batch.OptimizerMatrix != nil && !batch.OptimizerMatrix.Complete {
 			batch.Measurement.Status = "failed"
