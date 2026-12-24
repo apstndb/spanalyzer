@@ -2653,6 +2653,11 @@
                 },
                 {
                   "required": [
+                    "operator_counts"
+                  ]
+                },
+                {
+                  "required": [
                     "access_paths"
                   ]
                 },
@@ -2685,6 +2690,11 @@
                 {
                   "required": [
                     "operator_tree_sha256"
+                  ]
+                },
+                {
+                  "required": [
+                    "operator_counts"
                   ]
                 },
                 {
@@ -2854,6 +2864,83 @@
           "minLength": 1,
           "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
           "type": "string"
+        },
+        "operator_counts": {
+          "additionalProperties": false,
+          "properties": {
+            "apply_join": {
+              "description": "Physical node count, independent of execution statistics.",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "by_display_name": {
+              "additionalProperties": {
+                "description": "Number of relational nodes with this display name.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "hash_aggregate": {
+              "description": "Physical node count, independent of execution statistics.",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "hash_join": {
+              "description": "Physical node count, independent of execution statistics.",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "minor_sort": {
+              "description": "Physical node count, independent of execution statistics.",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "minor_sort_limit": {
+              "description": "Physical node count, independent of execution statistics.",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "sort": {
+              "description": "Physical node count, independent of execution statistics.",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "sort_limit": {
+              "description": "Physical node count, independent of execution statistics.",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "spool_build": {
+              "description": "Physical node count, independent of execution statistics.",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "spool_scan": {
+              "description": "Physical node count, independent of execution statistics.",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "stream_aggregate": {
+              "description": "Physical node count, independent of execution statistics.",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "by_display_name",
+            "hash_aggregate",
+            "stream_aggregate",
+            "spool_build",
+            "spool_scan",
+            "sort",
+            "minor_sort",
+            "sort_limit",
+            "minor_sort_limit",
+            "hash_join",
+            "apply_join"
+          ],
+          "type": "object"
         },
         "operator_tree_sha256": {
           "description": "SHA-256 of normalized operator tree digest input.",

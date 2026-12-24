@@ -71,6 +71,12 @@ run. Targets with no applicable SQL (such as mutation-only writes) remain
 visible as `skipped` with no error code and do not mark the matrix incomplete,
 while setup and per-version errors remain failures.
 
+Read `operator_counts` on each query (including `--summary`) or matrix row.
+It counts physical nodes when a relational plan is present. Check
+`by_display_name` for wrappers and `hash_aggregate`, `stream_aggregate`,
+`sort` and `sort_limit` for specific shapes. Use `operator_family_counts`
+for normalized contract families.
+
 Distinguish key coverage (`leading_equality_prefix`) from `seekable_key_size`, check
 `physical_source_index_scan` for lookups, and record backend and optimizer settings.
 Run `plan report --index-compare` for a query or a DML-enabled UPDATE or DELETE

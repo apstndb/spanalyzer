@@ -44,6 +44,7 @@ type profileScanAccess struct {
 }
 
 type profileMetrics struct {
+	OperatorCounts     *operatorCounts `json:"operator_counts,omitempty"`
 	RenderedTree       string          `json:"rendered_tree,omitempty"`
 	PlanNodesSHA256    string          `json:"plan_nodes_sha256,omitempty"`
 	SQLSHA256          string          `json:"sql_sha256"`
@@ -410,6 +411,7 @@ func compareProfiles(a, b *loadedProfile, includeTree bool) (profileComparison, 
 func (p *loadedProfile) metrics() profileMetrics {
 	summary := profile.Summarize(p.Result.GetStats())
 	m := profileMetrics{
+		OperatorCounts:             countOperators(p.Result.GetStats().GetQueryPlan()),
 		PlanNodesSHA256:            summary.PlanNodesSHA256,
 		ClientFirstRowTime:         p.clientFirst,
 		ClientDrainTime:            p.clientDrain,

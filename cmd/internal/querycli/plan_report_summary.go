@@ -39,6 +39,7 @@ type planReportSummarySource struct {
 }
 
 type planReportSummaryQuery struct {
+	OperatorCounts        *operatorCounts                           `json:"operator_counts,omitempty"`
 	SeekComparison        *planReportSeekComparison                 `json:"seek_comparison,omitempty"`
 	MutationCounts        map[string]spanalyzer.MutationCountReport `json:"mutation_counts,omitempty"`
 	MutationCountError    string                                    `json:"mutation_count_error,omitempty"`
@@ -111,6 +112,7 @@ func summarizePlanReport(report planReport) planReportSummary {
 			ClassificationNotes:   query.ClassificationNotes,
 		}
 		if query.Status == "ok" {
+			q.OperatorCounts = query.OperatorCounts
 			paths := query.AccessPaths
 			if paths == nil {
 				paths = []planReportAccessPath{}
