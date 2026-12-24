@@ -29,6 +29,7 @@ type profileSideTimestamps struct {
 }
 
 type profileBatchComparison struct {
+	DDLPhases       *profilePhaseReport `json:"ddl_phases,omitempty"`
 	Rewrites        *rewriteReport      `json:"rewrites,omitempty"`
 	OptimizerMatrix *optimizerMatrix    `json:"optimizer_matrix,omitempty"`
 	Measurement     *profileMeasurement `json:"measurement,omitempty"`

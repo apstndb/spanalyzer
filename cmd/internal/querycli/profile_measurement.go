@@ -177,7 +177,7 @@ func (m *profileMeasurement) capture(path string, run func() (any, error)) (any,
 	}
 	// A completed capture can still have an inconclusive or unequal result.
 	// Record the failure before serializing either receipt.
-	if batch, ok := report.(profileBatchComparison); ok && batch.failedRewrites() {
+	if batch, ok := report.(profileBatchComparison); ok && (batch.failedRewrites() || batch.failedPhases()) {
 		m.Status, m.TimingUse = "failed", "incomplete"
 		if len(m.Fixtures) == 1 {
 			m.Fixtures[0].Status = "failed"
