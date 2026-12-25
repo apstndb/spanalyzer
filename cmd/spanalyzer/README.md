@@ -784,6 +784,15 @@ logical annotations. The report also resolves CTEs, simple pipe queries, and
 `UPDATE`/`DELETE` targets. CTE reuse can leave the logical count unavailable.
 Read the physical source on its own when the logical relationship is
 ambiguous.
+The warning `foreign-key-join-not-scanned` appears when a query joins a child
+and parent table on exactly the column pairs of a foreign key, but the plan
+scans only the child. A query meant to check that the rows match can then
+depend on the constraint instead of the stored parent rows. The warning reports
+the SQL and the scans. It does not prove why the parent scan is absent. An
+unused parent in a `LEFT JOIN`, for example, may need only a unique parent key.
+No warning appears if the plan omits the child scan too, so its absence does
+not show that a check read both tables. To audit the data, read the key columns from
+each table separately at one timestamp and compare the pairs in the client.
 See the attribution rules in [scan relationships](PLAN_CONTRACTS.md#logical-access-paths-and-predicates).
 For latency and rows read, use `PROFILE` on
 representative data and `profile-compare` for captured reads.
