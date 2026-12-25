@@ -73,12 +73,16 @@ func (a *spannerPlanReportAnalyzer) analyzeVersion(ctx context.Context, stmt spa
 	return plan, err
 }
 
-func planReportSchemaScanTargets(schema querygen.QueryCodegenSchema, baseDir string) ([]plancontract.ScanTarget, error) {
+func planReportSchemaCatalog(schema querygen.QueryCodegenSchema, baseDir string) (*spanalyzer.Catalog, error) {
 	ddls, err := planReportDDLs(schema, baseDir)
 	if err != nil {
 		return nil, err
 	}
-	catalog, err := spanalyzer.BuildSchemaCatalog(schema.Name, strings.Join(ddls, ";\n"))
+	return spanalyzer.BuildSchemaCatalog(schema.Name, strings.Join(ddls, ";\n"))
+}
+
+func planReportSchemaScanTargets(schema querygen.QueryCodegenSchema, baseDir string) ([]plancontract.ScanTarget, error) {
+	catalog, err := planReportSchemaCatalog(schema, baseDir)
 	if err != nil {
 		return nil, err
 	}

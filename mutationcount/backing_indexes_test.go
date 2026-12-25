@@ -329,6 +329,47 @@ CREATE TABLE T(CA INT64 NOT NULL,CB INT64 NOT NULL,CC INT64 NOT NULL,CD INT64 NO
 	}
 }
 
+// Reordering the declared pairs keeps the logical relation. The built index
+// pair must follow it, even though the pair order decides whether a child
+// primary key can take the place of the referencing index.
+func TestPredictBackingIndexesPairedReorder(t *testing.T) {
+	const ddlText = `CREATE TABLE P(A INT64 NOT NULL,B INT64 NOT NULL,C INT64 NOT NULL,D INT64 NOT NULL,Id INT64 NOT NULL) PRIMARY KEY(Id);
+CREATE TABLE T(CA INT64 NOT NULL,CB INT64 NOT NULL,CC INT64 NOT NULL,CD INT64 NOT NULL,Id INT64 NOT NULL,
+ FOREIGN KEY(%s) REFERENCES P(%s)) PRIMARY KEY(%s);`
+	relation := map[string]string{"CA": "B", "CB": "C", "CC": "D", "CD": "A"}
+	for _, tc := range []struct {
+		columns, references string
+		cycleKeyCovers      bool // for child PRIMARY KEY(CB,CC,CD,CA)
+	}{
+		{"CA,CB,CC,CD", "B,C,D,A", true},
+		{"CD,CA,CB,CC", "A,B,C,D", false},
+	} {
+		for _, childPK := range []string{"Id", "CB,CC,CD,CA"} {
+			got := mutationTestAnalyzer(t, fmt.Sprintf(ddlText, tc.columns, tc.references, childPK)).PredictBackingIndexes()
+			want := 2
+			if childPK != "Id" && tc.cycleKeyCovers {
+				want = 1
+			}
+			if len(got.Unresolved) != 0 || len(got.Indexes) != want {
+				t.Fatalf("FK(%s) child PK(%s): %+v", tc.columns, childPK, got)
+			}
+			if want == 1 {
+				continue
+			}
+			parent, child := got.Indexes[0], got.Indexes[1]
+			if parent.Table != "P" || child.Table != "T" || len(parent.Keys) != 4 || len(child.Keys) != 4 {
+				t.Fatalf("FK(%s): %+v", tc.columns, got)
+			}
+			for i, column := range child.Keys {
+				if relation[column] != parent.Keys[i] {
+					t.Errorf("FK(%s) child PK(%s): %v does not correspond to %v", tc.columns, childPK, child.Keys, parent.Keys)
+					break
+				}
+			}
+		}
+	}
+}
+
 func TestPredictBackingIndexesChildDeclarationOrder(t *testing.T) {
 	const schema = `CREATE TABLE P(A INT64 NOT NULL,B INT64 NOT NULL,C INT64 NOT NULL) PRIMARY KEY(A,B,C);
 CREATE TABLE T(Id INT64 NOT NULL,X INT64 NOT NULL,Y INT64 NOT NULL,Z INT64 NOT NULL,

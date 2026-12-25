@@ -694,6 +694,7 @@ func buildPlanReportWithAnalyzer(ctx context.Context, config querygen.QueryCodeg
 	openErrorsBySource := map[string]error{}
 	scanTargetsBySource := map[string][]plancontract.ScanTarget{}
 	scanTargetErrorsBySource := map[string]error{}
+	schemaCatalogsBySource := map[string]*spanalyzer.Catalog{}
 	protoDescriptorsBySource := map[string]*spanalyzer.ProtoDescriptorSet{}
 	protoDescriptorDigestsBySource := map[string]string{}
 	defer func() {
@@ -839,9 +840,13 @@ func buildPlanReportWithAnalyzer(ctx context.Context, config querygen.QueryCodeg
 				}
 				report.Warnings = append(report.Warnings, planReportDiagnostic{ID: warningID, Message: fmt.Sprintf("catalog %s: %v", catalog, observeErr)})
 			}
-			targets, targetErr := planReportSchemaScanTargets(schema, baseDir)
+			var targets []plancontract.ScanTarget
+			schemaCatalog, targetErr := planReportSchemaCatalog(schema, baseDir)
 			if targetErr != nil {
 				scanTargetErrorsBySource[catalog] = targetErr
+			} else {
+				targets = catalogScanTargets(schemaCatalog)
+				schemaCatalogsBySource[catalog] = schemaCatalog
 			}
 			if model != nil {
 				kept := targets[:0]
@@ -930,6 +935,7 @@ func buildPlanReportWithAnalyzer(ctx context.Context, config querygen.QueryCodeg
 		operatorEdges := planReportOperatorEdges(queryPlan)
 		accessPaths := planReportAccessPaths(queryPlan, scanTargetsBySource[catalog])
 		annotateScanRelationships(sql, queryPlan, accessPaths, scanTargetsBySource[catalog])
+		report.Warnings = append(report.Warnings, foreignKeyJoinWarnings(reportQuery.TargetID, sql, accessPaths, schemaCatalogsBySource[catalog])...)
 		var rendered string
 		if !opts.Summary {
 			rendered, err = renderPlanReportTree(queryPlan, accessPaths, opts)

@@ -981,6 +981,22 @@ The current parser also leaves `WITH RECURSIVE` unavailable. The report can stil
 `physical_source_index_scan` wherever the plan proves the relationship.
 [GoogleSQL pipe syntax](https://docs.cloud.google.com/spanner/docs/reference/standard-sql/pipe-syntax)
 
+The top-level warning `foreign-key-join-not-scanned` uses these counts. It
+requires a query with one reference to the parent, a join with qualified
+`ON` equalities that equal the foreign key's column pairs in any order, a
+child scan for every child reference, and no scan of the parent. An outer join
+must preserve the child: `LEFT JOIN` with the child on the left, or
+`RIGHT JOIN` with the child on the right. The check sees only the SQL and the
+scans. It can therefore also fire on such an outer join when the parent key is
+unique and its columns are unused, where no foreign key is needed to drop the
+parent. It is withheld if the plan omits the child scan too, for example if an
+orphan check on `NOT NULL` columns becomes an empty result. It is also withheld
+if any scan target is unresolved, since an unnamed backing index could read the
+parent. Each distinct set of column pairs gives one warning, which names every
+constraint on those pairs. The check does not cover `USING`, `WHERE` joins,
+`IN` or `EXISTS` subqueries, extra `ON` terms, self-references, or DML. It
+does not change contract results or the exit status.
+
 When tracing through an inner `Cross Apply` or `Distributed Cross Apply`, an
 undeclared slot passes through unchanged, and a `Batch` or `Map` output must
 rename one bare slot. The trace enters only the input or `Map` side that
