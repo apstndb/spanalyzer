@@ -50,7 +50,7 @@ CREATE TABLE Surrogates (Id INT64 NOT NULL, CreatedAt TIMESTAMP, Owner STRING(MA
 		"@{OPTIMIZER_VERSION=9} DELETE FROM T WHERE Id=@id",
 		"@{OPTIMIZER_VERSION=9} INSERT INTO T (Id, Value) VALUES (@id, @value)",
 	} {
-		params, err := planReportParamValues([]querygen.QueryCodegenParam{{Name: "id", Type: "INT64"}, {Name: "value", Type: "STRING"}})
+		params, err := planReportParamValues(nil, []querygen.QueryCodegenParam{{Name: "id", Type: "INT64"}, {Name: "value", Type: "STRING"}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -70,7 +70,7 @@ CREATE TABLE Surrogates (Id INT64 NOT NULL, CreatedAt TIMESTAMP, Owner STRING(MA
 		}
 	}
 	t.Run("NestedStructArrayParameter", func(t *testing.T) {
-		params, err := planReportParamValues([]querygen.QueryCodegenParam{{Name: "items", Type: "ARRAY<STRUCT<id INT64, nested STRUCT<label STRING, tags ARRAY<STRING>>>>"}})
+		params, err := planReportParamValues(nil, []querygen.QueryCodegenParam{{Name: "items", Type: "ARRAY<STRUCT<id INT64, nested STRUCT<label STRING, tags ARRAY<STRING>>>>"}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -81,7 +81,7 @@ CREATE TABLE Surrogates (Id INT64 NOT NULL, CreatedAt TIMESTAMP, Owner STRING(MA
 			t.Fatalf("nested array PLAN: %v", err)
 		}
 	})
-	params, err := planReportParamValues([]querygen.QueryCodegenParam{{Name: "shard", Type: "INT64"}, {Name: "start", Type: "TIMESTAMP"}, {Name: "owner", Type: "STRING"}, {Name: "id", Type: "INT64"}})
+	params, err := planReportParamValues(nil, []querygen.QueryCodegenParam{{Name: "shard", Type: "INT64"}, {Name: "start", Type: "TIMESTAMP"}, {Name: "owner", Type: "STRING"}, {Name: "id", Type: "INT64"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,4 +242,24 @@ CREATE TABLE Surrogates (Id INT64 NOT NULL, CreatedAt TIMESTAMP, Owner STRING(MA
 			t.Fatalf("report DML changed data: %q, %v", value, err)
 		}
 	})
+}
+
+func TestIntegrationPlanReportEnumParametersOnOmni(t *testing.T) {
+	if os.Getenv("SPANEMUBOOST_ENABLE_OMNI_TESTS") == "" {
+		t.Skip("set SPANEMUBOOST_ENABLE_OMNI_TESTS=1 to run Spanner Omni tests")
+	}
+	querygenOmniIntegrationRequireRuntime(t)
+	config, model, dir, opts := enumReportFixture(t)
+	report, err := buildPlanReportWithRuntime(t.Context(), config, model, dir, opts, querygenOmniRuntime(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.TargetSummary.Planned != len(model.Queries) || report.TargetSummary.Errors != 0 {
+		t.Errorf("expected all enum queries to be planned: %+v", report.TargetSummary)
+	}
+	for _, q := range report.Queries {
+		if q.Status != "ok" || q.ProtoDescriptorSHA256 == "" || q.OperatorTreeSHA256 == "" {
+			t.Errorf("%s: status=%s error=%s descriptors=%s plan=%s", q.TargetID, q.Status, q.Error, q.ProtoDescriptorSHA256, q.OperatorTreeSHA256)
+		}
+	}
 }

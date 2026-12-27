@@ -191,6 +191,24 @@ func profileConfigTargets(config querygen.QueryCodegenConfig, plan *querygen.Que
 	return out
 }
 
+// PROFILE fixtures only apply DDL. Without descriptors, ParseTypeSpec
+// cannot distinguish a message from an enum, even inside an array or
+// struct. Treating both as PROTO would skip enum number validation.
+func profileNeedsProtoDescriptors(spec *spanalyzer.TypeSpec) bool {
+	if spec == nil {
+		return false
+	}
+	if spec.ProtoTypeFQN != "" || profileNeedsProtoDescriptors(spec.ArrayElement) {
+		return true
+	}
+	for _, field := range spec.StructFields {
+		if profileNeedsProtoDescriptors(field.Type) {
+			return true
+		}
+	}
+	return false
+}
+
 // profileConfigPair resolves one case. Both sides must resolve the target to
 // the same SQL and parameter types; otherwise a difference in the captures
 // could not be attributed to the schema alone.
@@ -226,6 +244,9 @@ func profileConfigPair(c profileConfigCase, targets [2]map[string]profileConfigT
 		spec, err := spanalyzer.ParseTypeSpec("param", param.Type)
 		if err != nil {
 			return preparedProfilePair{}, record, fmt.Errorf("parameter %q: %w", param.Name, err)
+		}
+		if profileNeedsProtoDescriptors(spec) {
+			return preparedProfilePair{}, record, fmt.Errorf("parameter %q type %s requires proto descriptors, which PROFILE --cases does not apply", param.Name, param.Type)
 		}
 		typ, err := spec.SpannerPB()
 		if err != nil {

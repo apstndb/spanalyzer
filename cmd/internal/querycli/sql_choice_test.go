@@ -100,7 +100,7 @@ func TestSQLChoiceCLIAndPlanInputs(t *testing.T) {
 		t.Fatalf("PLAN targets = %d", len(targets))
 	}
 	for _, target := range targets {
-		values, err := planReportParamValues(target.Params)
+		values, err := planReportParamValues(nil, target.Params)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -116,7 +116,7 @@ func TestSQLChoiceCLIAndPlanInputs(t *testing.T) {
 			}
 		}
 	}
-	values, err := planReportParamValues([]querygen.QueryCodegenParam{{Name: "selector", Optional: " SQL_CHOICE "}})
+	values, err := planReportParamValues(nil, []querygen.QueryCodegenParam{{Name: "selector", Optional: " SQL_CHOICE "}})
 	if err != nil || values != nil {
 		t.Fatalf("selector-only params = %v, %v", values, err)
 	}

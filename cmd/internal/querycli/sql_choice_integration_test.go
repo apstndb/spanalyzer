@@ -54,7 +54,7 @@ func querygenIntegrationSQLChoices(t *testing.T, runtime spanemuboost.RuntimeHan
 	for _, target := range querygen.ExpandPlanReportQueries(plan.Queries) {
 		t.Run(target.ReportVariant.Label, func(t *testing.T) {
 			stmt := spanner.NewStatement(target.SQL)
-			values, err := planReportParamValues(target.Params)
+			values, err := planReportParamValues(nil, target.Params)
 			if err != nil {
 				t.Fatal(err)
 			}

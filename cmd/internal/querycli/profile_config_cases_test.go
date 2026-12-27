@@ -2,12 +2,14 @@ package querycli
 
 import (
 	"bytes"
+	"encoding/json"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/apstndb/spanalyzer/internal/profilecheck"
+	"github.com/apstndb/spanalyzer/internal/querygen"
 )
 
 // profileConfigFixture extends the plan-compare fixture with an optional
@@ -177,5 +179,19 @@ func TestProfileConfigFlagRejections(t *testing.T) {
 				t.Fatalf("err = %v, want %q", err, tc.want)
 			}
 		})
+	}
+}
+
+func TestProfileConfigPairRejectsUnresolvedProtoTypes(t *testing.T) {
+	for _, typ := range []string{planReportUserType, "ARRAY<STRUCT<kind " + planReportUserType + ">>", "examples.user.User"} {
+		targets := map[string]profileConfigTarget{"query/T": {
+			sql:    "SELECT @id",
+			params: []querygen.QueryCodegenParam{{Name: "id", Type: typ}},
+		}}
+		c := profileConfigCase{CaseID: "sample", Target: "query/T", Values: map[string]json.RawMessage{"id": json.RawMessage("null")}}
+		_, _, err := profileConfigPair(c, [2]map[string]profileConfigTarget{targets, targets}, "app")
+		if err == nil || !strings.Contains(err.Error(), "proto descriptors") || !strings.Contains(err.Error(), typ) {
+			t.Errorf("parameter type %s: %v", typ, err)
+		}
 	}
 }

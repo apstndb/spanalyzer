@@ -695,6 +695,7 @@ func buildPlanReportWithAnalyzer(ctx context.Context, config querygen.QueryCodeg
 	scanTargetsBySource := map[string][]plancontract.ScanTarget{}
 	scanTargetErrorsBySource := map[string]error{}
 	schemaCatalogsBySource := map[string]*spanalyzer.Catalog{}
+	enumsBySource := map[string]planReportEnumValues{}
 	protoDescriptorsBySource := map[string]*spanalyzer.ProtoDescriptorSet{}
 	protoDescriptorDigestsBySource := map[string]string{}
 	defer func() {
@@ -847,6 +848,16 @@ func buildPlanReportWithAnalyzer(ctx context.Context, config querygen.QueryCodeg
 			} else {
 				targets = catalogScanTargets(schemaCatalog)
 				schemaCatalogsBySource[catalog] = schemaCatalog
+				enums, err := planReportEnumPlaceholders(schemaCatalog, descriptors)
+				if err != nil {
+					openErrorsBySource[catalog] = fmt.Errorf("resolve plan-report enums for catalog %s: %w", catalog, err)
+					reportQuery.Status = "error"
+					reportQuery.Error = openErrorsBySource[catalog].Error()
+					report.TargetSummary.Errors++
+					report.Queries = append(report.Queries, reportQuery)
+					continue
+				}
+				enumsBySource[catalog] = enums
 			}
 			if model != nil {
 				kept := targets[:0]
@@ -888,7 +899,7 @@ func buildPlanReportWithAnalyzer(ctx context.Context, config querygen.QueryCodeg
 			continue
 		}
 		stmt := spanner.NewStatement(sql)
-		values, err := planReportParamValues(params)
+		values, err := planReportParamValues(enumsBySource[catalog], params)
 		if err != nil {
 			reportQuery.Status = "error"
 			reportQuery.Error = err.Error()
@@ -1272,7 +1283,7 @@ func planReportScopedParams(params []querygen.QueryCodegenParam, scope string) [
 	return out
 }
 
-func planReportParamValues(params []querygen.QueryCodegenParam) (map[string]interface{}, error) {
+func planReportParamValues(enums planReportEnumValues, params []querygen.QueryCodegenParam) (map[string]interface{}, error) {
 	if len(params) == 0 {
 		return nil, nil
 	}
@@ -1288,7 +1299,7 @@ func planReportParamValues(params []querygen.QueryCodegenParam) (map[string]inte
 		if err != nil {
 			return nil, fmt.Errorf("param %s: %w", param.Name, err)
 		}
-		value, err := planReportParamValue(spec)
+		value, err := planReportParamValue(enums, spec)
 		if err != nil {
 			return nil, fmt.Errorf("param %s type %s: %w", param.Name, param.Type, err)
 		}
@@ -1300,7 +1311,7 @@ func planReportParamValues(params []querygen.QueryCodegenParam) (map[string]inte
 	return values, nil
 }
 
-func planReportParamValue(spec *spanalyzer.TypeSpec) (interface{}, error) {
+func planReportParamValue(enums planReportEnumValues, spec *spanalyzer.TypeSpec) (interface{}, error) {
 	if spec == nil {
 		return nil, fmt.Errorf("nil type")
 	}
@@ -1325,22 +1336,22 @@ func planReportParamValue(spec *spanalyzer.TypeSpec) (interface{}, error) {
 		return time.Unix(0, 0).UTC(), nil
 	case spannerpb.TypeCode_JSON:
 		return spanner.NullJSON{Value: map[string]interface{}{"value": 1}, Valid: true}, nil
-	case spannerpb.TypeCode_STRUCT:
-		return planReportGenericParamValue(spec)
+	case spannerpb.TypeCode_STRUCT, spannerpb.TypeCode_PROTO, spannerpb.TypeCode_ENUM:
+		return planReportGenericParamValue(enums, spec)
 	case spannerpb.TypeCode_ARRAY:
-		return planReportArrayParamValue(spec.ArrayElement)
+		return planReportArrayParamValue(enums, spec.ArrayElement)
 	default:
 		return nil, fmt.Errorf("unsupported plan-report parameter type %s", spec.Code)
 	}
 }
 
-func planReportArrayParamValue(element *spanalyzer.TypeSpec) (interface{}, error) {
+func planReportArrayParamValue(enums planReportEnumValues, element *spanalyzer.TypeSpec) (interface{}, error) {
 	if element == nil {
 		return nil, fmt.Errorf("nil array element type")
 	}
 	switch element.Code {
-	case spannerpb.TypeCode_STRUCT, spannerpb.TypeCode_NUMERIC, spannerpb.TypeCode_JSON:
-		return planReportGenericParamValue(&spanalyzer.TypeSpec{Code: spannerpb.TypeCode_ARRAY, ArrayElement: element})
+	case spannerpb.TypeCode_STRUCT, spannerpb.TypeCode_NUMERIC, spannerpb.TypeCode_JSON, spannerpb.TypeCode_PROTO, spannerpb.TypeCode_ENUM:
+		return planReportGenericParamValue(enums, &spanalyzer.TypeSpec{Code: spannerpb.TypeCode_ARRAY, ArrayElement: element})
 	case spannerpb.TypeCode_BOOL:
 		return []bool{true}, nil
 	case spannerpb.TypeCode_INT64:
