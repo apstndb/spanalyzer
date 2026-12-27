@@ -141,7 +141,7 @@ func (a *Analyzer) FunctionCatalogDebugString(verbose bool) (string, error) {
 }
 
 func (a *Analyzer) AddQueryParameter(name string, spec *TypeSpec) error {
-	typ, err := a.googleSQL.TypeSpecToGoogleSQLType(spec)
+	typ, err := a.googleSQL.queryParameterType(spec)
 	if err != nil {
 		return err
 	}
@@ -152,7 +152,7 @@ func (a *Analyzer) AddQueryParameter(name string, spec *TypeSpec) error {
 }
 
 func (a *Analyzer) AddPositionalQueryParameter(spec *TypeSpec) error {
-	typ, err := a.googleSQL.TypeSpecToGoogleSQLType(spec)
+	typ, err := a.googleSQL.queryParameterType(spec)
 	if err != nil {
 		return err
 	}
