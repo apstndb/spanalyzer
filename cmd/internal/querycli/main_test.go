@@ -4939,7 +4939,7 @@ func TestPlanReportStableInputPath(t *testing.T) {
 }
 
 func TestPlanReportParamValues(t *testing.T) {
-	values, err := planReportParamValues([]querygen.QueryCodegenParam{
+	values, err := planReportParamValues(nil, []querygen.QueryCodegenParam{
 		{Name: "active", Type: "BOOL"},
 		{Name: "id", Type: "INT64"},
 		{Name: "amount", Type: "NUMERIC"},
@@ -4971,7 +4971,7 @@ func TestPlanReportParamValues(t *testing.T) {
 }
 
 func TestPlanReportParamValuesOnlyOrderByChoiceReturnsNil(t *testing.T) {
-	values, err := planReportParamValues([]querygen.QueryCodegenParam{{
+	values, err := planReportParamValues(nil, []querygen.QueryCodegenParam{{
 		Name:     "sort",
 		Optional: "ORDERBY_CHOICE",
 		Default:  "name",
@@ -4986,7 +4986,7 @@ func TestPlanReportParamValuesOnlyOrderByChoiceReturnsNil(t *testing.T) {
 }
 
 func TestPlanReportParamValuesSupportStruct(t *testing.T) {
-	values, err := planReportParamValues([]querygen.QueryCodegenParam{{Name: "payload", Type: "STRUCT<id INT64>"}})
+	values, err := planReportParamValues(nil, []querygen.QueryCodegenParam{{Name: "payload", Type: "STRUCT<id INT64>"}})
 	if err != nil || values["payload"] == nil {
 		t.Fatalf("STRUCT value = %v, %v", values, err)
 	}

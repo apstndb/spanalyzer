@@ -9,13 +9,32 @@ import (
 )
 
 func typeSpecToGoogleSQLTypeWithProto(tf *googlesql.TypeFactory, spec *TypeSpec, catalog *Catalog, descriptorPool *googlesql.DescriptorPool) (googlesql.Googlesql_TypeNode, error) {
+	return convertGoogleSQLType(tf, spec, catalog, descriptorPool, false)
+}
+
+func (c *GoogleSQLCatalog) queryParameterType(spec *TypeSpec) (googlesql.Googlesql_TypeNode, error) {
+	return convertGoogleSQLType(c.TypeFactory, spec, c.SpannerCatalog, c.DescriptorPool, true)
+}
+
+func convertGoogleSQLType(tf *googlesql.TypeFactory, spec *TypeSpec, catalog *Catalog, descriptorPool *googlesql.DescriptorPool, parameter bool) (googlesql.Googlesql_TypeNode, error) {
 	if spec == nil {
 		return nil, fmt.Errorf("nil type spec")
 	}
 	if spec.Tokenlist {
 		return tf.GetTokenlist()
 	}
-	switch spec.Code {
+	// Resolve query parameters after the catalog has loaded its descriptors.
+	// Both parsed and explicitly typed ENUM parameters need a bundle entry.
+	// A view can project an enum field of a bundled message without naming
+	// the enum as a parameter, so keep this check out of column conversion.
+	code := spec.Code
+	if parameter && catalog != nil && descriptorPool != nil {
+		code = catalogmodel.ResolvedTypeCode(spec, catalog.ProtoDescriptors)
+		if code == spannerpb.TypeCode_ENUM && !catalog.ProtoTypes[spec.ProtoTypeFQN] {
+			return nil, fmt.Errorf("proto type %s is not in the active proto bundle", spec.ProtoTypeFQN)
+		}
+	}
+	switch code {
 	case spannerpb.TypeCode_BOOL:
 		return tf.GetBool()
 	case spannerpb.TypeCode_INT64:
@@ -41,7 +60,7 @@ func typeSpecToGoogleSQLTypeWithProto(tf *googlesql.TypeFactory, spec *TypeSpec,
 	case spannerpb.TypeCode_UUID:
 		return tf.GetUuid()
 	case spannerpb.TypeCode_ARRAY:
-		elem, err := typeSpecToGoogleSQLTypeWithProto(tf, spec.ArrayElement, catalog, descriptorPool)
+		elem, err := convertGoogleSQLType(tf, spec.ArrayElement, catalog, descriptorPool, parameter)
 		if err != nil {
 			return nil, err
 		}
@@ -49,7 +68,7 @@ func typeSpecToGoogleSQLTypeWithProto(tf *googlesql.TypeFactory, spec *TypeSpec,
 	case spannerpb.TypeCode_STRUCT:
 		fields := make([]*googlesql.StructField, 0, len(spec.StructFields))
 		for _, field := range spec.StructFields {
-			fieldType, err := typeSpecToGoogleSQLTypeWithProto(tf, field.Type, catalog, descriptorPool)
+			fieldType, err := convertGoogleSQLType(tf, field.Type, catalog, descriptorPool, parameter)
 			if err != nil {
 				return nil, err
 			}

@@ -149,10 +149,17 @@ func (c *Catalog) resolveProtoTypeCode(spec *TypeSpec) {
 			c.resolveProtoTypeCode(field.Type)
 		}
 	case spannerpb.TypeCode_PROTO:
-		if c.ProtoDescriptors != nil && c.ProtoDescriptors.enums[spec.ProtoTypeFQN] != nil {
-			spec.Code = spannerpb.TypeCode_ENUM
-		}
+		spec.Code = ResolvedTypeCode(spec, c.ProtoDescriptors)
 	}
+}
+
+// ResolvedTypeCode disambiguates a parsed named type without changing the
+// caller's TypeSpec. SQL uses the same syntax for messages and enums.
+func ResolvedTypeCode(spec *TypeSpec, descriptors *ProtoDescriptorSet) spannerpb.TypeCode {
+	if spec.Code == spannerpb.TypeCode_PROTO && descriptors != nil && descriptors.enums[spec.ProtoTypeFQN] != nil {
+		return spannerpb.TypeCode_ENUM
+	}
+	return spec.Code
 }
 
 func (c *Catalog) ProtoShadowStructType(fqn string) (*TypeSpec, error) {

@@ -184,7 +184,7 @@ func TestCapturedPlanAccessPathKeepsSeekAndResidualColumns(t *testing.T) {
 }
 
 func TestStructuredPlanParametersPreserveTypeAndValue(t *testing.T) {
-	values, err := planReportParamValues([]querygen.QueryCodegenParam{{Name: "items", Type: "ARRAY<STRUCT<id INT64, nested STRUCT<label STRING, tags ARRAY<STRING>>>>"}})
+	values, err := planReportParamValues(nil, []querygen.QueryCodegenParam{{Name: "items", Type: "ARRAY<STRUCT<id INT64, nested STRUCT<label STRING, tags ARRAY<STRING>>>>"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +199,7 @@ func TestStructuredPlanParametersPreserveTypeAndValue(t *testing.T) {
 	if !proto.Equal(value.Value, want) {
 		t.Fatalf("nested typed parameter = %v, want %v", value.Value, want)
 	}
-	simple, err := planReportParamValues([]querygen.QueryCodegenParam{{Name: "items", Type: "ARRAY<STRUCT<id INT64>>"}})
+	simple, err := planReportParamValues(nil, []querygen.QueryCodegenParam{{Name: "items", Type: "ARRAY<STRUCT<id INT64>>"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -361,7 +361,7 @@ func TestPlanReportPreservesUnresolvedConditionReferences(t *testing.T) {
 }
 
 func TestPlanReportRejectsUnsupportedProtoParameters(t *testing.T) {
-	_, err := planReportParamValue(&spanalyzer.TypeSpec{Code: spannerpb.TypeCode_PROTO, ProtoTypeFQN: "example.Message"})
+	_, err := planReportParamValue(nil, &spanalyzer.TypeSpec{Code: spannerpb.TypeCode_PROTO, ProtoTypeFQN: "example.Message"})
 	if err == nil {
 		t.Fatal("unsupported PROTO parameter must fail explicitly")
 	}

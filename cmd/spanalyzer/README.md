@@ -348,6 +348,13 @@ Catalog `proto_descriptors` are merged by descriptor file name and passed to
 Omni together with DDL, so CREATE/ALTER PROTO BUNDLE setup uses the same proto
 definitions as static query analysis; conflicting duplicate definitions fail
 before database creation.
+
+For an enum parameter, use its fully qualified type name from the active
+proto bundle, such as `examples.user.User.UserType`. The report binds the
+first declared enum number, including inside arrays and structs. A proto2
+enum can start at a nonzero value. The placeholder is for planning only.
+Message-valued parameters remain unsupported by `plan-report`.
+
 Random databases are retained by default on attached endpoints. This avoids
 collisions and repeated database deletion operations; it also consumes database
 capacity over successive invocations. Use `--drop-created-databases` to delete
@@ -2116,6 +2123,10 @@ spanner-query-gen profile-compare --config querygen.yaml --catalog app \
   --baseline-ddl baseline.sql --candidate-ddl regular.sql --candidate-ddl covering.sql \
   --optimizer-version 8
 ```
+
+PROFILE fixtures apply DDL without proto descriptors. The `--cases` path
+rejects enum and message parameters before starting a runtime, including
+parameters nested in arrays and structs.
 
 For this example, register the read under `queries` in `querygen.yaml`.
 
