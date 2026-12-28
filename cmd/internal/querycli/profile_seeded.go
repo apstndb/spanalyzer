@@ -99,6 +99,7 @@ type profileSeedCheckReceipt struct {
 }
 
 type preparedProfileFixture struct {
+	preflight profilePreflight
 	profileSeedFixture
 	digest          string
 	seedInputDigest string
@@ -180,6 +181,11 @@ func readProfileFixture(path string, externalDDL bool) (preparedProfileFixture, 
 				return out, err
 			}
 			slices.Sort(out.expected)
+		}
+	}
+	if !externalDDL {
+		if out.preflight, err = checkProfileSchema(out.DDL, out.commits); err != nil {
+			return out, err
 		}
 	}
 	out.digest = planReportDigest(string(data))

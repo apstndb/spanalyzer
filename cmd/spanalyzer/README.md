@@ -1288,6 +1288,23 @@ sorts. Use separate result types for branches with different shapes. Avoid
 using `ORDER BY 1` to stand in for an unknown expression. Sorting by the first projected column can add or remove a sort. Write a fresh file
 before merging aliases or front matter.
 
+## Offline fixture and DDL preflight
+
+`spanalyzer profile preflight` checks one inline-DDL `v1alpha1` fixture (with `seed` or `seed_commits`) or one SQL DDL file offline without a database or Docker. Pass one of `--fixture` or `--ddl`.
+
+```sh
+spanalyzer profile preflight --fixture fixture.json
+spanalyzer profile preflight --ddl schema.sql
+```
+
+Valid input writes a JSON receipt with `ddl_statements`, `seed_statements`, `bounded_string_literals`, `schema_available`, and any `warnings`, then exits `0`. The first blocking static error exits `1` without quoting literal values or SQL text. Diagnostics may still name schema identifiers.
+
+The same blocking guards run before runtime startup for `profile compare` fixtures and paired DDL. Blocking errors cover primary-key columns in regular index `STORING` clauses, oversized `STRING(N)` literal strings (in Unicode code points) in plain `INSERT VALUES` with an explicit column list, and direct references to `allow_commit_timestamp=true` columns in `STORED` generated expressions. Write-dependent cases (`UPDATE`, `INSERT OR IGNORE`, `ON CONFLICT`) emit offline `warnings` entries and never veto live comparisons.
+
+Preflight is not a complete validator. When `schema_available=false`, schema-dependent checks are skipped while syntax checks still apply. Dynamic values, opaque dependencies, and unknown schemas still require live runtime checks.
+
+Supply business loop multiplicities and mutation calls per commit explicitly. Single-server Omni runs cannot estimate multi-node throughput, split placement, or network latency. Use controlled managed load tests for those measurements.
+
 ## Compare captured PROFILE results
 
 Current `profile-compare --help` output:

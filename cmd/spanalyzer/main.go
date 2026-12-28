@@ -28,6 +28,7 @@ const usage = `Usage: spanalyzer <command> [action] [flags]
   observe mask         mask GoogleSQL or project a saved plan or profile offline
   profile inspect      read counters from one local result
   profile compare      compare saved captures or measure a workload
+  profile preflight    check a fixture or DDL file offline
   profile assess       check isolation and resource pressure offline
   txn inspect          inspect a saved transaction contest offline
   txn compare          compare two saved contests by case and round
@@ -62,6 +63,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) >= 2 {
 		if args[0] == "observe" && (args[1] == "capture" || args[1] == "plan" || args[1] == "mask") {
 			return querycli.Observe(args[1], args[2:], stdin, stdout, stderr)
+		}
+		if args[0] == "profile" && args[1] == "preflight" {
+			return querycli.PreflightProfile(args[2:], stdout, stderr)
 		}
 		if args[0] == "profile" && args[1] == "assess" {
 			return querycli.AssessProfile(args[2:], stdout, stderr)
