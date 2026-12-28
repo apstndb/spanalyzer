@@ -65,6 +65,7 @@ func TestObserveExportWorkload(t *testing.T) {
 	}
 	bind(`{"mask1":` + typed + `}`)
 	for _, bad := range []string{
+		masked("SELECT F, COUNT(*) FROM T GROUP BY ROLLUP(1)"),
 		masked("SELECT F FROM T ORDER BY 1 DESC"), masked("SELECT F, COUNT(*) FROM T GROUP BY 1"),
 		masked("SELECT * FROM (SELECT F FROM T ORDER BY (1))"), masked("SELECT @MASK1 + 1"), masked("SELECT * FROM T@{FORCE_INDEX=I} WHERE C = 4"),
 		masked("SELECT F FROM T WHERE F = 1 FOR UPDATE"), masked("UPDATE T SET a = 4 WHERE TRUE"),

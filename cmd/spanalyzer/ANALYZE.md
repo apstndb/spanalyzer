@@ -701,7 +701,8 @@ Pass `--ddl-only` to filter parsed DML statements out of mixed DDL-and-seed file
 without executing any seed statement. Both `spanalyzer schema inspect --ddl
 mixed.sql --ddl-only` and `spanalyzer analyze --ddl mixed.sql --ddl-only --sql
 ...` preserve all DDL statements, drop only parsed DML, and reject queries,
-invalid scripts, or files containing no DDL. To emit the filtered DDL text
+invalid scripts, or files containing no DDL. Filtering a `--ddl` input preserves
+original line and byte positions for diagnostics. To emit compact DDL text
 directly, run `spanalyzer analyze --mode classify_sql --sql-file mixed.sql
 --ddl-only --output sql`. Omitting `--ddl-only` keeps the existing unfiltered
 behavior.

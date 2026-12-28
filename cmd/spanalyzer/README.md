@@ -1290,7 +1290,12 @@ with identical baseline and candidate queries so you can edit the candidate befo
 comparing. `profile` requires typed sample values and writes them into the
 workload.
 
-Export rejects queries where an anonymous parameter is an entire `GROUP BY` or `ORDER BY` item because it could represent a positional ordinal. Restore those queries manually using the known column positions. Repeated literals in the source query become separate parameters. Pass `--sql-mask structural` when `IS NULL` predicates matter and the input contains only expected sample values. Filtering with `--ddl` preserves the original positions.
+Export rejects queries where an anonymous parameter is an entire `GROUP BY` or
+`ORDER BY` item because it could represent a positional ordinal. Restore those
+queries manually using the known column positions. Repeated literals in the
+source query become separate parameters. When `IS NULL` predicates matter,
+use `--sql-mask structural` during `observe mask` or `observe capture` only
+if it is safe to retain `TRUE`, `FALSE`, and `NULL`.
 
 Neither target reconstructs the original literal values. Exported files retain SQL
 identifiers and `profile` sample values, so review them before sharing. Shell
