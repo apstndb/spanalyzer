@@ -180,3 +180,10 @@ func TestObservePreservesBatchedSeek(t *testing.T) {
 		}
 	}
 }
+
+func TestProfilePreflightUsage(t *testing.T) {
+	status, out, diag := invoke("", "profile", "preflight", "--help")
+	if status != 0 || !strings.Contains(out+diag, "Usage of spanalyzer profile preflight:") || !strings.Contains(out+diag, "--fixture") || !strings.Contains(out+diag, "--ddl") {
+		t.Fatalf("preflight help status=%d, %s%s", status, out, diag)
+	}
+}

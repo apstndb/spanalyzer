@@ -151,6 +151,9 @@ func prepareProfileSchemaPair(opts profileSchemaPairOptions) (preparedProfileSch
 		if ddls[side], err = readProfileSchemaDDL(input.flag, input.path); err != nil {
 			return preparedProfileSchemaPair{}, err
 		}
+		if _, err = checkProfileSchema(ddls[side].statements, fixture.commits); err != nil {
+			return preparedProfileSchemaPair{}, fmt.Errorf("%s: %w", input.flag, err)
+		}
 	}
 	var pairs []preparedProfilePair
 	var configReceipt *profileConfigReceipt

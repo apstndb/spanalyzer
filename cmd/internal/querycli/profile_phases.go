@@ -143,6 +143,17 @@ func (plan *profilePhasePlan) validate(f preparedProfileFixture, pairs []prepare
 			return fmt.Errorf("--compare-analyze pair %d requires identical SQL and executed SQL for both sides", i+1)
 		}
 	}
+	// The seed is applied only to the initial schema, before any phase DDL.
+	ddl := slices.Clone(f.DDL)
+	for i, step := range plan.steps {
+		if len(step.statements) == 0 {
+			continue
+		}
+		ddl = append(ddl, step.statements...)
+		if _, err := checkProfileSchema(ddl, nil); err != nil {
+			return fmt.Errorf("phase %d: %w", i, err)
+		}
+	}
 	return nil
 }
 
