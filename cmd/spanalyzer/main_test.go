@@ -16,7 +16,7 @@ func invoke(input string, args ...string) (int, string, string) {
 }
 
 func TestHelp(t *testing.T) {
-	for _, action := range []string{"analyze", "functions", "codegen generate", "codegen check", "codegen explain", "vet", "plan inspect", "plan report", "plan compare", "observe mask", "observe capture", "observe plan", "profile inspect", "profile compare", "profile preflight", "profile assess", "schema inspect", "schema config", "schema plan-contract", "schema plan-report"} {
+	for _, action := range []string{"analyze", "functions", "codegen generate", "codegen check", "codegen explain", "vet", "plan inspect", "plan report", "plan compare", "observe mask", "observe capture", "observe plan", "profile inspect", "profile compare", "profile assess", "schema inspect", "schema config", "schema plan-contract", "schema plan-report"} {
 		t.Run(action, func(t *testing.T) {
 			code, out, diag := invoke("", append(strings.Fields(action), "--help")...)
 			if code != 0 || !strings.Contains(out+diag, "Usage of spanalyzer "+action+":") {
@@ -178,5 +178,12 @@ func TestObservePreservesBatchedSeek(t *testing.T) {
 		if code != 0 || diag != "" || !strings.Contains(out, `"expression":"($SingerId_1 = $batched_SingerId')"`) || !strings.Contains(out, `"kind":"equality"`) {
 			t.Errorf("batched equality not recovered: code=%d, %s", code, diag)
 		}
+	}
+}
+
+func TestProfilePreflightUsage(t *testing.T) {
+	status, out, diag := invoke("", "profile", "preflight", "--help")
+	if status != 0 || !strings.Contains(out+diag, "Usage of spanalyzer profile preflight:") || !strings.Contains(out+diag, "--fixture") || !strings.Contains(out+diag, "--ddl") {
+		t.Fatalf("preflight help status=%d, %s%s", status, out, diag)
 	}
 }
