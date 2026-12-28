@@ -86,6 +86,7 @@ func matrixHintError(sql, pkg string, analyze bool) string {
 // a PLAN request as the effective optimizer version, or a missing seek
 // counter as zero. One failed cell does not erase other observations.
 type optimizerMatrix struct {
+	RowPolicy         *profileRowPolicy    `json:"row_policy,omitempty"`
 	Versions          optimizerVersions    `json:"versions"`
 	Rows              []optimizerMatrixRow `json:"rows"`
 	Complete          bool                 `json:"complete"`

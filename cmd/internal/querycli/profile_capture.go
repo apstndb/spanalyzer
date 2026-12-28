@@ -77,6 +77,7 @@ type boundParameters struct {
 }
 
 type preparedProfilePair struct {
+	rowPolicy *profileRowPolicy
 	profileWorkloadPair
 	boundParameters
 	// dml is INSERT, UPDATE or DELETE for a write pair and empty for a read
@@ -86,6 +87,7 @@ type preparedProfilePair struct {
 
 // profileDatabaseOptions configures --capture --database.
 type profileDatabaseOptions struct {
+	RowPolicy              *profileRowPolicy
 	Rewrites               *profileRewrites
 	Versions               optimizerVersions
 	IncludeTree            bool
@@ -182,6 +184,9 @@ func captureAndCompareProfiles(ctx context.Context, opts profileDatabaseOptions,
 	}
 	pairs, err := opts.Rewrites.workload(opts.WorkloadPath, opts.RollbackDML)
 	if err != nil {
+		return profileBatchComparison{}, err
+	}
+	if err := opts.RowPolicy.apply(pairs); err != nil {
 		return profileBatchComparison{}, err
 	}
 	if err := opts.Extraction.checkWorkload(pairs); err != nil {
@@ -419,6 +424,8 @@ func failedProfilePair(number int, optimizerMismatch bool, err error) error {
 	reason := "capture_error"
 	if mismatch, ok := errors.AsType[*profilecheck.Mismatch](err); ok {
 		reason = mismatch.Reason
+	} else if problem, ok := errors.AsType[*rowPolicyError](err); ok {
+		reason = problem.reason
 	} else if optimizerMismatch {
 		reason = "optimizer_mismatch"
 	}
@@ -569,7 +576,11 @@ func captureProfilePair(capture func(side int, sql, execution string) (*loadedPr
 			if err != nil {
 				return profileComparison{}, nil, fmt.Errorf("%s %s: %w", name, side.name, err)
 			}
-			*side.out = profile
+			projected, err := pair.rowPolicy.project(profile)
+			if err != nil {
+				return profileComparison{}, nil, fmt.Errorf("%s %s: %w", name, side.name, err)
+			}
+			*side.out = projected
 		}
 		comparison, err := compareProfiles(baseline, candidate, render)
 		if err != nil {
@@ -639,6 +650,9 @@ func profileCountLabel(n *int64) string {
 // sameProfileRows compares a measured round's typed rows with the first
 // measured round. Volatile expressions can differ within one snapshot.
 func sameProfileRows(reference, got *loadedProfile) error {
+	if err := compatibleRowPolicy(reference, got); err != nil {
+		return err
+	}
 	left, right := reference.Result.GetMetadata().GetRowType().GetFields(), got.Result.GetMetadata().GetRowType().GetFields()
 	if len(left) != len(right) {
 		return errors.New("result row type differs from the first measured round")
@@ -655,6 +669,9 @@ func sameProfileRows(reference, got *loadedProfile) error {
 	b, err := profilecheck.RowKeys(got.Result.Rows)
 	if err != nil {
 		return err
+	}
+	if reference.rowPolicy.ordered() && !slices.Equal(a, b) {
+		return errors.New("ordered result differs from the first measured round")
 	}
 	slices.Sort(a)
 	slices.Sort(b)

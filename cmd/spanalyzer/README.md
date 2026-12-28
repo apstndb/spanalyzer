@@ -665,7 +665,7 @@ This opt-in preview uses a separate `v1alpha1` envelope (`mode: optimizer_matrix
 
 In JSON and YAML, `optimizer_matrix.rows[]` records one entry per target and requested version (`PROFILE` also records a one-based `pair_number` and `side` as `baseline` or `candidate`). `plan_nodes_sha256` excludes `execution_stats`, while `operator_tree_digest`, `full_scans`, `spool_builds`, and `spool_scans` summarize plan structure. In `PROFILE`, `rows_scanned` is query-wide, `seek_count` sums only reported scan-node totals (with `scans_reporting_seeks` and per-node `scans[]`), and missing counters remain `null`. Each row records `requested_version`, `effective_version`, `version_matches`, `requested_statistics_package` when specified, and `effective_statistics_package`. Effective version drift is retained as an observation and counted in `optimizer_matrix.version_mismatches`. Unknown effective values stay `null`. Before attributing plan or counter differences to optimizer versions, compare `effective_statistics_package` across rows because an unpinned setting or `latest` can resolve to different packages. Pin a fixed statistics package or enable `analyze: true` on one fixture for controlled sweeps.
 
-In `PROFILE`, `vs_baseline` checks `candidate` against `baseline` at each version, and `vs_first_version` checks each side against itself at the first requested version. A missing anchor is never replaced by a later version. Typed multiset checks include duplicate counts, while `ordered_equal` and `column_names_equal` are diagnostic only (queries without `ORDER BY` carry no ordering guarantee). Per-cell errors, result type or multiset mismatches, and fixed statistics package contradictions leave readable partial output with `optimizer_matrix.complete` set to `false` and a nonzero exit status. Setup and statement-hint errors can fail before any cells run. When a runtime rejects an individual version, those cells can fail and leave other cells visible in the partial report.
+In `PROFILE`, `vs_baseline` checks `candidate` against `baseline` at each version, and `vs_first_version` checks each side against itself at the first requested version. A missing anchor is never replaced by a later version. Typed multiset checks include duplicate counts, while `ordered_equal` and `column_names_equal` are diagnostic by default (queries without `ORDER BY` carry no ordering guarantee). Use [SELECT row equivalence](#optional-select-row-equivalence) to require row order or compare named arrays without regard to element order. Per-cell errors, result type or multiset mismatches, and fixed statistics package contradictions leave readable partial output with `optimizer_matrix.complete` set to `false` and a nonzero exit status. Setup and statement-hint errors can fail before any cells run. When a runtime rejects an individual version, those cells can fail and leave other cells visible in the partial report.
 
 ### Relational operator counts
 
@@ -1390,6 +1390,18 @@ from server counter distributions (tracking excluded rounds in
 `partial_server_rounds`) while keeping client times and plan identities. Restart
 warnings also surface for later rounds, warmups, and successful rewrite reports.
 
+### Optional SELECT row equivalence
+
+By default, `profile compare` compares `SELECT` results as row multisets preserving duplicate counts, reports `ordered_equal` as a diagnostic, and requires strict `ARRAY` element order. Pass `--equivalence-mode ordered` to require matching row order as well, or `--equivalence-mode multiset` to state the default explicitly. Pass repeatable `--unordered-array-column` flags (such as `--unordered-array-column Tags`) to compare selected top-level `ARRAY` cells as multisets of complete elements, which helps when a query uses unordered `ARRAY` subqueries or `ARRAY_AGG`.
+
+```sh
+spanalyzer profile compare --baseline before.json --candidate after.json --equivalence-mode multiset --unordered-array-column Tags
+```
+
+Each `--unordered-array-column` name must match an exact, unique output column at the same position on both sides for every compared pair. Normalization keeps `NULL` arrays distinct from empty arrays, preserves `NULL` elements and duplicate counts, and keeps struct field order and nested arrays inside elements unchanged. Equivalence options are never inferred from SQL, so use a deterministic `ORDER BY` whenever order is meaningful.
+
+These options apply to saved pairs, batch runs, live `SELECT` pairs, phase comparisons, schema fixtures, repeated measurements, optimizer matrices, and `--rewrites`, and are rejected for DML and mutation scenarios. Under `--rewrites`, the manifest `comparison` mode is honored and a conflicting explicit `--equivalence-mode` is rejected. JSON comparison records include an optional `row_policy` object (`mode` and `unordered_array_columns`), and `ordered_equal` and distinct row counts reflect the selected normalization. Only in-memory comparison copies are normalized, and stored captures are never rewritten.
+
 Current `profile-compare --help` output:
 
 ```text
@@ -1420,6 +1432,8 @@ Usage of spanner-query-gen profile-compare:
         with --cases, query code generation config whose registered targets of --catalog form the schema-pair workload
   -database string
         Spanner database resource for --capture
+  -equivalence-mode value
+        SELECT row comparison: ordered or multiset (default multiset, or comparison from --rewrites)
   -extraction-manifest string
         caller-declared SQL origins and gaps for --capture or --cases (config-relative with --cases)
   -fixture value
@@ -1464,6 +1478,8 @@ Usage of spanner-query-gen profile-compare:
         with --fixture, runtime target registry file for the cold-started Omni; default uses pins bundled with this binary
   -scan-ddl string
         with --capture and --database, local DDL file whose tables and indexes supply declared keys for the scans' access readings; when the database's INFORMATION_SCHEMA index snapshot is readable, the indexes on the tables it declares are checked against that snapshot; it does not certify the database's full schema
+  -unordered-array-column value
+        compare one named top-level ARRAY output as an element multiset in all SELECT pairs, repeatable
   -warmup int
         unreported warmup rounds per --capture pair
 ```
@@ -1491,10 +1507,11 @@ jq --rawfile sql executed.sql '{
 
 Use the exact executed SQL text (in `execution_sql` if set, otherwise `sql`)
 when the capture includes `queryStats.query_text`. Supply `bindings: {}` for a
-parameter-free statement. For reads, the command matches positional top-level
+parameter-free statement. For reads, by default the command matches positional top-level
 column types and row multisets even when top-level columns are renamed, and
 reports `column_names_equal`; reordering rows changes `ordered_equal` while
-still permitting a multiset comparison.
+still permitting a multiset comparison. Explicit row policies also apply to
+each pair in a batch.
 
 - For two non-returning DML statements with the same verb,
   `affected_row_count_only` reports equality of exact affected-row counts.
