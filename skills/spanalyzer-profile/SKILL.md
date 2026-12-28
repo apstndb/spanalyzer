@@ -65,6 +65,23 @@ rows and order match while column names differ, and the fixture relationship is
 unattested. Raw statistics alone cannot prove equivalent results. Pass `--batch` for
 multiple saved pairs.
 
+Use `spanalyzer profile inspect --input report.json --output markdown` (or `--input -`) to
+inspect saved `profile compare` stdout JSON (single/batch comparisons, phases including
+axes, version matrices, and repeated measurements) offline without connecting or
+recomputing row equality. Save stdout JSON separately because a `--measurement-out` file is
+a metadata-only receipt (`metadata_only` true, no comparisons). Optional `--target` (exact
+`case_id`/`target_id`, retaining repeats) and `--optimizer-versions` (requested, or
+effective if unrequested) run after validation of full-report coverage, status,
+phase-zero/first-version anchors, `row_policy`, equalities, and per-round consistency.
+Dashes mark missing data separately from zero, absent counters cannot be restored, and
+`--include-predicates` prints predicate text only from retained `--include-rendered-tree`
+captures. Check identifiers and predicates before sharing.
+
+Offline inspection checks recorded verdicts on standalone `--rewrites` stdout without raw
+mismatch rows, keeps the producer scan-count definition (older totals may include batch
+scans), and shows validated scheduled CPU ms and rows-scanned distributions once per side
+on round 1 with replayed baselines marked. Count each observation once.
+
 ## Measure only on an authorized target
 
 Run `spanalyzer observe capture` on an authorized GoogleSQL database to collect

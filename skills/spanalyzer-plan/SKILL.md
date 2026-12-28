@@ -36,6 +36,16 @@ Use `spanalyzer observe export` with `--parameterize` and `--bindings` to bridge
 local masked SQL offline into fresh private `PLAN` configs or `PROFILE` workloads,
 and review retained identifiers and sample values before sharing.
 
+Use `spanalyzer plan inspect --input summary.json --output markdown` (or `--input -`) to
+inspect saved `plan report` JSON (summary, full, or optimizer matrix) offline alongside raw
+plans (`--ddl` stays raw-plan only). Optional `--target` (exact `target_id`, retaining
+repeats) and `--optimizer-versions` apply after full-report validation,
+failing nonzero on incomplete or failed evidence outside the filter while keeping skipped
+`PLAN` targets distinct. `PLAN` inputs have no effective version or execution counters,
+dashes mark unavailable data, and `--include-predicates` emits stored tree
+predicates beside rendered operator IDs only when trees were retained.
+Check identifiers and predicates before sharing.
+
 ## Collect a PLAN only when needed
 
 Use `spanalyzer observe mask` offline without credentials for saved GoogleSQL.

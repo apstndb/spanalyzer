@@ -111,7 +111,7 @@ func TestObservationProfileProjection(t *testing.T) {
 		{"plan", `"seek_columns":["Key"]`}, {"profile", `"rows_scanned":"0"`}, {"profile", `"seek_count":"1"`},
 	} {
 		var out bytes.Buffer
-		if err := inspect(tt.mode, "-", "", "json", bytes.NewReader(projected), &out); err != nil || !strings.Contains(out.String(), tt.want) {
+		if err := inspect(tt.mode, "-", "", "json", savedInspectOptions{}, bytes.NewReader(projected), &out); err != nil || !strings.Contains(out.String(), tt.want) {
 			t.Errorf("inspect %s: %v, %s", tt.mode, err, out.String())
 		}
 	}

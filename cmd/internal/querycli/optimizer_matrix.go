@@ -25,16 +25,9 @@ func (vs *optimizerVersions) bind(fs *flag.FlagSet) {
 		if *vs != nil {
 			return errors.New("specify --optimizer-versions only once")
 		}
-		versions := strings.Split(value, ",")
-		seen := make(map[string]bool)
-		for i, token := range versions {
-			v := strings.TrimSpace(token)
-			n, err := strconv.ParseUint(v, 10, 32)
-			if err != nil || n == 0 || strconv.FormatUint(n, 10) != v || seen[v] {
-				return errors.New("expected distinct positive decimal versions without leading zeros")
-			}
-			seen[v] = true
-			versions[i] = v
+		versions, err := parseOptimizerVersions(value)
+		if err != nil {
+			return err
 		}
 		if len(versions) < 2 {
 			return errors.New("supply at least two versions or use --optimizer-version")
@@ -42,6 +35,22 @@ func (vs *optimizerVersions) bind(fs *flag.FlagSet) {
 		*vs = versions
 		return nil
 	})
+}
+
+// An inspector can select a single version from an existing comparison.
+func parseOptimizerVersions(value string) (optimizerVersions, error) {
+	versions := strings.Split(value, ",")
+	seen := make(map[string]bool)
+	for i, token := range versions {
+		v := strings.TrimSpace(token)
+		n, err := strconv.ParseUint(v, 10, 32)
+		if err != nil || n == 0 || strconv.FormatUint(n, 10) != v || seen[v] {
+			return nil, errors.New("expected distinct positive decimal versions without leading zeros")
+		}
+		seen[v] = true
+		versions[i] = v
+	}
+	return versions, nil
 }
 
 func (vs optimizerVersions) checkFlags(fs *flag.FlagSet, allowed ...string) error {

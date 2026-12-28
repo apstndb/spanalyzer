@@ -649,6 +649,66 @@ Usage of spanner-query-gen plan-report:
         maximum rendered plan width; 0 disables wrapping
 ```
 
+## Inspecting saved plan and profile reports offline
+
+Existing raw plan and profile JSON inputs continue to work. Both inspect commands also read
+saved report JSON offline from a file path or stdin (`--input -`), without connecting to a
+database, evaluating SQL, or recomputing row equality.
+
+```sh
+spanalyzer plan inspect --input summary.json --output markdown
+spanalyzer profile inspect --input report.json --target queryName --optimizer-versions 4,9 --output markdown
+```
+
+- `plan inspect` accepts saved `plan report` JSON (summary, full, and optimizer matrix).
+  `--ddl` applies only to raw plan inputs.
+  Full and summary `PLAN` reports preserve producer warnings for cleanup, mutation
+  measurement, and rejected index snapshots that cause inspection to fail without
+  exposing diagnostics, while matrix output cannot recover unrecorded warnings.
+- `profile inspect` accepts saved `profile compare` stdout JSON (single and batch
+  comparisons, phases including axes, version matrices, and repeated measurements). Save
+  stdout JSON separately because a `--measurement-out` file is a metadata-only receipt
+  (inspection returns `metadata_only: true`) with no comparisons.
+  Repeated `--fixture` and multiple `--candidate-ddl` runs produce `fixture_matrix` and
+  `schema_matrix` wrappers outside this inspector, and older scheduled reports lacking
+  required summary evidence are rejected.
+- `--target` filters by exact `target_id` or `case_id` while retaining repeated
+  occurrences. `--optimizer-versions` selects one or more distinct version numbers using
+  the requested version, or the effective version when no request is recorded.
+
+Inspection validates the entire report before applying filters, checking complete cell
+coverage, status, phase-zero and first-version anchors, recorded `row_policy` (ordered or
+multiset and selected unordered array columns), reported equalities, and per-round
+consistency. Incomplete or failed evidence exits nonzero even outside the selected subset.
+Skipped `PLAN` targets stay distinct from failures.
+
+JSON and Markdown outputs project per-cell work, full scan targets, seek counts, joins,
+aggregates, spool counters, and operators where retained. In Markdown a dash means
+unavailable. JSON preserves missing fields or null values separately from measured zeroes.
+`PLAN` reports have no effective version or execution counters, and saved projections
+cannot restore absent counters or operator text.
+
+For standalone `profile compare --rewrites`, inspection checks the recorded
+verdicts for the shared baseline, stability control, and named variants. Raw
+mismatch rows stay out of the output. Reported scan counts retain the producer's
+definition. Older totals may include batch scans.
+
+In Markdown, inspection preserves recorded totals and adds a separate reference
+table for `Join` or `Apply` display names when a matching family counter is absent
+or differs from the visible name total. Unrecognized names stay outside physical
+families. These entries never add nodes to the totals.
+
+For scheduled measurements, round 1 shows the validated distributions of CPU
+time (ms) and rows scanned for all measured rounds on each side. A replayed
+baseline reuses earlier samples. Count each observation once.
+
+Pass `--include-predicates` to display potentially sensitive predicate text already stored
+in rendered trees beside each rendered operator ID while retaining any sparse node
+remapping. Predicate text stays omitted without this flag, and rendered trees exist only
+when the original output retained them (use `--include-rendered-tree` when capturing
+`PROFILE`). Always check identifiers and predicate text before sharing. Inspection covers
+only these recorded report shapes.
+
 ## Optimizer version matrix
 
 Pass `--optimizer-versions` to sweep a comma-separated list of two or more distinct positive decimal optimizer versions without leading zeros (preserving the requested order) across `plan report` or `profile compare`. The examples below use illustrative file names.
