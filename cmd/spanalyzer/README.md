@@ -60,6 +60,15 @@ missing, stale, or lacks needed flags.
   is a developer-only Spanner Omni probe for inspecting raw query plan shapes
   before changing operator normalization or plan contracts.
 
+`spanalyzer version` already emits JSON, and `--json` requests that format
+explicitly. Pass `--skills-dir skills` to compare the eight known `SKILL.md` entry
+points in that directory against SHA-256 digests compiled into the binary from
+this checkout. Each entry reports `match`, `missing`, `different`, or
+`unreadable`, and the command exits `1` on any mismatch. Run `go generate
+./cmd/spanalyzer` after changing repository skills to refresh the compiled
+digests. This check verifies skill-file parity against the built checkout only and
+cannot establish build provenance.
+
 ## Find a workflow
 
 | Task | Section |
@@ -1258,6 +1267,51 @@ rank by estimated total CPU and profiles by latency. `--limit` applies to each
 A null ordinal on a named regular index column indicates a stored column.
 `spanner_is_managed` alone cannot identify the foreign key. Use
 `schema inspect --predict-backing-indexes` for predictions.
+
+### Export masked SQL to PLAN and PROFILE inputs
+
+`spanalyzer observe export` converts a local masked observation into a `PLAN`
+config or a `PROFILE` workload offline without opening a database or executing
+SQL. Pass `--input FILE` (or `-` for stdin) pointing to `observe mask` SQL JSON or
+`observe capture` JSON, adding `--row N` to select a one-based `query_stats` row
+from a capture. Only a single non-locking GoogleSQL `SELECT` is accepted.
+Incomplete or truncated observations, hidden hints, malformed masks, and
+conflicting parameter names are rejected.
+
+Pass `--parameterize` to replace anonymous `?` tokens in order with `@mask1`,
+`@mask2`, and so on, and supply typed entries through `--bindings FILE`. Existing
+named parameters also require entries in `--bindings`, and unsupported
+literal-only positions require manually prepared input. `--target plan --ddl
+t.sql` writes a `v1alpha` config in JSON syntax accepted by `plan report
+--config`, `vet`, and `codegen explain`, resolving the relative DDL path against
+the saved config. `plan` requires only parameter types and omits sample values.
+`--target profile` writes a `v1alpha1` workload for `profile compare --capture`
+with identical baseline and candidate queries so you can edit the candidate before
+comparing. `profile` requires typed sample values and writes them into the
+workload.
+
+Neither target reconstructs the original literal values. Exported files retain SQL
+identifiers and `profile` sample values, so review them before sharing. Shell
+output redirection can truncate an existing file even when a command fails, so
+write each step to a fresh private file. Prefer closed SQL alternatives for
+dynamic query branches, and observe runtime shapes separately for open-ended
+projections.
+
+```sh
+work="$(mktemp -d)"
+printf '%s\n' 'CREATE TABLE T (Id INT64 NOT NULL) PRIMARY KEY (Id);' > "$work/t.sql"
+printf '%s\n' '{"mask1":{"type":{"code":"INT64"},"value":"5"}}' > "$work/sample.json"
+printf '%s\n' 'SELECT Id FROM T WHERE Id = 42' \
+  | spanalyzer observe mask --format sql --input - > "$work/masked.json"
+
+spanalyzer observe export --input "$work/masked.json" \
+  --parameterize --bindings "$work/sample.json" \
+  --target plan --ddl t.sql > "$work/plan.json"
+
+spanalyzer observe export --input "$work/masked.json" \
+  --parameterize --bindings "$work/sample.json" \
+  --target profile > "$work/workload.json"
+```
 
 ### Read-only SELECT PLAN and workflow
 

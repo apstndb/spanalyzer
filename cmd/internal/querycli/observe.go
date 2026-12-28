@@ -198,6 +198,10 @@ func runObserve(action string, args []string, in io.Reader, out, diag io.Writer,
 }
 
 func observationInput(in io.Reader, path string) ([]byte, error) {
+	return boundedObservationInput(in, path, maxObservationBytes)
+}
+
+func boundedObservationInput(in io.Reader, path string, limit int) ([]byte, error) {
 	if path != "-" {
 		file, err := os.Open(path)
 		if err != nil {
@@ -206,8 +210,8 @@ func observationInput(in io.Reader, path string) ([]byte, error) {
 		defer func() { _ = file.Close() }()
 		in = file
 	}
-	data, err := io.ReadAll(io.LimitReader(in, maxObservationBytes+1))
-	if err != nil || len(data) == 0 || len(data) > maxObservationBytes {
+	data, err := io.ReadAll(io.LimitReader(in, int64(limit)+1))
+	if err != nil || len(data) == 0 || len(data) > limit {
 		return nil, errors.New("invalid input")
 	}
 	return data, nil

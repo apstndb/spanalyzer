@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"runtime/debug"
 	"strings"
 	"testing"
@@ -53,6 +55,48 @@ func TestVersionCommand(t *testing.T) {
 			if code, out, err := invoke("", word, extra); code != 2 || out != "" || err == "" {
 				t.Fatalf("version arguments %d %s %s", code, out, err)
 			}
+		}
+	}
+}
+
+func TestVersionSkills(t *testing.T) {
+	files, err := filepath.Glob("../../skills/spanalyzer*/SKILL.md")
+	if err != nil || len(files) == 0 || len(files) != len(skillDigests) {
+		t.Fatalf("skill inventory changed (%v), run go generate ./cmd/spanalyzer", err)
+	}
+	check := func(code int, root string) map[string]skillMatch {
+		t.Helper()
+		status, out, diag := invoke("", "version", "--json", "--skills-dir", root)
+		var got versionReport
+		if status != code || diag != "" || json.Unmarshal([]byte(out), &got) != nil || len(got.Skills) != len(files) || strings.Contains(out, root) || strings.Contains(out, "private-content") {
+			t.Fatalf("version returned %d %s %s", status, out, diag)
+		}
+		return got.Skills
+	}
+	found := check(0, "../../skills")
+	for _, p := range files {
+		name := filepath.Base(filepath.Dir(p))
+		if s := found[name]; s.Status != "match" || s.Expected == "" || s.Expected != s.Actual {
+			t.Fatalf("run go generate ./cmd/spanalyzer for %s", name)
+		}
+	}
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "spanalyzer-plan", "SKILL.md"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, "spanalyzer"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "spanalyzer", "SKILL.md"), []byte("private-content"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	bad := check(1, dir)
+	if bad["spanalyzer"].Status != "different" || bad["spanalyzer-plan"].Status != "unreadable" || bad["spanalyzer-txn"].Status != "missing" {
+		t.Fatal(bad)
+	}
+	for _, args := range [][]string{{"--json=false"}, {"--skills-dir="}, {"--skills-dir=a", "--skills-dir=b"}} {
+		if status, _, _ := invoke("", append([]string{"version"}, args...)...); status != 2 {
+			t.Fatal(args, status)
 		}
 	}
 }

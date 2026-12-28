@@ -31,6 +31,7 @@ func InspectSchema(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 	fs.Var(&options.update, "update-column", "column in one combined --update-budget estimate for --table (repeatable)")
 	q := &options.queries
 	q.addFlags(fs)
+	fs.BoolVar(&q.ddlOnly, "ddl-only", false, "keep DDL and skip parsed seed DML from --ddl")
 	var requested, descriptors repeatedStringFlag
 	fs.Var(&requested, "column", "check a referenced column against each index of --table (repeatable)")
 	fs.Var(&descriptors, "proto-descriptors-file", "FileDescriptorSet for declared proto types (repeatable)")
@@ -60,6 +61,9 @@ func InspectSchema(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 	if err := q.validate(*table, *path, len(descriptors)); err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
 		return 2
+	}
+	if q.ddlOnly && q.config != "" {
+		return fail(stderr, errors.New("--ddl-only requires --ddl, not --config"))
 	}
 	snap, err := q.snapshot(*path, descriptors, stdin)
 	if err != nil {

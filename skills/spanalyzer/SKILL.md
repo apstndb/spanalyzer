@@ -19,6 +19,11 @@ can route DDL separately from seed DML. Enumerate only allowlisted dynamic
 identifiers, projections, sort orders, and `INSERT` shapes, bind values, and split
 divergent result shapes into typed queries.
 
+Run `spanalyzer version --json --skills-dir skills` to check the eight known
+`SKILL.md` entry points against digests compiled into the binary (and refresh
+digests with `go generate ./cmd/spanalyzer` after skill changes), keeping in mind
+that this check does not establish build provenance.
+
 ## Infer a row type
 
 ```sh

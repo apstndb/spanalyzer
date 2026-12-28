@@ -23,6 +23,7 @@ const usage = `Usage: spanalyzer <command> [action] [flags]
   plan inspect         read a local QueryPlan or result and report access paths
   plan report          obtain structural plans on Omni
   plan compare         compare plans for two schemas on Omni
+  observe export       turn masked SQL into a local PLAN config or PROFILE workload
   observe capture      read masked query statistics, sampled profiles and index columns
   observe plan         request a masked read-only GoogleSQL SELECT plan
   observe mask         mask GoogleSQL or project a saved plan or profile offline
@@ -60,6 +61,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return querycli.Run("spanalyzer vet", args, stdout, stderr)
 	}
 	if len(args) >= 2 {
+		if args[0] == "observe" && args[1] == "export" {
+			return querycli.ExportObservation(args[2:], stdin, stdout, stderr)
+		}
 		if args[0] == "observe" && (args[1] == "capture" || args[1] == "plan" || args[1] == "mask") {
 			return querycli.Observe(args[1], args[2:], stdin, stdout, stderr)
 		}

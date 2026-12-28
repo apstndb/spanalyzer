@@ -36,7 +36,7 @@ func validateClassifySQLFlags(flags *flag.FlagSet) error {
 	var unsupported []string
 	flags.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "mode", "sql-file", "dialect", "output":
+		case "mode", "sql-file", "dialect", "output", "ddl-only":
 		default:
 			unsupported = append(unsupported, "--"+f.Name)
 		}
@@ -222,4 +222,29 @@ func sqlStatementKind(node ast.Statement) string {
 	default:
 		return "other"
 	}
+}
+
+// Only seed DML may be skipped. Unexpected statement classes or a parse
+// failure must never silently produce an incomplete replacement schema.
+func filterDDL(path, src string) (string, error) {
+	stmts, err := classifySQLStatements(path, src)
+	if err != nil {
+		return "", err
+	}
+	var ddl strings.Builder
+	for _, s := range stmts {
+		switch s.Kind {
+		case "dml":
+			continue
+		case "ddl":
+			ddl.WriteString(s.SQL)
+			ddl.WriteString(";\n")
+		default:
+			return "", fmt.Errorf("--ddl-only: statement %d at line %d is neither DDL nor seed DML", s.Ordinal, s.Line)
+		}
+	}
+	if ddl.Len() == 0 {
+		return "", errors.New("--ddl-only requires at least one DDL statement")
+	}
+	return ddl.String(), nil
 }

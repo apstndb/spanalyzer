@@ -697,6 +697,21 @@ are inspected while preserving the original SQL (including internal comments)
 and exact UTF-8 byte offsets. Extracted DDL still needs to be applied in
 dependency order with any external prerequisites available.
 
+Pass `--ddl-only` to filter parsed DML statements out of mixed DDL-and-seed files
+without executing any seed statement. Both `spanalyzer schema inspect --ddl
+mixed.sql --ddl-only` and `spanalyzer analyze --ddl mixed.sql --ddl-only --sql
+...` preserve all DDL statements, drop only parsed DML, and reject queries,
+invalid scripts, or files containing no DDL. To emit the filtered DDL text
+directly, run `spanalyzer analyze --mode classify_sql --sql-file mixed.sql
+--ddl-only --output sql`. Omitting `--ddl-only` keeps the existing unfiltered
+behavior.
+
+```sh
+spanalyzer analyze --mode classify_sql --sql-file mixed.sql --ddl-only --output sql
+spanalyzer schema inspect --ddl mixed.sql --ddl-only
+spanalyzer analyze --ddl mixed.sql --ddl-only --sql 'SELECT Id FROM T'
+```
+
 ## Mutation counts
 
 This preview estimates mutation units from DDL and explicitly supplied facts;
