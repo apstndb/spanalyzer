@@ -384,6 +384,12 @@ evidence metadata. This is a pinned common surface, not a guarantee about every
 deployment or future rollout. The tables are useful for type-checking monitoring
 queries and statistics helpers such as `SPANNER_SYS.DISTRIBUTION_PERCENTILE`.
 
+`SPANNER_SYS.DISTRIBUTION_AGG` is registered as an aggregate for type inference
+only (no evaluation), returning `STRING` for `STRING` inputs and returning the
+same `STRUCT` type for distribution `STRUCT` inputs such as
+`LATENCY_DISTRIBUTION[SAFE_OFFSET(0)]` on `SPANNER_SYS.QUERY_STATS_TOP_MINUTE`.
+Any native entry from the GoogleSQL frontend is preserved when available.
+
 Validate the manifest and reproduce its exact bytes from the retained
 in-repository survey exporter:
 

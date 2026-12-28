@@ -2,6 +2,7 @@ package spanalyzer
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	googlesql "github.com/goccy/go-googlesql"
@@ -132,6 +133,13 @@ func (c *GoogleSQLCatalog) addSpannerFunctions() error {
 	if err := c.addScalarFunctionAtPath([]string{"SPANNER_SYS", "DISTRIBUTION_PERCENTILE"}, doubleType,
 		functionArgs(distributionStructType, doubleType),
 		functionArgs(stringType, doubleType),
+	); err != nil {
+		return err
+	}
+	// The statistics catalog exposes these two distribution representations.
+	if err := c.addSpannerFunctionFallback([]string{"SPANNER_SYS", "DISTRIBUTION_AGG"}, googlesql.FunctionEnums_ModeAggregate,
+		spannerFunctionOverload{result: distributionStructType, args: functionArgs(distributionStructType)},
+		spannerFunctionOverload{result: stringType, args: functionArgs(stringType)},
 	); err != nil {
 		return err
 	}
@@ -281,6 +289,11 @@ type functionArgSpec struct {
 	sequence bool
 }
 
+type spannerFunctionOverload struct {
+	result googlesql.Googlesql_TypeNode
+	args   []functionArgSpec
+}
+
 func functionArgs(types ...googlesql.Googlesql_TypeNode) []functionArgSpec {
 	args := make([]functionArgSpec, 0, len(types))
 	for _, typ := range types {
@@ -294,15 +307,50 @@ func (c *GoogleSQLCatalog) addScalarFunction(name string, resultType googlesql.G
 }
 
 func (c *GoogleSQLCatalog) addScalarFunctionAtPath(namePath []string, resultType googlesql.Googlesql_TypeNode, overloads ...[]functionArgSpec) error {
-	name := strings.Join(namePath, ".")
-	resultArg, err := newFunctionArgumentType(resultType)
-	if err != nil {
-		return fmt.Errorf("function %s result: %w", name, err)
-	}
-	signatures := make([]*googlesql.FunctionSignature, 0, len(overloads))
+	signatures := make([]spannerFunctionOverload, 0, len(overloads))
 	for _, args := range overloads {
-		argTypes := make([]*googlesql.FunctionArgumentType, 0, len(args))
-		for _, arg := range args {
+		signatures = append(signatures, spannerFunctionOverload{result: resultType, args: args})
+	}
+	return c.addSpannerFunction(namePath, googlesql.FunctionEnums_ModeScalar, signatures)
+}
+
+// Built-ins are loaded before the Spanner extensions. Preserve a native
+// function when a newer frontend supplies it, including its own constraints.
+func (c *GoogleSQLCatalog) addSpannerFunctionFallback(namePath []string, mode googlesql.FunctionEnums_Mode, overloads ...spannerFunctionOverload) error {
+	defined, err := catalogHasFunction(c.SimpleCatalog, strings.Join(namePath, "."))
+	if err != nil || defined {
+		return err
+	}
+	if len(namePath) > 1 {
+		prefix := strings.Join(namePath[:len(namePath)-1], ".")
+		if catalog := c.simpleCatalogs[prefix]; catalog != nil {
+			defined, err = catalogHasFunction(catalog, namePath[len(namePath)-1])
+			if err != nil || defined {
+				return err
+			}
+		}
+	}
+	return c.addSpannerFunction(namePath, mode, overloads)
+}
+
+func catalogHasFunction(catalog *googlesql.SimpleCatalog, name string) (bool, error) {
+	names, err := catalog.FunctionNames()
+	if err != nil {
+		return false, fmt.Errorf("look up function %s: %w", name, err)
+	}
+	return slices.ContainsFunc(names, func(candidate string) bool { return strings.EqualFold(candidate, name) }), nil
+}
+
+func (c *GoogleSQLCatalog) addSpannerFunction(namePath []string, mode googlesql.FunctionEnums_Mode, overloads []spannerFunctionOverload) error {
+	name := strings.Join(namePath, ".")
+	signatures := make([]*googlesql.FunctionSignature, 0, len(overloads))
+	for _, overload := range overloads {
+		resultArg, err := newFunctionArgumentType(overload.result)
+		if err != nil {
+			return fmt.Errorf("function %s result: %w", name, err)
+		}
+		argTypes := make([]*googlesql.FunctionArgumentType, 0, len(overload.args))
+		for _, arg := range overload.args {
 			var argType *googlesql.FunctionArgumentType
 			if arg.sequence {
 				argType, err = googlesql.NewFunctionArgumentTypeAnySequence()
@@ -320,7 +368,7 @@ func (c *GoogleSQLCatalog) addScalarFunctionAtPath(namePath []string, resultType
 		}
 		signatures = append(signatures, signature)
 	}
-	fn, err := googlesql.NewFunction(namePath, "Spanner", googlesql.FunctionEnums_ModeScalar, signatures, nil)
+	fn, err := googlesql.NewFunction(namePath, "Spanner", mode, signatures, nil)
 	if err != nil {
 		return fmt.Errorf("function %s: %w", name, err)
 	}
@@ -330,7 +378,7 @@ func (c *GoogleSQLCatalog) addScalarFunctionAtPath(namePath []string, resultType
 	if len(namePath) > 1 {
 		prefix := strings.Join(namePath[:len(namePath)-1], ".")
 		if catalog := c.simpleCatalogs[prefix]; catalog != nil {
-			leafFn, err := googlesql.NewFunction(namePath[len(namePath)-1:], "Spanner", googlesql.FunctionEnums_ModeScalar, signatures, nil)
+			leafFn, err := googlesql.NewFunction(namePath[len(namePath)-1:], "Spanner", mode, signatures, nil)
 			if err != nil {
 				return fmt.Errorf("function %s: %w", name, err)
 			}
