@@ -24,7 +24,7 @@ type profileRewrites struct {
 	pairs  []preparedProfilePair
 }
 
-func prepareProfileRewrites(fs *flag.FlagSet, path string, values bool, fixtures int, database string) (*profileRewrites, error) {
+func prepareProfileRewrites(fs *flag.FlagSet, path string, values bool, fixtures int, database string, phases bool) (*profileRewrites, error) {
 	var enabled, diffFlag bool
 	fs.Visit(func(f *flag.Flag) {
 		enabled = enabled || f.Name == "rewrites"
@@ -41,6 +41,10 @@ func prepareProfileRewrites(fs *flag.FlagSet, path string, values bool, fixtures
 		switch f.Name {
 		case "output", "equivalence-mode", "unordered-array-column", "rewrites", "include-diff-values", "include-rendered-tree", "fixture", "database",
 			"optimizer-version", "optimizer-statistics-package", "measurement-out", "measurement-purpose":
+		case "phase-ddl", "phase-wait", "compare-axes", "warmup", "repeat", "optimizer-versions":
+			if !phases && conflict == "" {
+				conflict = f.Name
+			}
 		case "omni-tag", "runtime-targets", "fixture-timeout":
 			if fixtures == 0 && conflict == "" {
 				conflict = f.Name
@@ -110,6 +114,7 @@ func readProfileRewrites(data []byte, values bool) (*profileRewrites, error) {
 			return nil, fmt.Errorf("PROFILE rewrite %d: %w", i+1, err)
 		}
 		r.names = append(r.names, variant.Name)
+		pair.variant = variant.Name
 		r.pairs = append(r.pairs, pair)
 	}
 	return r, nil
@@ -119,6 +124,10 @@ func (r *profileRewrites) workload(path string, writes bool) ([]preparedProfileP
 	if r != nil {
 		return r.pairs, nil
 	}
+	return readProfileWorkloadFile(path, writes)
+}
+
+func readProfileWorkloadFile(path string, writes bool) ([]preparedProfilePair, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err

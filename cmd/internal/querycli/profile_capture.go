@@ -77,6 +77,7 @@ type boundParameters struct {
 }
 
 type preparedProfilePair struct {
+	variant   string
 	rowPolicy *profileRowPolicy
 	profileWorkloadPair
 	boundParameters
@@ -392,6 +393,8 @@ func captureStatement(sql string) (verb string, query bool, err error) {
 // with every read capture (the writer carries its own copy), and optimizer
 // collects each capture's reported optimizer version.
 type profileCaptureTarget struct {
+	controlled bool // Reject partial statistics and version drift even in warmup.
+
 	client        *spanner.Client
 	writer        *profileWriter
 	fixtureDigest string
@@ -422,7 +425,9 @@ func (e *profilePairFailure) Unwrap() error { return e.cause }
 
 func failedProfilePair(number int, optimizerMismatch bool, err error) error {
 	reason := "capture_error"
-	if mismatch, ok := errors.AsType[*profilecheck.Mismatch](err); ok {
+	if errors.Is(err, errPartialAxes) {
+		reason = "partial_statistics"
+	} else if mismatch, ok := errors.AsType[*profilecheck.Mismatch](err); ok {
 		reason = mismatch.Reason
 	} else if problem, ok := errors.AsType[*rowPolicyError](err); ok {
 		reason = problem.reason
@@ -430,6 +435,26 @@ func failedProfilePair(number int, optimizerMismatch bool, err error) error {
 		reason = "optimizer_mismatch"
 	}
 	return &profilePairFailure{pair: number, reason: reason, cause: err}
+}
+
+// A phase observer covers all pairs, which can legitimately hint different
+// optimizer versions. Check version stability locally for the two live
+// sides of one pair, including warmups. labelAxes checks the replayed
+// phase-zero baseline against each new pair after measurement.
+type axisPairVersion struct {
+	expected string
+}
+
+func (v *axisPairVersion) observe(p *loadedProfile) error {
+	if p.PartialStats() {
+		return errPartialAxes
+	}
+	version := matrixText(profilecheck.Metric(p.Result.GetStats().GetQueryStats().GetFields()["optimizer_version"]))
+	if version == nil || v.expected != "" && v.expected != *version {
+		return errors.New("controlled comparison requires one observed optimizer version per pair")
+	}
+	v.expected = *version
+	return nil
 }
 
 // executeProfileWorkload captures baselines on targets[0] and candidates on
@@ -462,6 +487,7 @@ func executeProfileWorkload(ctx context.Context, targets [2]profileCaptureTarget
 	reads := false
 	for i, pair := range pairs {
 		var optimizerMismatch bool
+		var pairVersion axisPairVersion
 		capture := func(side int, sql, execution string) (*loadedProfile, error) {
 			target := targets[side]
 			if side == 0 && replay {
@@ -498,6 +524,12 @@ func executeProfileWorkload(ctx context.Context, targets [2]profileCaptureTarget
 				optimizerMismatch = true
 				return nil, err
 			}
+			if target.controlled {
+				if err := pairVersion.observe(profile); err != nil {
+					optimizerMismatch = true
+					return nil, err
+				}
+			}
 			if side == 0 && recording != nil {
 				recording.record(i, profile)
 			}
@@ -522,6 +554,7 @@ func executeProfileWorkload(ctx context.Context, targets [2]profileCaptureTarget
 				comparison.SampleSummary.TimingOverlapOmitted = "reused_baseline"
 			}
 		}
+		comparison.Variant = pair.variant
 		report.Comparisons = append(report.Comparisons, comparison)
 	}
 	if !reads {
@@ -655,11 +688,11 @@ func sameProfileRows(reference, got *loadedProfile) error {
 	}
 	left, right := reference.Result.GetMetadata().GetRowType().GetFields(), got.Result.GetMetadata().GetRowType().GetFields()
 	if len(left) != len(right) {
-		return errors.New("result row type differs from the first measured round")
+		return fmt.Errorf("result row type differs from the first measured round: %w", &rowPolicyError{"result_type"})
 	}
 	for i := range left {
 		if !proto.Equal(left[i].GetType(), right[i].GetType()) {
-			return errors.New("result row type differs from the first measured round")
+			return fmt.Errorf("result row type differs from the first measured round: %w", &rowPolicyError{"result_type"})
 		}
 	}
 	a, err := profilecheck.RowKeys(reference.Result.Rows)
@@ -670,13 +703,14 @@ func sameProfileRows(reference, got *loadedProfile) error {
 	if err != nil {
 		return err
 	}
-	if reference.rowPolicy.ordered() && !slices.Equal(a, b) {
-		return errors.New("ordered result differs from the first measured round")
-	}
+	orderChanged := reference.rowPolicy.ordered() && !slices.Equal(a, b)
 	slices.Sort(a)
 	slices.Sort(b)
 	if !slices.Equal(a, b) {
-		return fmt.Errorf("result row multiset differs from the first measured round (%d rows, now %d)", len(a), len(b))
+		return fmt.Errorf("result row multiset differs from the first measured round (%d rows, now %d): %w", len(a), len(b), &rowPolicyError{"result_multiset"})
+	}
+	if orderChanged {
+		return fmt.Errorf("ordered result differs from the first measured round: %w", &rowPolicyError{"result_order"})
 	}
 	return nil
 }

@@ -26,7 +26,7 @@ type profilePhaseFlags struct {
 func (f *profilePhaseFlags) bind(fs *flag.FlagSet) {
 	fs.BoolVar(&f.compareAxes, "compare-axes", false, "with one additive --phase-ddl, compare both SQL statements on each schema against the original baseline")
 	fs.BoolVar(&f.compareAnalyze, "compare-analyze", false, "compare identical read-only pairs on one seeded fixture before manual ANALYZE and with its frozen package")
-	fs.Func("phase-ddl", "cumulative additive DDL file or :analyze (no DDL) after the baseline on one seeded --fixture with analyze and seed_check, repeatable, read-only --capture pairs only", f.addPath)
+	fs.Func("phase-ddl", "cumulative additive DDL file or :analyze (no DDL) after the baseline on one seeded --fixture with analyze and seed_check, repeatable, read-only --capture, --rewrites or live --batch", f.addPath)
 	fs.DurationVar(&f.wait, "phase-wait", 3*time.Minute, "with --phase-ddl or --compare-analyze, wait after freezing each new statistics package")
 }
 
@@ -41,6 +41,7 @@ func (f *profilePhaseFlags) addPath(value string) error {
 type profilePhasePlan struct {
 	compareAnalyze bool
 	compareAxes    bool
+	batch          bool
 	wait           time.Duration
 	steps          []profileSchemaDDL
 }
@@ -48,15 +49,26 @@ type profilePhasePlan struct {
 func (f profilePhaseFlags) prepare(fs *flag.FlagSet, fixtures int, capture, purpose string) (*profilePhasePlan, error) {
 	var conflict string
 	var waitSet bool
+	var workloads int
 	fs.Visit(func(item *flag.Flag) {
 		switch item.Name {
+		case "capture", "batch", "rewrites":
+			workloads++
+			capture = item.Value.String()
+			if f.compareAnalyze && item.Name != "capture" && conflict == "" {
+				conflict = item.Name
+			}
 		case "phase-wait":
 			waitSet = true
+		case "warmup", "repeat":
+			if f.compareAnalyze && conflict == "" {
+				conflict = item.Name
+			}
 		case "optimizer-versions":
 			if !f.compareAxes && conflict == "" {
 				conflict = item.Name
 			}
-		case "output", "equivalence-mode", "unordered-array-column", "compare-axes", "compare-analyze", "phase-ddl", "fixture", "capture", "optimizer-version", "include-rendered-tree", "measurement-purpose", "measurement-out", "fixture-timeout", "omni-tag", "runtime-targets", "extraction-manifest":
+		case "output", "equivalence-mode", "unordered-array-column", "compare-axes", "compare-analyze", "phase-ddl", "fixture", "optimizer-version", "include-rendered-tree", "measurement-purpose", "measurement-out", "fixture-timeout", "omni-tag", "runtime-targets", "extraction-manifest":
 		default:
 			if conflict == "" {
 				conflict = item.Name
@@ -82,8 +94,14 @@ func (f profilePhaseFlags) prepare(fs *flag.FlagSet, fixtures int, capture, purp
 	if conflict != "" {
 		return nil, fmt.Errorf("%s cannot be combined with --%s", mode, conflict)
 	}
+	if workloads > 1 {
+		return nil, errors.New("--phase-ddl requires exactly one of --capture, --rewrites or --batch")
+	}
 	if fixtures != 1 || strings.TrimSpace(capture) == "" {
-		return nil, fmt.Errorf("%s requires --capture and exactly one --fixture", mode)
+		if f.compareAnalyze {
+			return nil, errors.New("--compare-analyze requires --capture and exactly one --fixture")
+		}
+		return nil, errors.New("--phase-ddl requires --capture, --rewrites or --batch and exactly one --fixture")
 	}
 	if f.wait < 0 {
 		return nil, errors.New("--phase-wait must be nonnegative")
@@ -192,6 +210,7 @@ type profilePhaseReport struct {
 }
 
 type profilePhase struct {
+	Schedule         *profileSchedule         `json:"schedule,omitempty"`
 	OptimizerMatrix  *optimizerMatrix         `json:"optimizer_matrix,omitempty"`
 	FailedVersion    string                   `json:"failed_version,omitempty"`
 	FailedAxis       string                   `json:"failed_axis,omitempty"`
@@ -366,12 +385,12 @@ func runProfilePhases(ctx context.Context, prepared preparedSeededProfiles, deps
 			observer := newProfileOptimizerObserver(request)
 			targets, indexes := profileObservedScanTargets(ctx, deps.ObserveIndexes, db.clients.Client, ddl)
 			p.IndexObservation = indexes
-			current := profileCaptureTarget{client: db.clients.Client, fixtureDigest: fixture.digest,
+			current := profileCaptureTarget{controlled: opts.Phases.compareAxes, client: db.clients.Client, fixtureDigest: fixture.digest,
 				optimizer: observer, statisticsPackage: p.Package, scanTargets: targets,
 				queryOptions: request.queryOptionsFor(p.Package)}
 			if opts.Versions != nil {
 				axes.phase = p.Number
-				batch, err := captureVersionMatrix(ctx, current, prepared.pairs, opts.Versions, &axes)
+				batch, err := captureVersionMatrix(ctx, current, prepared.pairs, opts.Versions, profileMatrixRun{axes: &axes, schedule: opts.Schedule, tree: opts.IncludeTree})
 				if err != nil {
 					return err
 				}
@@ -395,9 +414,13 @@ func runProfilePhases(ctx context.Context, prepared preparedSeededProfiles, deps
 			} else {
 				pairs = phaseWorkload(pairs, p.Number == 0)
 			}
-			batch, err := executeProfileWorkload(ctx, [2]profileCaptureTarget{anchor, current}, pairs, nil, opts.IncludeTree)
+			batch, err := executeProfileWorkload(ctx, [2]profileCaptureTarget{anchor, current}, pairs, opts.Schedule, opts.IncludeTree)
 			if opts.Phases.compareAxes {
 				err = p.labelAxes(batch.Comparisons, err)
+			} else if opts.Phases.batch || opts.Rewrites != nil {
+				for i := range batch.Comparisons {
+					batch.Comparisons[i].InputPair = i + 1
+				}
 			}
 			if err != nil {
 				return err
@@ -407,7 +430,7 @@ func runProfilePhases(ctx context.Context, prepared preparedSeededProfiles, deps
 				p.Optimizer.Requested.StatisticsPackage = p.Package
 			}
 			p.ReadTimestamp, p.ReadTimestamps = batch.ReadTimestamp, batch.ReadTimestamps
-			p.Comparisons = batch.Comparisons
+			p.Schedule, p.Comparisons = batch.Schedule, batch.Comparisons
 			return nil
 		},
 	}

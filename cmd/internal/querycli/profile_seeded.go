@@ -457,7 +457,12 @@ func prepareSeededProfiles(opts profileSeededOptions) (preparedSeededProfiles, e
 	if err != nil {
 		return preparedSeededProfiles{}, err
 	}
-	pairs, err := opts.Rewrites.workload(opts.WorkloadPath, true)
+	var pairs []preparedProfilePair
+	if opts.Phases != nil && opts.Phases.batch {
+		pairs, err = readPhaseBatch(opts.WorkloadPath)
+	} else {
+		pairs, err = opts.Rewrites.workload(opts.WorkloadPath, true)
+	}
 	if err != nil {
 		return preparedSeededProfiles{}, err
 	}

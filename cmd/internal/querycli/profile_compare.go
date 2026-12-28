@@ -77,6 +77,7 @@ type profileComparison struct {
 	RowPolicy *profileRowPolicy `json:"row_policy,omitempty"`
 	Axis      string            `json:"axis,omitempty"`
 	InputPair int               `json:"input_pair,omitempty"`
+	Variant   string            `json:"variant,omitempty"`
 	CaseID    string            `json:"case_id"`
 	// StatementKind is "query" or "dml". Equivalence names what matched:
 	// "result_rows" for queries, "affected_row_count_only" for DML and
@@ -143,8 +144,8 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 	includeTree := fs.Bool("include-rendered-tree", false, "include a projected PROFILE tree in each measured side (retains identifiers)")
 	baseline := fs.String("baseline", "", "baseline PROFILE capture JSON")
 	candidate := fs.String("candidate", "", "candidate PROFILE capture JSON")
-	batch := fs.String("batch", "", "JSON manifest of PROFILE capture pairs")
-	rewriteFile := fs.String("rewrites", "", "JSON read-only SQL variants to compare with one repeated baseline and shared bindings on --database or one --fixture")
+	batch := fs.String("batch", "", "JSON manifest of saved PROFILE pairs, or with --phase-ddl a live v1alpha1 list of workload files")
+	rewriteFile := fs.String("rewrites", "", "JSON read-only SQL variants with shared bindings on --database or one --fixture, one pair per variant with --phase-ddl")
 	diffValues := fs.Bool("include-diff-values", false, "with --rewrites, include the first differing row values (may expose sensitive data)")
 	capture := fs.String("capture", "", "JSON workload of PROFILE statement pairs (DML requires --fixture, or --database with --rollback-dml)")
 	configPath := fs.String("config", "", "with --cases, query code generation config whose registered targets of --catalog form the schema-pair workload")
@@ -182,8 +183,8 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 	extractionPath := fs.String("extraction-manifest", "", "caller-declared SQL origins and gaps for --capture or --cases (config-relative with --cases)")
 	omniTag := fs.String("omni-tag", "", "cold-start Omni tag from the selected registry (omit to use its default)")
 	runtimeTargets := fs.String("runtime-targets", "", "with --fixture, runtime target registry file for the cold-started Omni; default uses pins bundled with this binary")
-	warmup := fs.Int("warmup", 0, "unreported warmup rounds per --capture pair")
-	repeat := fs.Int("repeat", 1, "measured rounds per --capture pair; even rounds run the candidate first")
+	warmup := fs.Int("warmup", 0, "unreported warmup rounds per live pair")
+	repeat := fs.Int("repeat", 1, "measured rounds per live pair, alternating the first side when both are live")
 	var measurement measurementFlags
 	measurement.bind(fs)
 	if err := fs.Parse(args); err != nil {
@@ -205,7 +206,7 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 	if err != nil {
 		return err
 	}
-	rewrites, err := prepareProfileRewrites(fs, *rewriteFile, *diffValues, len(fixtures), *database)
+	rewrites, err := prepareProfileRewrites(fs, *rewriteFile, *diffValues, len(fixtures), *database, phases != nil)
 	if err != nil {
 		return err
 	}
@@ -215,10 +216,19 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 	}
 	if rewrites != nil {
 		*capture = *rewriteFile
+		// A phase runs the prepared pairs through the usual SELECT checks,
+		// not the separate single-baseline rewrite reporter.
+		if phases != nil && policy == nil {
+			policy = &profileRowPolicy{Mode: rewrites.order}
+		}
 	}
-	matrixFlags := []string{"equivalence-mode", "unordered-array-column", "output", "capture", "database", "fixture", "extraction-manifest"}
+	if phases != nil && *batch != "" {
+		phases.batch = true
+		*capture, *batch = *batch, ""
+	}
+	matrixFlags := []string{"equivalence-mode", "unordered-array-column", "output", "capture", "database", "fixture", "extraction-manifest", "include-rendered-tree"}
 	if phases != nil && phases.compareAxes {
-		matrixFlags = append(matrixFlags, "phase-ddl", "compare-axes", "phase-wait", "fixture-timeout", "measurement-purpose", "measurement-out")
+		matrixFlags = append(matrixFlags, "warmup", "repeat", "batch", "rewrites", "phase-ddl", "compare-axes", "phase-wait", "fixture-timeout", "measurement-purpose", "measurement-out")
 	}
 	if err := versions.checkFlags(fs, matrixFlags...); err != nil {
 		return err

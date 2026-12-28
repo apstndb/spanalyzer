@@ -83,6 +83,34 @@ func decodeProfilePairManifest(data []byte, manifest any) error {
 	return dec.Decode(manifest)
 }
 
+// A live phase batch lists explicit SQL workloads. Never infer statements,
+// bindings or permission to execute them from archived PROFILE results.
+func readPhaseBatch(path string) ([]preparedProfilePair, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var batch struct {
+		Version   string   `json:"version"`
+		Workloads []string `json:"workloads"`
+	}
+	if decodeProfilePairManifest(data, &batch) != nil || batch.Version != "v1alpha1" || len(batch.Workloads) == 0 {
+		return nil, errors.New("--phase-ddl --batch requires a v1alpha1 workloads list of SQL workload files, not saved PROFILE pairs")
+	}
+	var pairs []preparedProfilePair
+	for i, name := range batch.Workloads {
+		if strings.TrimSpace(name) == "" {
+			return nil, fmt.Errorf("--batch workload %d requires a path", i+1)
+		}
+		part, err := readProfileWorkloadFile(resolveOutputPath(filepath.Dir(path), name), false)
+		if err != nil {
+			return nil, fmt.Errorf("--batch workload %d: %w", i+1, err)
+		}
+		pairs = append(pairs, part...)
+	}
+	return pairs, nil
+}
+
 func compareProfileBatch(path string, includeTree bool, policy *profileRowPolicy) (profileBatchComparison, error) {
 	var report profileBatchComparison
 	data, err := os.ReadFile(path)

@@ -98,6 +98,11 @@ func newOptimizerMatrix(versions optimizerVersions) *optimizerMatrix {
 }
 
 type optimizerMatrixRow struct {
+	Variant                 string                `json:"variant,omitempty"`
+	RenderedTree            string                `json:"rendered_tree,omitempty"`
+	Schedule                *profileSchedule      `json:"schedule,omitempty"`
+	Samples                 []profileMatrixSample `json:"samples,omitempty"`
+	Summary                 *profileSideSummary   `json:"summary,omitempty"`
 	Axis                    string                `json:"axis,omitempty"`
 	VersusPhaseZero         *optimizerResultCheck `json:"vs_phase_zero,omitempty"`
 	OperatorCounts          *operatorCounts       `json:"operator_counts,omitempty"`

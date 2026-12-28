@@ -84,6 +84,13 @@ func (p *profileRowPolicy) label(target string) string {
 	return strings.TrimSpace(text + " " + target)
 }
 
+func variantLabel(target, variant string) string {
+	if variant == "" {
+		return target
+	}
+	return target + " variant " + variant
+}
+
 func matrixOperators(m *optimizerMatrix) []operatorExcerpt {
 	var rows []operatorExcerpt
 	for _, r := range m.Rows {
@@ -101,9 +108,17 @@ func matrixOperators(m *optimizerMatrix) []operatorExcerpt {
 		if r.Axis != "" {
 			side = r.Axis
 		}
-		target := strings.TrimSpace(r.Target + " " + side)
+		target := strings.TrimSpace(variantLabel(r.Target, r.Variant) + " " + side)
 		if r.PairNumber > 0 {
 			target = fmt.Sprintf("pair %d %s", r.PairNumber, target)
+		}
+		if len(r.Samples) > 0 {
+			for _, s := range r.Samples {
+				op := operatorMeasurement(fmt.Sprintf("%s round %d", m.RowPolicy.label(target), s.Round), status, s.Metrics)
+				op.version = version
+				rows = append(rows, op)
+			}
+			continue
 		}
 		rows = append(rows, operatorExcerpt{target: m.RowPolicy.label(target), version: version, status: status,
 			counts: r.OperatorCounts, scanned: r.RowsScanned, partial: r.ServerStatisticsPartial})
@@ -145,7 +160,7 @@ func writeAxisScans(w io.Writer, phases *profilePhaseReport) error {
 			key := axisAnchor{row.PairNumber, row.Requested}
 			if grid[key] == nil {
 				order = append(order, key)
-				grid[key] = &cells{target: row.Target}
+				grid[key] = &cells{target: variantLabel(row.Target, row.Variant)}
 			}
 			index := 2 * i
 			if row.Side == "candidate" {
@@ -156,6 +171,9 @@ func writeAxisScans(w io.Writer, phases *profilePhaseReport) error {
 	}
 	var b strings.Builder
 	b.WriteString("## Rows scanned by optimizer version\n\nEach row shares a phase 0 baseline. Phase 1 includes fresh statistics. A dash means the counter was unavailable.\n\n")
+	if rows := phases.Phases[0].OptimizerMatrix.Rows; len(rows) > 0 && rows[0].Schedule != nil {
+		b.WriteString("The scan table shows the first measured round. See JSON for all measured samples and summaries.\n\n")
+	}
 	b.WriteString("| Pair | Target | Version | Baseline | SQL only | DDL only | SQL and DDL |\n|---:|---|---:|---:|---:|---:|---:|\n")
 	for _, key := range order {
 		c := grid[key]
@@ -178,9 +196,12 @@ func operatorMeasurement(name, status string, m profileMetrics) operatorExcerpt 
 // Scheduled comparisons repeat their first sample at top level. Emit each
 // measurement once, retaining the fixture, schema, phase and round labels.
 func comparisonOperators(prefix string, p profileComparison) []operatorExcerpt {
-	label := prefix + p.RowPolicy.label(p.CaseID)
+	label := prefix + p.RowPolicy.label(variantLabel(p.CaseID, p.Variant))
+	if p.InputPair > 0 {
+		label += fmt.Sprintf(" pair %d", p.InputPair)
+	}
 	if p.Axis != "" {
-		label += fmt.Sprintf(" pair %d %s", p.InputPair, p.Axis)
+		label += " " + p.Axis
 	}
 	if len(p.Samples) == 0 {
 		return []operatorExcerpt{operatorMeasurement(label+" baseline", "", p.Baseline),
