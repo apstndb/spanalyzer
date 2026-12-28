@@ -3,7 +3,10 @@ package querycli
 import (
 	"errors"
 	"fmt"
+	"slices"
 )
+
+var errPartialAxes = errors.New("controlled comparison requires complete server statistics")
 
 // Phase zero executes both SQL statements against one snapshot, recording the
 // first as the common reference. Phase one needs two comparisons per input
@@ -18,8 +21,8 @@ func expandAxesReplay(pairs []preparedProfilePair, original *profileBaselineReco
 	controls := phaseWorkload(pairs, true)
 	for i, pair := range pairs {
 		profile := original.profiles[i]
-		if len(profile) != 1 || profile[0] == nil {
-			return nil, nil, fmt.Errorf("expected one phase-zero capture for pair %d", i+1)
+		if len(profile) == 0 || len(profile) != len(original.profiles[0]) || slices.Contains(profile, nil) {
+			return nil, nil, fmt.Errorf("missing phase-zero capture for pair %d", i+1)
 		}
 		expanded = append(expanded, controls[i], pair)
 		replay.profiles = append(replay.profiles, profile, profile)

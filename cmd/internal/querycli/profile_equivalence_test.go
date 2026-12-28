@@ -209,7 +209,7 @@ func TestProfileEquivalenceMissingColumnIsIncomplete(t *testing.T) {
 	capture := func(sql, exec string, opts *spannerpb.ExecuteSqlRequest_QueryOptions) (*loadedProfile, error) {
 		return testMatrixCapture(t, opts.OptimizerVersion, ""), nil
 	}
-	if err := m.capturePair(t.Context(), 1, pair, "", capture, nil, nil); err != nil {
+	if err := m.capturePair(t.Context(), 1, pair, "", capture, nil, profileMatrixRun{}); err != nil {
 		t.Fatal(err)
 	}
 	if m.Complete || m.RowPolicy != policy || len(m.Rows) != 4 {

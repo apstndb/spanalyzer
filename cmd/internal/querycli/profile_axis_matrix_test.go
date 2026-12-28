@@ -36,8 +36,8 @@ func TestProfileAxisMatrixFlags(t *testing.T) {
 		{[]string{"--compare-axes", "--optimizer-version=9"}, "--optimizer-version"},
 		{[]string{"--compare-axes", "--optimizer-statistics-package=latest"}, "--optimizer-statistics-package"},
 		{[]string{"--compare-axes", "--database=external"}, "--database"},
-		{[]string{"--compare-axes", "--include-rendered-tree"}, "--include-rendered-tree"},
-		{[]string{"--compare-axes", "--repeat=1"}, "--repeat"},
+		{[]string{"--compare-axes", "--include-rendered-tree"}, "version_hint"},
+		{[]string{"--compare-axes", "--warmup=1", "--repeat=2"}, "version_hint"},
 		{[]string{"--compare-axes", "--phase-ddl", ddl}, "--compare-axes"},
 	} {
 		var out bytes.Buffer
@@ -75,7 +75,7 @@ func TestProfileAxisMatrix(t *testing.T) {
 				calls++
 				return p, nil
 			}
-			if err := m.capturePair(t.Context(), n, pair, pkg, capture, newProfileOptimizerObserver(profileOptimizerRequest{}), a); err != nil {
+			if err := m.capturePair(t.Context(), n, pair, pkg, capture, newProfileOptimizerObserver(profileOptimizerRequest{}), profileMatrixRun{axes: a}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -158,7 +158,7 @@ func TestProfileAxisMatrixRejectsIncomparableCells(t *testing.T) {
 				}
 				return p, nil
 			}
-			if err := m.capturePair(t.Context(), 2, pair, "analyze_b", capture, newProfileOptimizerObserver(profileOptimizerRequest{}), a); err != nil {
+			if err := m.capturePair(t.Context(), 2, pair, "analyze_b", capture, newProfileOptimizerObserver(profileOptimizerRequest{}), profileMatrixRun{axes: a}); err != nil {
 				t.Fatal(err)
 			}
 			p := profilePhase{Number: 1}

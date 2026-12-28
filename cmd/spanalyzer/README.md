@@ -661,7 +661,7 @@ spanalyzer profile compare --capture workload.json --fixture fixture.json --opti
 The single-schema preview uses a separate `v1alpha1` envelope (`mode: optimizer_matrix`) and keeps the single-version workflow intact. `--optimizer-versions` is mutually exclusive with `--optimizer-version` and fixed statement-level `OPTIMIZER_VERSION` hints, overrides ambient `SPANNER_OPTIMIZER_VERSION`, and accepts `--optimizer-statistics-package`. Use `--omni-tag` and `--runtime-targets` for cold starts.
 
 - **`plan report --optimizer-versions`** runs on registered Omni targets, sharing one database per catalog and rolling back `PLAN`-only DML. Emits Markdown by default or JSON/YAML (`--output`). Records requested versions only and never infers effective versions or execution counters from `PLAN`. Targets without applicable SQL (such as mutation-only writes) stay visible with status `skipped` and no error code. They do not mark the matrix incomplete. Setup or per-version errors remain failures. Matrix mode rejects `--summary` and `--stable` because the matrix uses its own compact format.
-- **`profile compare --optimizer-versions`** emits JSON by default or a compact operator excerpt with `--output markdown`. Run it with `--capture` and either one seeded Omni `--fixture` or one `--database` read target (obtain explicit approval before live database access). Runs both SQL texts per case at every version inside one read-only transaction. A seeded fixture can create a database and commit seed data, and `analyze: true` pins one newly generated statistics package. DML workloads, commit probes, multi-schema or multi-fixture matrices, saved pairs, `--repeat`, `--warmup`, and contract checks are unavailable in this mode. For a single additive DDL step, see [Compare axes across optimizer versions](#compare-axes-across-optimizer-versions).
+- **`profile compare --optimizer-versions`** emits JSON by default or a compact operator excerpt with `--output markdown`. Run it with `--capture` and either one seeded Omni `--fixture` or one `--database` read target (obtain explicit approval before live database access). Runs both SQL texts per case at every version inside one read-only transaction. A seeded fixture can create a database and commit seed data, and `analyze: true` pins one newly generated statistics package. DML workloads, commit probes, multi-schema or multi-fixture matrices, saved pairs, `--repeat`, `--warmup`, and contract checks are unavailable in this single-schema mode. For a single additive DDL step, see [Compare axes across optimizer versions](#compare-axes-across-optimizer-versions).
 
 In JSON and YAML, `optimizer_matrix.rows[]` records one entry per target and requested version (`PROFILE` also records a one-based `pair_number` and `side` as `baseline` or `candidate`). `plan_nodes_sha256` excludes `execution_stats`, while `operator_tree_digest`, `full_scans`, `spool_builds`, and `spool_scans` summarize plan structure. In `PROFILE`, `rows_scanned` is query-wide, `seek_count` sums only reported scan-node totals (with `scans_reporting_seeks` and per-node `scans[]`), and missing counters remain `null`. Each row records `requested_version`, `effective_version`, `version_matches`, `requested_statistics_package` when specified, and `effective_statistics_package`. Effective version drift is retained as an observation and counted in `optimizer_matrix.version_mismatches`. Unknown effective values stay `null`. Before attributing plan or counter differences to optimizer versions, compare `effective_statistics_package` across rows because an unpinned setting or `latest` can resolve to different packages. Pin a fixed statistics package or enable `analyze: true` on one fixture for controlled sweeps.
 
@@ -1425,7 +1425,7 @@ Usage of spanner-query-gen profile-compare:
   -baseline-ddl string
         baseline DDL file for --fixture; with --candidate-ddl, runs baselines and candidates on two databases seeded from the same fixture
   -batch string
-        JSON manifest of PROFILE capture pairs
+        JSON manifest of saved PROFILE pairs, or with --phase-ddl a live v1alpha1 list of workload files
   -candidate string
         candidate PROFILE capture JSON
   -candidate-ddl value
@@ -1479,13 +1479,13 @@ Usage of spanner-query-gen profile-compare:
   -output string
         output format: json or markdown (operator excerpt) (default "json")
   -phase-ddl value
-        cumulative additive DDL file or :analyze (no DDL) after the baseline on one seeded --fixture with analyze and seed_check, repeatable, read-only --capture pairs only
+        cumulative additive DDL file or :analyze (no DDL) after the baseline on one seeded --fixture with analyze and seed_check, repeatable, read-only --capture, --rewrites or live --batch
   -phase-wait duration
         with --phase-ddl or --compare-analyze, wait after freezing each new statistics package (default 3m0s)
   -repeat int
-        measured rounds per --capture pair; even rounds run the candidate first (default 1)
+        measured rounds per live pair, alternating the first side when both are live (default 1)
   -rewrites string
-        JSON read-only SQL variants to compare with one repeated baseline and shared bindings on --database or one --fixture
+        JSON read-only SQL variants with shared bindings on --database or one --fixture, one pair per variant with --phase-ddl
   -rollback-dml
         with --capture and --database, allow INSERT, UPDATE and DELETE pairs: each side runs in its own read-write transaction that is always rolled back, so its row writes are not committed, but it can lock rows and contend with other work until the rollback; the seed and any effects outside the transaction are not attested
   -runtime-targets string
@@ -1495,7 +1495,7 @@ Usage of spanner-query-gen profile-compare:
   -unordered-array-column value
         compare one named top-level ARRAY output as an element multiset in all SELECT pairs, repeatable
   -warmup int
-        unreported warmup rounds per --capture pair
+        unreported warmup rounds per live pair
 ```
 
 Run `spanner-query-gen profile-compare --baseline base.json --candidate index.json`
@@ -1749,9 +1749,10 @@ the smallest differing deterministic encoded row key and gives both counts.
 Use `--include-diff-values` only when the actual values are safe to disclose.
 When `--rewrites --include-diff-values` is combined with `--unordered-array-column`, `baseline_values` and `candidate_values` show the normalized array values while the reported row numbers remain the original capture positions.
 
-Keep this mode separate from `--capture`, DML, repeated fixtures, schema
-comparisons, `--repeat` and `--optimizer-versions`. Reusing one baseline
-does not support a performance comparison.
+Outside `--phase-ddl`, keep this mode separate from `--capture`, DML, repeated
+fixtures, schema comparisons, `--repeat` and `--optimizer-versions`. Reusing
+one baseline does not support a performance comparison. With `--phase-ddl`,
+each variant runs as a separate pair under the phase comparison rules.
 
 ### Repeat live PROFILE captures
 
@@ -2097,10 +2098,28 @@ Put `SELECT Id FROM Logs WHERE Note = 'flag-a'` in both `baseline_sql` and
   including completed ones, so budget the `3m` default wait per stage including
   phase 0 plus setup, DDL, `ANALYZE`, and measurement time.
 - Keep `--phase-ddl` separate from live external `--database`,
-  repeats, DML pairs, `--rewrites`, `--baseline-ddl`,
+  DML pairs, `--baseline-ddl`,
   `--candidate-ddl`, performance measurements, and concurrency. Avoid
   timing claims. Use separate databases to compare independent schema alternatives.
   `--optimizer-versions` requires `--compare-axes` when using `--phase-ddl`.
+
+### Composable workloads and schedules in `--phase-ddl`
+
+`spanalyzer profile compare --phase-ddl` runs read-only comparisons on one seeded `--fixture` with `analyze` and `seed_check`. Supply exactly one SQL workload source.
+
+- `--capture pairs.json` for one workload with one or more SQL pairs
+- `--rewrites rewrites.json` for named variants expanded into one SQL pair per variant with shared bindings and the original `case_id` plus `variant` name
+- `--batch live.json` with `{"version":"v1alpha1","workloads":["a.json","b.json"]}` where each path resolves relative to the manifest, uses the `--capture` format, and flattens in listed order
+
+Offline `--batch` manifests of saved captures stay separate and cannot supply executable SQL. Saved captures are never executed.
+
+```sh
+spanalyzer profile compare --fixture fixture.json --batch live.json --phase-ddl add.sql --compare-axes --warmup 1 --repeat 3 --output json
+```
+
+`--compare-axes` still requires one additive `--phase-ddl` and runs both SQL statements on both schemas. Without `--compare-axes`, only the baseline SQL must run on the initial schema. Each phase executes against a per-phase snapshot and frozen statistics package with optional `--warmup N` (validated and unreported) and `--repeat M` (alternating the first side in live pairs). The default (`0` warmup, `1` repeat) omits `samples`. Reused phase-0 baselines have no execution order or timing-overlap comparison. Use `input_pair` (or `pair_number` in version matrices) to distinguish repeated case IDs in the flattened workload.
+
+Without a version sweep, phases report `comparisons[].samples` and `sample_summary`. Phase version matrices still require `--compare-axes`, measure each side on each schema, anchor same-version phase-0 baselines by input ordinal, retain the first measured result at top level, and expose the per-side `schedule`, `samples`, and `summary` (including CPU) under `ddl_phases.phases[].optimizer_matrix.rows[]`. `--include-rendered-tree` now applies to `PROFILE` version cells and measured samples, requires JSON output, and can expose identifiers. Read full stdout for measurements because `--measurement-out` records run metadata only. Use these outputs for work and correctness checks. The scan table in Markdown shows the first measured round.
 
 ### Compare SQL-only, DDL-only, and combined axes
 
@@ -2124,7 +2143,7 @@ Combine `--compare-axes`, exactly one additive `--phase-ddl`, and `--optimizer-v
 spanalyzer profile compare --fixture fixture.json --capture pairs.json --phase-ddl add.sql --compare-axes --optimizer-versions 4,5,9
 ```
 
-The fixture must enable `analyze: true` and `seed_check`, and every read-only pair must run on both schemas. Each phase uses one snapshot and one distinct frozen `ANALYZE` statistics package shared across all requested versions, running two `PROFILE` reads per pair and version in each phase (four in total). Cross-phase shifts therefore include refreshed statistics, so interpret the counters as query work. They do not establish production latency. Omit `--optimizer-version`, `--optimizer-statistics-package`, and `--include-rendered-tree`.
+The fixture must enable `analyze: true` and `seed_check`, and every read-only pair must run on both schemas. Each phase uses one snapshot and one distinct frozen `ANALYZE` statistics package shared across all requested versions, running two `PROFILE` reads per pair and version in each phase per round (four in total at the default schedule). Cross-phase shifts therefore include refreshed statistics, so interpret the counters as query work. They do not establish production latency. Omit `--optimizer-version` and `--optimizer-statistics-package`.
 
 The JSON report keeps `mode` set to `ddl_phases` and populates `ddl_phases.phases[].optimizer_matrix.rows[]` in place of `comparisons`, grouped by `pair_number` and `requested_version`. Each row labels its `axis` as `baseline` or `sql_only` in phase 0 and `ddl_only` or `sql_and_ddl` in phase 1. `vs_baseline` compares SQL within each version and phase, `vs_first_version` compares the same side across versions within a phase, and `vs_phase_zero` checks each phase 1 row against the projected phase 0 baseline retained for that pair and version. Typed row checks honor `--equivalence-mode` and `--unordered-array-column`.
 

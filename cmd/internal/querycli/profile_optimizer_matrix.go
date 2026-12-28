@@ -36,12 +36,12 @@ func executeSingleProfileTarget(ctx context.Context, target profileCaptureTarget
 	if versions == nil {
 		return executeProfileWorkload(ctx, [2]profileCaptureTarget{target, target}, pairs, schedule, tree)
 	}
-	return captureVersionMatrix(ctx, target, pairs, versions, nil)
+	return captureVersionMatrix(ctx, target, pairs, versions, profileMatrixRun{tree: tree})
 }
 
 // Use a single snapshot across all pairs and requested versions. In axes
 // mode the caller opens one such snapshot per phase on the same database.
-func captureVersionMatrix(ctx context.Context, target profileCaptureTarget, pairs []preparedProfilePair, versions optimizerVersions, axes *profileMatrixAxes) (profileBatchComparison, error) {
+func captureVersionMatrix(ctx context.Context, target profileCaptureTarget, pairs []preparedProfilePair, versions optimizerVersions, run profileMatrixRun) (profileBatchComparison, error) {
 	tx := target.client.ReadOnlyTransaction()
 	defer tx.Close()
 	m := newOptimizerMatrix(versions)
@@ -53,8 +53,9 @@ func captureVersionMatrix(ctx context.Context, target profileCaptureTarget, pair
 				return nil, err
 			}
 			p.Capture.FixtureSHA256 = target.fixtureDigest
+			p.scanTargets = target.scanTargets
 			return p, nil
-		}, target.optimizer, axes)
+		}, target.optimizer, run)
 		if err != nil {
 			return profileBatchComparison{}, err
 		}
@@ -68,80 +69,190 @@ func captureVersionMatrix(ctx context.Context, target profileCaptureTarget, pair
 
 type versionCapture func(string, string, *spannerpb.ExecuteSqlRequest_QueryOptions) (*loadedProfile, error)
 
-// The first requested version anchors each side independently. Never
-// substitute a later version after a failed capture. Only axes mode needs
-// to keep a baseline per pair and version across phase boundaries.
-func (m *optimizerMatrix) capturePair(ctx context.Context, number int, pair preparedProfilePair, pkg string, capture versionCapture, observer *profileOptimizerObserver, axes *profileMatrixAxes) error {
+// Capture both sides in execution order but always emit baseline first.
+// The first measured round anchors samples, and the first requested
+// version anchors each side independently across the version list.
+func (m *optimizerMatrix) capturePair(ctx context.Context, number int, pair preparedProfilePair, pkg string, capture versionCapture, observer *profileOptimizerObserver, run profileMatrixRun) error {
 	m.RowPolicy = pair.rowPolicy
 	var first [2]*loadedProfile
 	for i, v := range m.Versions {
-		var baseline *loadedProfile
-		for side, label := range []string{"baseline", "candidate"} {
-			if err := ctx.Err(); err != nil {
-				return err
+		rows, profiles, err := run.measure(ctx, number, pair, pkg, v, capture, observer)
+		if err != nil {
+			return err
+		}
+		for side, p := range profiles {
+			row := &rows[side]
+			if p != nil && run.axes != nil {
+				run.axes.check(row, p)
 			}
-			sql, execution := pair.Baseline, pair.BaselineExecution
-			if side == 1 {
-				sql, execution = pair.Candidate, pair.CandidateExecution
-			}
-			row := optimizerMatrixRow{Axis: axes.axis(side), Target: pair.CaseID, PairNumber: number, Side: label, Requested: v, Package: pkg, Status: "ok", SQLSHA256: planReportDigest(sql)}
-			if execution != "" {
-				row.ExecutionSQLSHA256 = planReportDigest(execution)
-			}
-			p, err := capture(sql, execution, &spannerpb.ExecuteSqlRequest_QueryOptions{OptimizerVersion: v, OptimizerStatisticsPackage: pkg})
-			if err != nil {
-				if ctx.Err() != nil {
-					return ctx.Err()
+			if row.Status == "ok" {
+				if i == 0 {
+					first[side] = p
+				} else if first[side] != nil {
+					row.VersusFirst = compareMatrixResults(first[side], p)
 				}
-				row.Status = "capture_error"
-				row.ErrorCode = "profile_unavailable"
-				if rpc, ok := status.FromError(err); ok {
-					row.ErrorCode = rpc.Code().String()
+				if side == 1 && profiles[0] != nil {
+					row.VersusBaseline = compareMatrixResults(profiles[0], p)
 				}
-				m.add(row)
-				continue
-			}
-			row.observeProfile(p)
-			// Verify the statistics package in both modes. Only a comparison
-			// across schemas also requires the exact requested version.
-			if err := observer.observeOn(p, pkg); err != nil {
-				row.Status = "statistics_package_mismatch"
-				m.add(row)
-				continue
-			}
-			p, err = pair.rowPolicy.project(p)
-			if err != nil {
-				row.Status = "comparison_error"
-				row.ErrorCode = rowPolicyCode(err)
-				m.add(row)
-				continue
-			}
-			if axes != nil {
-				axes.check(&row, p)
-				if row.Status != "ok" {
-					m.add(row)
-					continue
+				for _, check := range row.checks() {
+					if check != nil && check.Reason != "" {
+						row.Status = "result_mismatch"
+					}
 				}
 			}
-			if i == 0 {
-				first[side] = p
-			} else if first[side] != nil {
-				row.VersusFirst = compareMatrixResults(first[side], p)
-			}
-			if side == 0 {
-				baseline = p
-			} else if baseline != nil {
-				row.VersusBaseline = compareMatrixResults(baseline, p)
-			}
-			for _, check := range row.checks() {
-				if check != nil && check.Reason != "" {
-					row.Status = "result_mismatch"
-				}
-			}
-			m.add(row)
+			m.add(*row)
 		}
 	}
 	return nil
+}
+
+type profileMatrixRun struct {
+	axes     *profileMatrixAxes
+	schedule *profileSchedule
+	tree     bool
+}
+
+type profileMatrixSample struct {
+	Round   int            `json:"round"`
+	First   string         `json:"first,omitempty"`
+	Metrics profileMetrics `json:"metrics"`
+}
+
+type matrixStatement struct{ label, sql, execution string }
+
+// An incomplete side has no sample distribution. Keep a bounded diagnostic
+// for that side and continue collecting independent cells. A later success
+// must never replace a missing first round or first-version reference.
+func (run profileMatrixRun) measure(ctx context.Context, number int, pair preparedProfilePair, pkg, version string, capture versionCapture, observer *profileOptimizerObserver) ([2]optimizerMatrixRow, [2]*loadedProfile, error) {
+	statements := [2]matrixStatement{
+		{"baseline", pair.Baseline, pair.BaselineExecution},
+		{"candidate", pair.Candidate, pair.CandidateExecution},
+	}
+	var requests [2]optimizerMatrixRow
+	var refs [2]*loadedProfile
+	for i, s := range statements {
+		requests[i] = optimizerMatrixRow{
+			Axis: run.axes.axis(i), Target: pair.CaseID, Variant: pair.variant,
+			PairNumber: number, Side: s.label, Requested: version, Package: pkg,
+			Status: "ok", SQLSHA256: planReportDigest(s.sql), Schedule: run.schedule,
+		}
+		if s.execution != "" {
+			requests[i].ExecutionSQLSHA256 = planReportDigest(s.execution)
+		}
+	}
+	rows := requests
+	warmup, repeat := 0, 1
+	if run.schedule != nil {
+		warmup, repeat = run.schedule.Warmup, run.schedule.Repeat
+	}
+	var samples []profileSample
+	for round := -warmup; round < repeat; round++ {
+		first := 0
+		if round > 0 {
+			first = round % 2
+		}
+		var current [2]*loadedProfile
+		sample := profileSample{Round: round + 1}
+		// An earlier failure can leave just one side to capture. Record
+		// execution order only when we actually attempted both statements.
+		if rows[0].Status == "ok" && rows[1].Status == "ok" {
+			sample.First = statements[first].label
+		}
+		for _, i := range [2]int{first, 1 - first} {
+			if err := ctx.Err(); err != nil {
+				return rows, refs, err
+			}
+			if rows[i].Status != "ok" {
+				continue
+			}
+			// Start from the request identity. Discard earlier observations on
+			// failure rather than attaching them to a different failed RPC.
+			row := requests[i]
+			p := run.readCell(&row, statements[i], round, refs[i], pair.rowPolicy, capture, observer)
+			if err := ctx.Err(); err != nil {
+				return rows, refs, err
+			}
+			if row.Status != "ok" {
+				rows[i], refs[i] = row, nil
+				continue
+			}
+			current[i] = p
+			if round < 0 {
+				continue
+			}
+			if round == 0 {
+				rows[i], refs[i] = row, p
+			}
+			if run.schedule != nil {
+				metrics := p.metrics()
+				metrics.RenderedTree = row.RenderedTree
+				if i == 0 {
+					sample.Baseline = metrics
+				} else {
+					sample.Candidate = metrics
+				}
+				rows[i].Samples = append(rows[i].Samples, profileMatrixSample{Round: round + 1, First: sample.First, Metrics: metrics})
+			}
+		}
+		if round < 0 && current[0] != nil && current[1] != nil {
+			if check := compareMatrixResults(current[0], current[1]); check.Reason != "" {
+				rows[1].Status, rows[1].ErrorCode = "comparison_error", check.Reason
+			}
+		}
+		if round >= 0 && run.schedule != nil {
+			samples = append(samples, sample)
+		}
+	}
+	if len(samples) > 0 {
+		summary := summarizeProfileSamples(samples)
+		if refs[0] != nil {
+			rows[0].Summary = &summary.Baseline
+		}
+		if refs[1] != nil {
+			rows[1].Summary = &summary.Candidate
+		}
+	}
+	return rows, refs, nil
+}
+
+// Validate even unreported warmups. Only the measured phase-zero baseline
+// enters the cross-schema anchors, after every repetition has succeeded.
+func (run profileMatrixRun) readCell(row *optimizerMatrixRow, stmt matrixStatement, round int, reference *loadedProfile, policy *profileRowPolicy, capture versionCapture, observer *profileOptimizerObserver) *loadedProfile {
+	p, err := capture(stmt.sql, stmt.execution, &spannerpb.ExecuteSqlRequest_QueryOptions{OptimizerVersion: row.Requested, OptimizerStatisticsPackage: row.Package})
+	if err != nil {
+		row.Status, row.ErrorCode = "capture_error", "profile_unavailable"
+		if rpc, ok := status.FromError(err); ok {
+			row.ErrorCode = rpc.Code().String()
+		}
+		return nil
+	}
+	row.observeProfile(p)
+	if err := observer.observeOn(p, row.Package); err != nil {
+		row.Status = "statistics_package_mismatch"
+		return nil
+	}
+	p, err = policy.project(p)
+	if err != nil {
+		row.Status, row.ErrorCode = "comparison_error", rowPolicyCode(err)
+		return nil
+	}
+	if run.axes != nil && !row.validAxisCapture() {
+		return nil
+	}
+	if round > 0 {
+		if check := compareMatrixResults(reference, p); check.Reason != "" {
+			row.Status, row.ErrorCode = "comparison_error", check.Reason
+			return nil
+		}
+	}
+	if run.tree && round >= 0 {
+		row.RenderedTree, err = renderProfileTree(p.Result.GetStats())
+		if err != nil {
+			row.Status, row.ErrorCode = "render_error", "tree_unavailable"
+			return nil
+		}
+	}
+	return p
 }
 
 func compareMatrixResults(a, b *loadedProfile) *optimizerResultCheck {

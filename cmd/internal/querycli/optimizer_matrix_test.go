@@ -168,7 +168,7 @@ func TestOptimizerMatrixProfile(t *testing.T) {
 		}
 		return p, nil
 	}
-	err := m.capturePair(t.Context(), 1, pair, "analyze_a", capture, newProfileOptimizerObserver(profileOptimizerRequest{}), nil)
+	err := m.capturePair(t.Context(), 1, pair, "analyze_a", capture, newProfileOptimizerObserver(profileOptimizerRequest{}), profileMatrixRun{})
 	if err != nil || !m.Complete || m.VersionMismatches != 1 || len(m.Rows) != 4 || !reflect.DeepEqual(sent, []string{"5/" + pair.Baseline + "/", "5/" + pair.Candidate + "/" + pair.CandidateExecution, "9/" + pair.Baseline + "/", "9/" + pair.Candidate + "/" + pair.CandidateExecution}) {
 		t.Fatalf("%v %+v %+v", err, sent, m)
 	}
@@ -200,7 +200,7 @@ func TestOptimizerMatrixPreservesFailures(t *testing.T) {
 		}
 		return p, nil
 	}
-	if err := m.capturePair(t.Context(), 1, pair, "analyze_a", capture, newProfileOptimizerObserver(profileOptimizerRequest{}), nil); err != nil {
+	if err := m.capturePair(t.Context(), 1, pair, "analyze_a", capture, newProfileOptimizerObserver(profileOptimizerRequest{}), profileMatrixRun{}); err != nil {
 		t.Fatal(err)
 	}
 	if m.Complete || len(m.Rows) != 6 || m.Rows[0].ErrorCode != "InvalidArgument" || m.Rows[1].Status != "statistics_package_mismatch" || m.Rows[2].Status != "ok" ||
@@ -223,7 +223,7 @@ func TestOptimizerMatrixLocalCaptureFailure(t *testing.T) {
 	capture := func(string, string, *spannerpb.ExecuteSqlRequest_QueryOptions) (*loadedProfile, error) {
 		return nil, errors.New("private conversion failure")
 	}
-	if err := m.capturePair(t.Context(), 1, preparedProfilePair{}, "", capture, nil, nil); err != nil {
+	if err := m.capturePair(t.Context(), 1, preparedProfilePair{}, "", capture, nil, profileMatrixRun{}); err != nil {
 		t.Fatal(err)
 	}
 	if m.Complete || len(m.Rows) != 4 {

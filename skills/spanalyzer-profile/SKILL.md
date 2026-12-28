@@ -81,7 +81,7 @@ measurements separate, and never infer final data equality from identical affect
 counts.
 
 Use `profile compare --rewrites <file>` with one fixture or an authorized
-read-only database for named SQL variants. The baseline runs twice in the
+read-only database for named SQL variants. Outside `--phase-ddl`, the baseline runs twice in the
 same transaction. Choose `ordered` with a total order or `multiset` for
 duplicate-preserving equality. Arrays stay ordered by default. Use
 `--unordered-array-column` for selected columns only. Pin optimizer settings
@@ -100,7 +100,7 @@ overrides ambient `SPANNER_OPTIMIZER_VERSION`, conflicts with
 `--optimizer-statistics-package`, `analyze: true` on one seeded Omni fixture,
 plus cold-start `--omni-tag` and `--runtime-targets`. DML workloads, commit
 probes, multi-fixture or multi-schema matrices, saved pairs, `--repeat`,
-`--warmup`, and contract checks are rejected in this mode.
+`--warmup`, and contract checks are rejected in this single-schema mode.
 
 Inspect `optimizer_matrix.version_mismatches` and each row in
 `optimizer_matrix.rows[]` for `requested_version`, `effective_version`,
@@ -152,6 +152,23 @@ statistics without more DDL. Check `ddl_phases.complete` and each phase's
 status and confirmed statement count. A partial failure stops further DDL.
 Use separate databases for independent alternatives and avoid timing claims.
 
+For `profile compare --phase-ddl`, supply one `--fixture` with `analyze` and
+`seed_check` plus exactly one read-only SQL source (`--capture`, `--rewrites`,
+or `--batch` of `--capture` files resolved relative to the manifest and
+flattened in order). Keep offline saved-capture `--batch` inputs separate and
+never execute a saved capture. `--compare-axes` still requires one additive step
+and runs both statements on both schemas. Use `--warmup N` (validated,
+unreported) and `--repeat M` (alternates first side in live pairs, default `0`
+and `1` omits `samples`, reused phase-0 baselines omit timing-overlap
+comparisons) on each phase's frozen statistics package. Phase version matrices
+still require `--compare-axes`, anchor phase-0 cells by input ordinal, and
+expose per-side `samples` and `summary` (including CPU) under
+`ddl_phases.phases[].optimizer_matrix.rows[]`, while plain phases use
+`comparisons[].samples` and `sample_summary`. `--include-rendered-tree` works on
+`PROFILE` version cells and measured samples in JSON output and can expose
+identifiers. Read stdout for results (`--measurement-out` is run metadata only)
+and use the data for work and correctness checks.
+
 To compare SQL-only, DDL-only, and combined changes, add `--compare-axes`
 with exactly one additive `--phase-ddl`. Both statements must run on both
 schemas. Add `--optimizer-versions 4,5,9` to sweep versions with one snapshot
@@ -162,8 +179,7 @@ Read `ddl_phases.phases[].optimizer_matrix.rows[]`
 and `--unordered-array-column`. This mode requires matching effective versions,
 verified packages, and restart-free counters. On a failed cell, inspect
 `failed_pair`, `failed_axis`, `failed_version`, and `comparison_reason` on
-the failed phase. Omit `--optimizer-version`, `--optimizer-statistics-package`,
-and `--include-rendered-tree`.
+the failed phase. Omit `--optimizer-version` and `--optimizer-statistics-package`.
 Use `--output markdown` for the four-column scan table on complete runs.
 Cross-phase changes include refreshed statistics.
 

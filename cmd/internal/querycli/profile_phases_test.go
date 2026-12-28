@@ -49,7 +49,7 @@ func TestDDLPhasePreflight(t *testing.T) {
 		{"--fixture", "f", "--capture", "w", "--phase-ddl", ":analyze", "--fixture", "f"},
 		{"--fixture", "f", "--capture", "w", "--phase-ddl", ":analyze", "--baseline-ddl", "b", "--candidate-ddl", "c"},
 		{"--fixture", "f", "--capture", "w", "--phase-ddl", ":analyze", "--measurement-purpose", "performance"},
-		{"--fixture", "f", "--capture", "w", "--phase-ddl", ":analyze", "--repeat", "1"},
+		{"--fixture", "f", "--capture", "w", "--phase-ddl", ":analyze", "--batch", "b"},
 		{"--fixture", "f", "--capture", "w", "--phase-ddl", ":analyze", "--optimizer-versions", "4,9"},
 		{"--fixture", "f", "--capture", "w", "--phase-ddl", ":analyze", "--rewrites", "r"},
 		{"--fixture", "f", "--capture", "w", "--phase-ddl", ":analyze", "--optimizer-statistics-package", "pkg"},

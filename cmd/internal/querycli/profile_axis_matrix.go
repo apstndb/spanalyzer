@@ -34,15 +34,19 @@ func (a *profileMatrixAxes) axis(side int) string {
 // A regular optimizer matrix reports version drift as an observation. A
 // controlled four-cell comparison cannot substitute another version or
 // combine counters collected on opposite sides of a query restart.
-func (a *profileMatrixAxes) check(row *optimizerMatrixRow, p *loadedProfile) {
+func (row *optimizerMatrixRow) validAxisCapture() bool {
 	switch {
 	case row.VersionMatches == nil || !*row.VersionMatches:
 		row.Status = "optimizer_mismatch"
-		return
+		return false
 	case row.ServerStatisticsPartial:
 		row.Status = "partial_statistics"
-		return
+		return false
 	}
+	return true
+}
+
+func (a *profileMatrixAxes) check(row *optimizerMatrixRow, p *loadedProfile) {
 	key := axisAnchor{row.PairNumber, row.Requested}
 	if a.phase == 0 {
 		if row.Side == "baseline" {
