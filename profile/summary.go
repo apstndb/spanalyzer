@@ -38,6 +38,13 @@ type Summary struct {
 // QueryMetrics holds additional query-level statistics reported by the server.
 // Values retain their original scalar type and units when present.
 type QueryMetrics struct {
+	// StatisticsSinceLastRestart marks counters scoped to the last part
+	// of a restarted query. Keep the flag absent when it wasn't reported.
+	// https://docs.cloud.google.com/spanner/docs/query-plan-visualizer-overview#query-restarts
+	StatisticsSinceLastRestart *structpb.Value `json:"statistics_since_last_restart,omitempty"`
+	// RowsReturned is the server counter. The client can receive more rows.
+	RowsReturned *structpb.Value `json:"rows_returned,omitempty"`
+
 	TimeToFirstRow   *structpb.Value `json:"time_to_first_row,omitempty"`
 	ServerQueueDelay *structpb.Value `json:"server_queue_delay,omitempty"`
 	LockingDelay     *structpb.Value `json:"locking_delay,omitempty"`
@@ -100,21 +107,23 @@ func Summarize(stats *spannerpb.ResultSetStats) Summary {
 		ElapsedTime:                metric(q["elapsed_time"]),
 		OptimizerVersion:           metric(q["optimizer_version"]),
 		OptimizerStatisticsPackage: metric(q["optimizer_statistics_package"]),
-		QueryPlanCached:            cacheFlag(q["query_plan_cached"]),
+		QueryPlanCached:            flagValue(q["query_plan_cached"]),
 		QueryMetrics: QueryMetrics{
-			TimeToFirstRow:           metric(q["time_to_first_row"]),
-			ServerQueueDelay:         metric(q["server_queue_delay"]),
-			LockingDelay:             metric(q["locking_delay"]),
-			ClientWaitTime:           metric(q["client_wait_time"]),
-			FilesystemDelaySeconds:   metric(q["filesystem_delay_seconds"]),
-			RuntimeCached:            cacheFlag(q["runtime_cached"]),
-			RuntimeCreationTime:      metric(q["runtime_creation_time"]),
-			QueryPlanCreationTime:    metric(q["query_plan_creation_time"]),
-			MemoryPeakUsageBytes:     metric(q["memory_peak_usage_bytes"]),
-			TotalMemoryPeakUsageByte: metric(q["total_memory_peak_usage_byte"]),
-			DataBytesRead:            metric(q["data_bytes_read"]),
-			BytesReturned:            metric(q["bytes_returned"]),
-			RemoteServerCalls:        metric(q["remote_server_calls"]),
+			StatisticsSinceLastRestart: flagValue(q["statistics_since_last_restart"]),
+			RowsReturned:               metric(q["rows_returned"]),
+			TimeToFirstRow:             metric(q["time_to_first_row"]),
+			ServerQueueDelay:           metric(q["server_queue_delay"]),
+			LockingDelay:               metric(q["locking_delay"]),
+			ClientWaitTime:             metric(q["client_wait_time"]),
+			FilesystemDelaySeconds:     metric(q["filesystem_delay_seconds"]),
+			RuntimeCached:              flagValue(q["runtime_cached"]),
+			RuntimeCreationTime:        metric(q["runtime_creation_time"]),
+			QueryPlanCreationTime:      metric(q["query_plan_creation_time"]),
+			MemoryPeakUsageBytes:       metric(q["memory_peak_usage_bytes"]),
+			TotalMemoryPeakUsageByte:   metric(q["total_memory_peak_usage_byte"]),
+			DataBytesRead:              metric(q["data_bytes_read"]),
+			BytesReturned:              metric(q["bytes_returned"]),
+			RemoteServerCalls:          metric(q["remote_server_calls"]),
 		},
 		Scans: []Scan{},
 	}
@@ -146,8 +155,8 @@ func Summarize(stats *spannerpb.ResultSetStats) Summary {
 	return m
 }
 
-// Cache flags accept both booleans and the server's string equivalents.
-func cacheFlag(v *structpb.Value) *structpb.Value {
+// Query flags accept both booleans and the server's string equivalents.
+func flagValue(v *structpb.Value) *structpb.Value {
 	if _, ok := v.GetKind().(*structpb.Value_BoolValue); ok || v.GetStringValue() == "true" || v.GetStringValue() == "false" {
 		return proto.Clone(v).(*structpb.Value)
 	}

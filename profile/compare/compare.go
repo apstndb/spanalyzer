@@ -1,6 +1,16 @@
 // Package compare checks equivalence evidence in complete v1alpha1 Spanner
 // PROFILE captures. It performs no I/O. For a single result, use
 // [github.com/apstndb/spanalyzer/profile.Summarize].
+//
+// [profile.Summary] retains the server rows_returned and
+// statistics_since_last_restart scalars when usable. When a complete query
+// capture explicitly sets statistics_since_last_restart to boolean true or
+// string "true", the server may report fewer rows than the client received,
+// including 0. Comparison still checks every captured row with duplicate
+// counts while warning that server counters are partial even if rows_returned
+// is absent or equal. Overcounts, negative or malformed counts, incomplete
+// captures, and unmarked count mismatches are still rejected, and DML
+// validation is unchanged.
 package compare
 
 import (

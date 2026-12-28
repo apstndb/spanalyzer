@@ -93,8 +93,55 @@ func TestWriteScope(t *testing.T) {
 	if err != nil || r.Match == nil || r.Match.Equivalence != "affected_row_count_only" || r.Match.AffectedRows == nil || *r.Match.AffectedRows != 0 || r.Match.OrderedEqual != nil || len(r.Match.Warnings) == 0 {
 		t.Fatalf("%+v %v", r, err)
 	}
+	restarted := strings.Replace(dml, `"rows_scanned":"0"`, `"rows_scanned":"0","statistics_since_last_restart":true`, 1)
+	if marked, err := compare.Captures([]byte(dml), []byte(restarted)); err != nil || marked.Match == nil || len(marked.Match.Warnings) != 2 {
+		t.Fatalf("marked DML: %+v, %v", marked, err)
+	}
 	r, err = compare.Captures([]byte(dml), []byte(strings.Replace(dml, `"rowCountExact":"0"`, `"rowCountExact":"3"`, 1)))
 	if err != nil || r.Match != nil || r.Mismatch != "affected_rows" {
 		t.Fatalf("%+v %v", r, err)
+	}
+}
+
+func TestCaptureRestart(t *testing.T) {
+	for _, tc := range []struct {
+		flag, count string
+		valid, warn bool
+	}{
+		{`true`, `"0"`, true, true},
+		{`"true"`, `1`, true, true},
+		{`true`, `3`, true, true},
+		{`"true"`, ``, true, true},
+		{`false`, `"3"`, true, false},
+		{`false`, `"1"`, false, false},
+		{`"false"`, `"1"`, false, false},
+		{``, `"1"`, false, false},
+		{`"TRUE"`, `"1"`, false, false},
+		{`1`, `"1"`, false, false},
+		{`true`, `4`, false, false},
+		{`true`, `-1`, false, false},
+		{`true`, `1.5`, false, false},
+		{`true`, `"invalid"`, false, false},
+	} {
+		fields := `"rows_scanned":"0"`
+		if tc.flag != "" {
+			fields += `,"statistics_since_last_restart":` + tc.flag
+		}
+		if tc.count != "" {
+			fields += `,"rows_returned":` + tc.count
+		}
+		side := strings.Replace(capture, `"rows_scanned":"3","rows_returned":"3"`, fields, 1)
+		r, err := compare.Captures([]byte(side), []byte(capture))
+		if (err == nil) != tc.valid || (r.Match != nil) != tc.valid || (r.Match != nil && len(r.Match.Warnings) > 0) != tc.warn {
+			t.Errorf("%s got %+v, %v", fields, r, err)
+		}
+	}
+	marked := strings.Replace(capture, `"rows_returned":"3"`, `"rows_returned":1,"statistics_since_last_restart":true`, 1)
+	changed := strings.Replace(marked, "secret", "different", 1)
+	if r, err := compare.Captures([]byte(capture), []byte(changed)); err != nil || r.Mismatch != "result_multiset" {
+		t.Errorf("changed row: %+v, %v", r, err)
+	}
+	if _, err := compare.Captures([]byte(capture), []byte(strings.Replace(marked, `"complete":true`, `"complete":false`, 1))); err == nil {
+		t.Error("accepted incomplete capture")
 	}
 }
