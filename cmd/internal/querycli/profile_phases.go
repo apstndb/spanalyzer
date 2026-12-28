@@ -50,6 +50,10 @@ func (f profilePhaseFlags) prepare(fs *flag.FlagSet, fixtures int, capture, purp
 		switch item.Name {
 		case "phase-wait":
 			waitSet = true
+		case "optimizer-versions":
+			if !f.compareAxes && conflict == "" {
+				conflict = item.Name
+			}
 		case "output", "equivalence-mode", "unordered-array-column", "compare-axes", "compare-analyze", "phase-ddl", "fixture", "capture", "optimizer-version", "include-rendered-tree", "measurement-purpose", "measurement-out", "fixture-timeout", "omni-tag", "runtime-targets", "extraction-manifest":
 		default:
 			if conflict == "" {
@@ -170,6 +174,8 @@ type profilePhaseReport struct {
 }
 
 type profilePhase struct {
+	OptimizerMatrix  *optimizerMatrix         `json:"optimizer_matrix,omitempty"`
+	FailedVersion    string                   `json:"failed_version,omitempty"`
 	FailedAxis       string                   `json:"failed_axis,omitempty"`
 	Number           int                      `json:"number"`
 	Kind             string                   `json:"kind"`
@@ -326,6 +332,10 @@ func runProfilePhases(ctx context.Context, prepared preparedSeededProfiles, deps
 	opts, fixture := prepared.options, prepared.fixture
 	var original profileCaptureTarget
 	var recording profileBaselineRecording
+	var axes profileMatrixAxes
+	if opts.Versions != nil {
+		axes.anchors = make(map[axisAnchor]*loadedProfile)
+	}
 	ops := profilePhaseOps{
 		apply:   func(sql string) error { return applyProfileDDL(ctx, db.clients, sql) },
 		analyze: func() (string, error) { return deps.Analyze(ctx, db.clients) },
@@ -341,6 +351,14 @@ func runProfilePhases(ctx context.Context, prepared preparedSeededProfiles, deps
 			current := profileCaptureTarget{client: db.clients.Client, fixtureDigest: fixture.digest,
 				optimizer: observer, statisticsPackage: p.Package, scanTargets: targets,
 				queryOptions: request.queryOptionsFor(p.Package)}
+			if opts.Versions != nil {
+				axes.phase = p.Number
+				batch, err := captureVersionMatrix(ctx, current, prepared.pairs, opts.Versions, &axes)
+				if err != nil {
+					return err
+				}
+				return p.acceptMatrix(batch)
+			}
 			recording.replaying = p.Number > 0
 			if !recording.replaying {
 				original = current

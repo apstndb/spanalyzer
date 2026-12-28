@@ -98,6 +98,8 @@ func newOptimizerMatrix(versions optimizerVersions) *optimizerMatrix {
 }
 
 type optimizerMatrixRow struct {
+	Axis                    string                `json:"axis,omitempty"`
+	VersusPhaseZero         *optimizerResultCheck `json:"vs_phase_zero,omitempty"`
 	OperatorCounts          *operatorCounts       `json:"operator_counts,omitempty"`
 	Target                  string                `json:"target_id"`
 	PairNumber              int                   `json:"pair_number,omitempty"`
@@ -126,6 +128,10 @@ type optimizerMatrixRow struct {
 	ResultRows              *int                  `json:"result_rows"`
 	VersusBaseline          *optimizerResultCheck `json:"vs_baseline,omitempty"`
 	VersusFirst             *optimizerResultCheck `json:"vs_first_version,omitempty"`
+}
+
+func (row *optimizerMatrixRow) checks() [3]*optimizerResultCheck {
+	return [3]*optimizerResultCheck{row.VersusFirst, row.VersusBaseline, row.VersusPhaseZero}
 }
 
 type optimizerResultCheck struct {

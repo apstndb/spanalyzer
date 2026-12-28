@@ -216,7 +216,11 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 	if rewrites != nil {
 		*capture = *rewriteFile
 	}
-	if err := versions.checkFlags(fs, "equivalence-mode", "unordered-array-column", "output", "capture", "database", "fixture", "extraction-manifest"); err != nil {
+	matrixFlags := []string{"equivalence-mode", "unordered-array-column", "output", "capture", "database", "fixture", "extraction-manifest"}
+	if phases != nil && phases.compareAxes {
+		matrixFlags = append(matrixFlags, "phase-ddl", "compare-axes", "phase-wait", "fixture-timeout", "measurement-purpose", "measurement-out")
+	}
+	if err := versions.checkFlags(fs, matrixFlags...); err != nil {
 		return err
 	}
 	if versions != nil && (*capture == "" || len(fixtures) > 1 || len(fixtures) == 0 && strings.TrimSpace(*database) == "") {

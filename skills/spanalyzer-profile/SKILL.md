@@ -71,7 +71,8 @@ counts.
 Use `profile compare --rewrites <file>` with one fixture or an authorized
 read-only database for named SQL variants. The baseline runs twice in the
 same transaction. Choose `ordered` with a total order or `multiset` for
-duplicate-preserving equality. Arrays stay ordered. Pin optimizer settings
+duplicate-preserving equality. Arrays stay ordered by default. Use
+`--unordered-array-column` for selected columns only. Pin optimizer settings
 and inspect `same_effective_optimizer` and `rewrites.matches_baseline`.
 Check the per-variant results even on a nonzero exit. A null result means
 the comparison is unavailable. Omit `--include-diff-values` unless it is
@@ -130,13 +131,29 @@ an isolated speed effect.
 
 Use `profile compare --fixture <fixture> --capture <pairs> --phase-ddl <file>`
 for cumulative changes on one owned Omni database. Require `analyze: true`,
-a stable `seed_check`, and read-only pairs. Phase 0 runs `baseline_sql` twice.
+a stable `seed_check`, and read-only pairs. By default, phase 0 runs
+`baseline_sql` twice.
 Each later phase compares `candidate_sql` with that recorded baseline after
 applying the file, freezing fresh statistics and waiting `--phase-wait`
 (default `3m`, also used at phase 0). Pass `--phase-ddl :analyze` to refresh
 statistics without more DDL. Check `ddl_phases.complete` and each phase's
 status and confirmed statement count. A partial failure stops further DDL.
 Use separate databases for independent alternatives and avoid timing claims.
+
+To compare SQL-only, DDL-only, and combined changes, add `--compare-axes`
+with exactly one additive `--phase-ddl`. Both statements must run on both
+schemas. Add `--optimizer-versions 4,5,9` to sweep versions with one snapshot
+and one distinct frozen `ANALYZE` package per phase.
+Read `ddl_phases.phases[].optimizer_matrix.rows[]`
+(keyed by `pair_number`, `requested_version`, and `axis`) with `vs_baseline`,
+`vs_first_version`, and `vs_phase_zero`, honoring `--equivalence-mode`
+and `--unordered-array-column`. This mode requires matching effective versions,
+verified packages, and restart-free counters. On a failed cell, inspect
+`failed_pair`, `failed_axis`, `failed_version`, and `comparison_reason` on
+the failed phase. Omit `--optimizer-version`, `--optimizer-statistics-package`,
+and `--include-rendered-tree`.
+Use `--output markdown` for the four-column scan table on complete runs.
+Cross-phase changes include refreshed statistics.
 
 For a hinted variant, record `baseline_execution_sql` or `candidate_execution_sql`
 alongside the identifying SQL. With `--capture`, `--extraction-manifest` resolves

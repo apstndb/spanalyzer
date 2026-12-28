@@ -339,6 +339,36 @@ func TestIntegrationProfileSeededCaptureOnOmni(t *testing.T) {
 					t.Fatalf("axis %d: %+v", i, c)
 				}
 			}
+			t.Run("optimizer versions", func(t *testing.T) {
+				left := strings.TrimPrefix(readBase, "@{OPTIMIZER_VERSION=9} ")
+				right := strings.TrimPrefix(rewrite, "@{OPTIMIZER_VERSION=9} ")
+				opts.WorkloadPath = write("versions.json", map[string]any{
+					"version": "v1alpha1", "pairs": []any{pair("bounds", left, right, "1")},
+				})
+				opts.Versions = optimizerVersions{"9", "4"}
+				got, err := captureSeededProfiles(t.Context(), opts, deps)
+				if err != nil || got.DDLPhases == nil || !got.DDLPhases.Complete || len(got.DDLPhases.Phases) != 2 {
+					t.Fatalf("versions: %+v, %v", got.DDLPhases, err)
+				}
+				for n, phase := range got.DDLPhases.Phases {
+					m := phase.OptimizerMatrix
+					if phase.ReadTimestamp == nil || phase.SeedCheck == nil || !phase.SeedCheck.UnchangedAfterWorkload ||
+						phase.Package == "" || m == nil || !m.Complete || len(m.Rows) != 4 || len(phase.Comparisons) != 0 {
+						t.Fatalf("phase %d: %+v", n, phase)
+					}
+					for i, r := range m.Rows {
+						if r.Requested != opts.Versions[i/2] || r.Effective == nil || *r.Effective != r.Requested ||
+							r.Package != phase.Package || r.EffectivePackage == nil || *r.EffectivePackage != phase.Package ||
+							r.SQLSHA256 != planReportDigest([]string{left, right}[i%2]) || (r.VersusPhaseZero != nil) != (n == 1) {
+							t.Fatalf("phase %d row %d: %+v", n, i, r)
+						}
+					}
+				}
+				a, b := got.DDLPhases.Phases[0], got.DDLPhases.Phases[1]
+				if a.Package == b.Package || !a.ReadTimestamp.Before(*b.ReadTimestamp) {
+					t.Fatal("expected distinct statistics packages and successive snapshots")
+				}
+			})
 		})
 	})
 	t.Run("compare analyze", func(t *testing.T) {

@@ -91,12 +91,16 @@ func matrixOperators(m *optimizerMatrix) []operatorExcerpt {
 			version += " / effective " + *r.Effective
 		}
 		status := strings.TrimSpace(r.Status + " " + r.ErrorCode)
-		for _, check := range []*optimizerResultCheck{r.VersusFirst, r.VersusBaseline} {
+		for _, check := range r.checks() {
 			if check != nil && check.Reason != "" {
 				status += " " + check.Reason
 			}
 		}
-		target := strings.TrimSpace(r.Target + " " + r.Side)
+		side := r.Side
+		if r.Axis != "" {
+			side = r.Axis
+		}
+		target := strings.TrimSpace(r.Target + " " + side)
 		if r.PairNumber > 0 {
 			target = fmt.Sprintf("pair %d %s", r.PairNumber, target)
 		}
@@ -111,7 +115,58 @@ func writeProfileExcerpt(w io.Writer, report any) error {
 	if err != nil {
 		return err
 	}
+	if batch, ok := report.(profileBatchComparison); ok {
+		if err := writeAxisScans(w, batch.DDLPhases); err != nil {
+			return err
+		}
+	}
 	return renderOperatorExcerpt(w, rows)
+}
+
+// The scan table is a projection of complete observations only. Keep the
+// detailed rows (including failed cells) even when no comparison is valid.
+func writeAxisScans(w io.Writer, phases *profilePhaseReport) error {
+	if phases == nil || !phases.Complete || len(phases.Phases) != 2 || phases.Phases[0].OptimizerMatrix == nil {
+		return nil
+	}
+	type cells struct {
+		target string
+		scans  [4]string
+	}
+	var order []axisAnchor
+	grid := make(map[axisAnchor]*cells)
+	for i, phase := range phases.Phases {
+		m := phase.OptimizerMatrix
+		if m == nil || !m.Complete {
+			return nil
+		}
+		for _, row := range m.Rows {
+			key := axisAnchor{row.PairNumber, row.Requested}
+			if grid[key] == nil {
+				order = append(order, key)
+				grid[key] = &cells{target: row.Target}
+			}
+			index := 2 * i
+			if row.Side == "candidate" {
+				index++
+			}
+			grid[key].scans[index] = metricText(row.RowsScanned)
+		}
+	}
+	var b strings.Builder
+	b.WriteString("## Rows scanned by optimizer version\n\nEach row shares a phase 0 baseline. Phase 1 includes fresh statistics. A dash means the counter was unavailable.\n\n")
+	b.WriteString("| Pair | Target | Version | Baseline | SQL only | DDL only | SQL and DDL |\n|---:|---|---:|---:|---:|---:|---:|\n")
+	for _, key := range order {
+		c := grid[key]
+		fmt.Fprintf(&b, "| %d | %s | %s |", key.pair, operatorCell(c.target), operatorCell(key.version))
+		for _, v := range c.scans {
+			fmt.Fprintf(&b, " %s |", operatorCell(v))
+		}
+		b.WriteByte('\n')
+	}
+	b.WriteByte('\n')
+	_, err := io.WriteString(w, b.String())
+	return err
 }
 
 func operatorMeasurement(name, status string, m profileMetrics) operatorExcerpt {
@@ -178,14 +233,21 @@ func batchOperators(prefix string, r profileBatchComparison) []operatorExcerpt {
 	case r.DDLPhases != nil:
 		for _, phase := range r.DDLPhases.Phases {
 			label := fmt.Sprintf("%sphase %d %s ", prefix, phase.Number, phase.Kind)
+			if phase.OptimizerMatrix != nil {
+				details := matrixOperators(phase.OptimizerMatrix)
+				for i := range details {
+					details[i].target = label + details[i].target
+				}
+				rows = append(rows, details...)
+			}
 			for _, c := range phase.Comparisons {
 				rows = append(rows, comparisonOperators(label, c)...)
 			}
-			if phase.Status != "ok" || len(phase.Comparisons) == 0 {
+			if phase.Status != "ok" || (phase.OptimizerMatrix == nil && len(phase.Comparisons) == 0) {
 				if phase.FailedPair > 0 {
 					label += fmt.Sprintf("pair %d %s", phase.FailedPair, phase.FailedAxis)
 				}
-				rows = append(rows, operatorExcerpt{target: strings.TrimSpace(label), status: excerptStatus(phase.Status, phase.ErrorCode, phase.ComparisonReason)})
+				rows = append(rows, operatorExcerpt{target: strings.TrimSpace(label), version: phase.FailedVersion, status: excerptStatus(phase.Status, phase.ErrorCode, phase.ComparisonReason)})
 			}
 		}
 	case r.Rewrites != nil:
