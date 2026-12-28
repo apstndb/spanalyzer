@@ -2,7 +2,6 @@ package spanalyzer
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	googlesql "github.com/goccy/go-googlesql"
@@ -137,10 +136,10 @@ func (c *GoogleSQLCatalog) addSpannerFunctions() error {
 		return err
 	}
 	// The statistics catalog exposes these two distribution representations.
-	if err := c.addSpannerFunctionFallback([]string{"SPANNER_SYS", "DISTRIBUTION_AGG"}, googlesql.FunctionEnums_ModeAggregate,
-		spannerFunctionOverload{result: distributionStructType, args: functionArgs(distributionStructType)},
-		spannerFunctionOverload{result: stringType, args: functionArgs(stringType)},
-	); err != nil {
+	if err := c.addSpannerFunction([]string{"SPANNER_SYS", "DISTRIBUTION_AGG"}, googlesql.FunctionEnums_ModeAggregate, []spannerFunctionOverload{
+		{result: distributionStructType, args: functionArgs(distributionStructType)},
+		{result: stringType, args: functionArgs(stringType)},
+	}); err != nil {
 		return err
 	}
 	if err := c.addScalarFunction("AI_CLASSIFY", stringType,
@@ -312,33 +311,6 @@ func (c *GoogleSQLCatalog) addScalarFunctionAtPath(namePath []string, resultType
 		signatures = append(signatures, spannerFunctionOverload{result: resultType, args: args})
 	}
 	return c.addSpannerFunction(namePath, googlesql.FunctionEnums_ModeScalar, signatures)
-}
-
-// Built-ins are loaded before the Spanner extensions. Preserve a native
-// function when a newer frontend supplies it, including its own constraints.
-func (c *GoogleSQLCatalog) addSpannerFunctionFallback(namePath []string, mode googlesql.FunctionEnums_Mode, overloads ...spannerFunctionOverload) error {
-	defined, err := catalogHasFunction(c.SimpleCatalog, strings.Join(namePath, "."))
-	if err != nil || defined {
-		return err
-	}
-	if len(namePath) > 1 {
-		prefix := strings.Join(namePath[:len(namePath)-1], ".")
-		if catalog := c.simpleCatalogs[prefix]; catalog != nil {
-			defined, err = catalogHasFunction(catalog, namePath[len(namePath)-1])
-			if err != nil || defined {
-				return err
-			}
-		}
-	}
-	return c.addSpannerFunction(namePath, mode, overloads)
-}
-
-func catalogHasFunction(catalog *googlesql.SimpleCatalog, name string) (bool, error) {
-	names, err := catalog.FunctionNames()
-	if err != nil {
-		return false, fmt.Errorf("look up function %s: %w", name, err)
-	}
-	return slices.ContainsFunc(names, func(candidate string) bool { return strings.EqualFold(candidate, name) }), nil
 }
 
 func (c *GoogleSQLCatalog) addSpannerFunction(namePath []string, mode googlesql.FunctionEnums_Mode, overloads []spannerFunctionOverload) error {

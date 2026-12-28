@@ -388,7 +388,6 @@ queries and statistics helpers such as `SPANNER_SYS.DISTRIBUTION_PERCENTILE`.
 only (no evaluation), returning `STRING` for `STRING` inputs and returning the
 same `STRUCT` type for distribution `STRUCT` inputs such as
 `LATENCY_DISTRIBUTION[SAFE_OFFSET(0)]` on `SPANNER_SYS.QUERY_STATS_TOP_MINUTE`.
-Any native entry from the GoogleSQL frontend is preserved when available.
 
 Validate the manifest and reproduce its exact bytes from the retained
 in-repository survey exporter:

@@ -13,33 +13,24 @@ func TestSpannerFunctionFallbacksStillNeeded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	base, _, err := newGoogleSQLAnalyzerObjects("spanner", analyzer.googleSQL.TypeFactory, defaultAnalyzerConfig())
+	base, opts, err := newGoogleSQLAnalyzerObjects("spanner", analyzer.googleSQL.TypeFactory, defaultAnalyzerConfig())
 	if err != nil {
 		t.Fatal(err)
+	}
+	// A qualified built-in like NET.HOST can be resolved in a child
+	// catalog without appearing in the root FunctionNames list. Probe
+	// resolution directly before any Spanner catalogs are installed.
+	check := func(sql string) error {
+		_, err := googlesql.AnalyzeStatement(sql, opts, base, analyzer.googleSQL.TypeFactory)
+		return err
+	}
+	if err := check("SELECT NET.HOST('https://example.org')"); err != nil {
+		t.Fatalf("qualified built-in control failed: %v", err)
 	}
 	const name = "SPANNER_SYS.DISTRIBUTION_AGG"
-	found, err := catalogHasFunction(base, name)
-	if err != nil {
-		t.Fatal(err)
+	if err := check("SELECT " + name + "(CAST(NULL AS STRING))"); err == nil || !strings.Contains(strings.ToUpper(err.Error()), "FUNCTION NOT FOUND: "+name) {
+		t.Errorf("recheck %s registration against the bare GoogleSQL frontend, got %v", name, err)
 	}
-	if found {
-		t.Errorf("GoogleSQL now registers %s. Check its overloads before keeping the fallback.", name)
-	}
-
-	// A pre-existing built-in retains its overloads and return type.
-	stringType, err := analyzer.googleSQL.TypeFactory.GetString()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := analyzer.googleSQL.addSpannerFunctionFallback([]string{"LENGTH"}, googlesql.FunctionEnums_ModeScalar,
-		spannerFunctionOverload{result: stringType, args: functionArgs(stringType)}); err != nil {
-		t.Fatal(err)
-	}
-	row, err := analyzer.RowTypeForStatement("SELECT LENGTH('x') AS n")
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertField(t, row.Fields[0], "n", spannerpb.TypeCode_INT64)
 }
 
 func TestAnalyzerSpannerSysDistributionAggFallback(t *testing.T) {
@@ -48,7 +39,9 @@ func TestAnalyzerSpannerSysDistributionAggFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 	row, err := analyzer.RowTypeForStatement(`
-SELECT d.COUNT AS samples, encoded
+SELECT d.COUNT AS samples, encoded,
+       SPANNER_SYS.DISTRIBUTION_PERCENTILE(d, 99.0) AS struct_p99,
+       SPANNER_SYS.DISTRIBUTION_PERCENTILE(encoded, 99.0) AS json_p99
 FROM (
   SELECT
     SPANNER_SYS.DISTRIBUTION_AGG(LATENCY_DISTRIBUTION[SAFE_OFFSET(0)]) AS d,
@@ -60,6 +53,8 @@ FROM (
 	}
 	assertField(t, row.Fields[0], "samples", spannerpb.TypeCode_INT64)
 	assertField(t, row.Fields[1], "encoded", spannerpb.TypeCode_STRING)
+	assertField(t, row.Fields[2], "struct_p99", spannerpb.TypeCode_FLOAT64)
+	assertField(t, row.Fields[3], "json_p99", spannerpb.TypeCode_FLOAT64)
 	_, err = analyzer.RowTypeForStatement(`
 SELECT SPANNER_SYS.DISTRIBUTION_AGG(LATENCY_DISTRIBUTION)
 FROM SPANNER_SYS.QUERY_STATS_TOP_MINUTE`)
