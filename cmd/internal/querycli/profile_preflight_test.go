@@ -34,6 +34,12 @@ func TestProfilePreflight(t *testing.T) {
 	call(0, `"schema_available":true`, "--ddl", path("other.sql", table+"; ALTER TABLE T ADD COLUMN X BOOL AS (C IS NULL);"))
 	call(0, `"schema_available":true`, "--ddl", path("function.sql", "CREATE TABLE T (Id INT64, UNIX_MICROS TIMESTAMP OPTIONS (allow_commit_timestamp=true), Atm TIMESTAMP, Num INT64 AS (UNIX_MICROS(Atm)) STORED) PRIMARY KEY(Id)"))
 	call(0, `"schema_available":false`, "--ddl", path("unresolved.sql", index))
+	call(0, `"schema_available":true`, "--ddl", path("drop.sql", "CREATE TABLE T(Id INT64,C TIMESTAMP,X INT64 AS (UNIX_MICROS(C)) STORED) PRIMARY KEY(Id); ALTER TABLE T DROP COLUMN X; ALTER TABLE T ALTER COLUMN C SET OPTIONS (allow_commit_timestamp=true)"))
+	call(0, `"schema_available":true`, "--ddl", path("skip.sql", table+"; ALTER TABLE T ADD COLUMN IF NOT EXISTS Seq INT64 AS (UNIX_MICROS(C)) STORED"))
+	call(0, `"schema_available":true`, "--ddl", path("part.sql", "CREATE TABLE T(Id INT64,Day TIMESTAMP OPTIONS (allow_commit_timestamp=true),Other TIMESTAMP,X TIMESTAMP AS (TIMESTAMP_TRUNC(Other,DAY)) STORED) PRIMARY KEY(Id)"))
+	call(1, "allow_commit_timestamp", "--ddl", path("part-bad.sql", table+"; ALTER TABLE T ADD COLUMN X TIMESTAMP AS (TIMESTAMP_TRUNC(C,DAY)) STORED"))
+	call(1, "cannot read preflight input file", "--fixture", filepath.Join(dir, "absent"))
+	call(1, "expected v1alpha1", "--fixture", path("invalid.json", `{"version":"private"}`))
 	call(1, "cannot read or parse", "--ddl", path("bad.sql", "SELECT 'private'"))
 	fixture := func(name string, ddl []string, groups ...[]string) string {
 		t.Helper()

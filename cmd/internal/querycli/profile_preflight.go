@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -64,10 +65,16 @@ func PreflightProfile(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		// Parser errors may quote the source text. Only disclose static diagnostics.
 		var problem *profilePreflightError
-		if errors.As(err, &problem) {
+		var pathErr *os.PathError
+		switch {
+		case errors.As(err, &problem):
 			_, _ = fmt.Fprintln(stderr, "error:", problem)
-		} else {
-			_, _ = fmt.Fprintln(stderr, "error: cannot read or parse input as PROFILE fixture or DDL")
+		case errors.As(err, &pathErr):
+			_, _ = fmt.Fprintln(stderr, "error: cannot read preflight input file")
+		case *fixture != "":
+			_, _ = fmt.Fprintln(stderr, "error: invalid PROFILE fixture (expected v1alpha1, inline ddl and seed or seed_commits)")
+		default:
+			_, _ = fmt.Fprintln(stderr, "error: cannot read or parse input as DDL")
 		}
 		return 1
 	}
@@ -113,35 +120,8 @@ func checkProfileSchema(ddls []string, commits [][]spanner.Statement) (profilePr
 			}
 		}
 	}
-	// Snapshot columns describe expressions but not whether they are STORED.
-	stmts, err := catalogmodel.ParseScript("", sql)
-	if err != nil {
+	if err := checkStoredColumns(sql); err != nil {
 		return out, err
-	}
-	for i, stmt := range stmts {
-		var table *ast.Path
-		var columns []*ast.ColumnDef
-		switch d := stmt.(type) {
-		case *ast.CreateTable:
-			table, columns = d.Name, d.Columns
-		case *ast.AlterTable:
-			if add, ok := d.TableAlteration.(*ast.AddColumn); ok {
-				table, columns = d.Name, []*ast.ColumnDef{add.Column}
-			}
-		}
-		if table == nil {
-			continue
-		}
-		t := tables[profileTableKey(table)]
-		for _, c := range columns {
-			g, ok := c.DefaultSemantics.(*ast.GeneratedColumnExpr)
-			if !ok || g.Stored.Invalid() {
-				continue
-			}
-			if ref := commitTimestampRef(t, g.Expr); ref != "" {
-				return out, preflightError("ddl %d STORED column %s references allow_commit_timestamp column %s", i+1, c.Name.Name, ref)
-			}
-		}
 	}
 	for i, batch := range commits {
 		for j, s := range batch {
@@ -157,13 +137,66 @@ func checkProfileSchema(ddls []string, commits [][]spanner.Statement) (profilePr
 	return out, nil
 }
 
+// Resolve STORED dependencies at the definition, not against the final
+// table. A migration may drop a generated column before enabling commit
+// timestamps, or replace the table with another using the same name.
+func checkStoredColumns(sql string) error {
+	stmts, err := catalogmodel.ParseScript("", sql)
+	if err != nil {
+		return err
+	}
+	catalog, err := catalogmodel.BuildForAnalysis("", "")
+	if err != nil {
+		return err
+	}
+	for i, stmt := range stmts {
+		var name string
+		var columns []*ast.ColumnDef
+		switch d := stmt.(type) {
+		case *ast.CreateTable:
+			name = catalogmodel.ObjectNameFromPath(d.Name).String()
+			if catalog.Tables[name] == nil {
+				columns = d.Columns
+			}
+		case *ast.AlterTable:
+			name = catalogmodel.ObjectNameFromPath(d.Name).String()
+			if add, ok := d.TableAlteration.(*ast.AddColumn); ok && catalog.Tables[name] != nil {
+				if prev, _ := catalog.Tables[name].Column(add.Column.Name.Name); prev == nil {
+					columns = []*ast.ColumnDef{add.Column}
+				}
+			}
+		case *ast.DropTable, *ast.RenameTable:
+		default:
+			continue
+		}
+		if err := catalog.ApplyDDL(stmt); err != nil {
+			// Do not veto runtime-only schema changes on an incomplete model.
+			return nil
+		}
+		t := catalog.Tables[name]
+		if t == nil {
+			continue
+		}
+		for _, c := range columns {
+			g, ok := c.DefaultSemantics.(*ast.GeneratedColumnExpr)
+			if !ok || g.Stored.Invalid() {
+				continue
+			}
+			if ref := commitTimestampRef(t, g.Expr); ref != "" {
+				return preflightError("ddl %d STORED column %s references allow_commit_timestamp column %s", i+1, c.Name.Name, ref)
+			}
+		}
+	}
+	return nil
+}
+
 func profileTableKey(p *ast.Path) string {
 	return strings.ToLower(catalogmodel.ObjectNameFromPath(p).String())
 }
 
 // Follow only value expressions. In particular, skip function paths, field
 // labels, type names, and scoped names inside lambdas and subqueries.
-func commitTimestampRef(t schema.Table, expr ast.Expr) string {
+func commitTimestampRef(t *catalogmodel.Table, expr ast.Expr) string {
 	var ref string
 	var visit func(ast.Node) bool
 	visit = func(n ast.Node) bool {
@@ -179,7 +212,25 @@ func commitTimestampRef(t schema.Table, expr ast.Expr) string {
 			ast.Inspect(v.Expr, visit)
 		case *ast.NamedArg:
 			ast.Inspect(v.Value, visit)
-		case *ast.CallExpr, *ast.ExprArg, *ast.ParenExpr, *ast.CastExpr, *ast.UnaryExpr, *ast.BinaryExpr, *ast.BetweenExpr, *ast.IsNullExpr, *ast.IfExpr, *ast.CaseExpr, *ast.CaseWhen, *ast.CaseElse:
+		case *ast.CallExpr:
+			// TRUNC and DIFF date parts are identifiers in the syntax tree
+			// even if a column happens to have the same spelling.
+			part := -1
+			switch strings.ToUpper(v.Func.SQL()) {
+			case "DATE_TRUNC", "DATETIME_TRUNC", "TIME_TRUNC", "TIMESTAMP_TRUNC", "LAST_DAY":
+				part = 1
+			case "DATE_DIFF", "DATETIME_DIFF", "TIME_DIFF", "TIMESTAMP_DIFF":
+				part = 2
+			}
+			for i, arg := range v.Args {
+				if i != part {
+					ast.Inspect(arg, visit)
+				}
+			}
+			for _, arg := range v.NamedArgs {
+				ast.Inspect(arg.Value, visit)
+			}
+		case *ast.ExprArg, *ast.ParenExpr, *ast.CastExpr, *ast.UnaryExpr, *ast.BinaryExpr, *ast.BetweenExpr, *ast.IsNullExpr, *ast.IfExpr, *ast.CaseExpr, *ast.CaseWhen, *ast.CaseElse:
 			return true
 		}
 		return false
