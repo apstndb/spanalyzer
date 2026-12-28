@@ -289,6 +289,10 @@ func TestProfileCompareReturningDML(t *testing.T) {
 		edit        func(capture, stats map[string]any)
 		why         string
 	}{
+		{"marked returning DML", "update_return_index", func(_, stats map[string]any) {
+			queryStats(stats)["statistics_since_last_restart"] = true
+			queryStats(stats)["rows_returned"] = "1"
+		}, "rows_returned disagrees with captured rows"},
 		{"inconsistent rows_returned", "update_return_index", func(_, stats map[string]any) { queryStats(stats)["rows_returned"] = "1" }, "rows_returned disagrees with captured rows"},
 		{"count above rows", "update_return_index", func(_, stats map[string]any) { stats["rowCountExact"] = "3" }, "returned rows (2) disagree with the exact affected row count (3)"},
 		{"missing count", "update_return_index", func(_, stats map[string]any) { delete(stats, "rowCountExact") }, "missing its exact affected row count"},

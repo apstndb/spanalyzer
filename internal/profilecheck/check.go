@@ -69,6 +69,13 @@ type Decoded struct {
 	RowsReturned string
 }
 
+// PartialStats reports an explicit server indication that statistics cover
+// only the last segment. It says nothing about the completeness of client rows.
+func (p *Decoded) PartialStats() bool {
+	flag := p.Result.GetStats().GetQueryStats().GetFields()["statistics_since_last_restart"]
+	return flag.GetBoolValue() || flag.GetStringValue() == "true"
+}
+
 type Bind struct {
 	Type *spannerpb.Type
 	wire string
@@ -279,6 +286,10 @@ func Validate(p *Decoded) (*Decoded, error) {
 			if p.Returning {
 				p.RowsReturned = "consistent"
 			}
+		// On a complete query stream, a restart can leave a counter for
+		// only the final segment. Keep overcounts and DML checks strict.
+		case err == nil && p.DML == "" && p.PartialStats() && n >= 0 && n < int64(len(p.Result.Rows)):
+			// Validate and compare every captured row below.
 		// Omni reports 0 for THEN RETURN rows. The rows still agree with
 		// the exact affected-row count checked above.
 		case err == nil && n == 0 && p.Returning:
@@ -593,7 +604,7 @@ func Compare(a, b *Decoded) (Evidence, error) {
 	if a.DML != "" && !a.Returning {
 		return Evidence{
 			CaseID: a.Capture.CaseID, StatementKind: "dml", Equivalence: "affected_row_count_only",
-			AffectedRows: affected, DMLStatement: a.DML, FixtureComparison: fixture, Warnings: []string{profileDMLWarning},
+			AffectedRows: affected, DMLStatement: a.DML, FixtureComparison: fixture, Warnings: restartWarnings(a, b, []string{profileDMLWarning}),
 		}, nil
 	}
 	// Column names may differ (for example aliases); types and order may not.
@@ -638,5 +649,13 @@ func Compare(a, b *Decoded) (Evidence, error) {
 			report.Warnings = append(report.Warnings, profileRowsReturnedWarning)
 		}
 	}
+	report.Warnings = restartWarnings(a, b, report.Warnings)
 	return report, nil
+}
+
+func restartWarnings(a, b *Decoded, warnings []string) []string {
+	if a.PartialStats() || b.PartialStats() {
+		return append(warnings, "statistics_since_last_restart is true on at least one side. Server counters cover only the last segment and cannot be compared as whole-query totals.")
+	}
+	return warnings
 }

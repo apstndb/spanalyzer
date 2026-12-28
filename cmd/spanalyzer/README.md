@@ -1290,6 +1290,21 @@ before merging aliases or front matter.
 
 ## Compare captured PROFILE results
 
+When a complete `PROFILE` query capture reports `statistics_since_last_restart`
+as boolean `true` or string `"true"`, server counters cover only the last query
+segment (see [Spanner query
+restarts](https://docs.cloud.google.com/spanner/docs/query-plan-visualizer-overview#query-restarts))
+and `rows_returned` can be lower than the client row count, including `0`.
+`profile` summaries retain usable `rows_returned` and
+`statistics_since_last_restart` values, and `profile/compare` still checks every
+captured row with duplicate counts while keeping overcounts, malformed counts,
+incomplete captures, unmarked mismatches, and DML checks strict. In CLI output,
+all measured samples are retained, `server_statistics_partial` marks affected
+sides and optimizer-matrix rows, and `--repeat` excludes restarted sides only
+from server counter distributions (tracking excluded rounds in
+`partial_server_rounds`) while keeping client times and plan identities. Restart
+warnings also surface for later rounds, warmups, and successful rewrite reports.
+
 Current `profile-compare --help` output:
 
 ```text

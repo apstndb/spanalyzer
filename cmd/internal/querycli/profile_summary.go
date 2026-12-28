@@ -52,11 +52,12 @@ const (
 // profileSideSummary normalizes timings to milliseconds and summarizes
 // counts separately. Operator metrics remain attached to individual samples.
 type profileSideSummary struct {
-	PlanNodeVariants *profilePlanVariants `json:"plan_node_variants,omitempty"`
-	QueryPlanCached  *profileCacheSummary `json:"query_plan_cached,omitempty"`
-	ElapsedTimeMS    profileStatSummary   `json:"elapsed_time_ms"`
-	CPUTimeMS        profileStatSummary   `json:"cpu_time_ms"`
-	RowsScanned      profileStatSummary   `json:"rows_scanned"`
+	PartialServerRounds int                  `json:"partial_server_rounds,omitempty"`
+	PlanNodeVariants    *profilePlanVariants `json:"plan_node_variants,omitempty"`
+	QueryPlanCached     *profileCacheSummary `json:"query_plan_cached,omitempty"`
+	ElapsedTimeMS       profileStatSummary   `json:"elapsed_time_ms"`
+	CPUTimeMS           profileStatSummary   `json:"cpu_time_ms"`
+	RowsScanned         profileStatSummary   `json:"rows_scanned"`
 	// RowsScannedStability is "stable" when at least two samples are valid,
 	// none is missing or invalid, and all are equal; "varied" when they are
 	// complete but differ; "single_sample" for one complete valid sample;
@@ -228,11 +229,24 @@ func profileRangesOverlap(a, b profileStatRange) *bool {
 
 func summarizeProfileSamples(samples []profileSample) *profileSampleSummary {
 	type sideRanges struct{ elapsed, cpu profileStatRange }
-	side := func(pick func(profileSample) profileMetrics) (profileSideSummary, sideRanges) {
+	side := func(raw func(profileSample) profileMetrics) (profileSideSummary, sideRanges) {
+		// Keep the raw samples. Treat a partial segment as missing in
+		// whole-query distributions, including stability and overlap.
+		pick := func(s profileSample) profileMetrics {
+			m := raw(s)
+			if !m.ServerStatisticsPartial {
+				return m
+			}
+			return profileMetrics{ClientFirstRowTime: m.ClientFirstRowTime, ClientDrainTime: m.ClientDrainTime}
+		}
 		var out profileSideSummary
 		v := &profilePlanVariants{Counts: map[string]int{}}
 		for _, s := range samples {
-			if id := pick(s).PlanNodesSHA256; id != "" {
+			m := raw(s)
+			if m.ServerStatisticsPartial {
+				out.PartialServerRounds++
+			}
+			if id := m.PlanNodesSHA256; id != "" {
 				v.Counts[id]++
 			} else {
 				v.Missing++
