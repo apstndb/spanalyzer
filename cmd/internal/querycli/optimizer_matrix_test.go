@@ -69,7 +69,9 @@ func (a *testVersionAnalyzer) analyzeVersion(_ context.Context, stmt spanner.Sta
 		{Kind: spannerpb.PlanNode_RELATIONAL, DisplayName: "SpoolBuild"},
 		{Index: 1, Kind: spannerpb.PlanNode_RELATIONAL, DisplayName: "SpoolScan"},
 		{Index: 2, Kind: spannerpb.PlanNode_RELATIONAL, DisplayName: "Spool Scan"},
-		{Index: 3, Kind: spannerpb.PlanNode_RELATIONAL, DisplayName: "Scan", Metadata: &structpb.Struct{Fields: map[string]*structpb.Value{"Full scan": structpb.NewBoolValue(true)}}},
+		{Index: 3, Kind: spannerpb.PlanNode_RELATIONAL, DisplayName: "Scan", Metadata: &structpb.Struct{Fields: map[string]*structpb.Value{
+			"scan_type": structpb.NewStringValue("TableScan"), "Full scan": structpb.NewBoolValue(true),
+		}}},
 	}}, nil
 }
 

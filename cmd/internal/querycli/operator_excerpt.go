@@ -37,8 +37,8 @@ func metricText(v *structpb.Value) string {
 
 func renderOperatorExcerpt(w io.Writer, rows []operatorExcerpt) error {
 	var out strings.Builder
-	out.WriteString("## Physical operators\n\nCounts are plan nodes. Rows scanned is a server counter. A dash means unavailable. See JSON for full results, warnings and diagnostics.\n\n")
-	out.WriteString("| Target | Version | Status | Rows scanned | Scans | Full scan targets | Distributed Cross Apply | Hash Aggregate | Stream Aggregate | SpoolBuild | SpoolScan |\n|---|---|---|---:|---:|---|---:|---:|---:|---:|---:|\n")
+	out.WriteString("## Physical operators\n\nThe Scans column totals table and index nodes. The batchScan column counts batch inputs separately. Rows scanned is a server counter. A dash means unavailable. See JSON for full results, warnings and diagnostics.\n\n")
+	out.WriteString("| Target | Version | Status | Rows scanned | Scans | tableScan | indexScan | batchScan | Full scan targets | Distributed Cross Apply | Hash Aggregate | Stream Aggregate | SpoolBuild | SpoolScan |\n|---|---|---|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|\n")
 	for _, r := range rows {
 		status := r.status
 		if r.partial {
@@ -46,7 +46,7 @@ func renderOperatorExcerpt(w io.Writer, rows []operatorExcerpt) error {
 		}
 		fmt.Fprintf(&out, "| %s | %s | %s | %s |", operatorCell(r.target), operatorCell(r.version), operatorCell(status), operatorCell(metricText(r.scanned)))
 		if r.counts == nil {
-			out.WriteString(" - | - | - | - | - | - | - |\n")
+			out.WriteString(" - | - | - | - | - | - | - | - | - | - |\n")
 			continue
 		}
 		c := r.counts
@@ -61,7 +61,8 @@ func renderOperatorExcerpt(w io.Writer, rows []operatorExcerpt) error {
 		if len(names) > 0 {
 			full = strings.Join(names, ", ")
 		}
-		fmt.Fprintf(&out, " %d | %s | %d | %d | %d | %d | %d |\n", c.ScanCount, full, c.DistributedCrossApply, c.HashAggregate, c.StreamAggregate, c.SpoolBuild, c.SpoolScan)
+		fmt.Fprintf(&out, " %d | %d | %d | %d | %s | %d | %d | %d | %d | %d |\n",
+			c.ScanCount, c.TableScan, c.IndexScan, c.BatchScan, full, c.DistributedCrossApply, c.HashAggregate, c.StreamAggregate, c.SpoolBuild, c.SpoolScan)
 	}
 	if len(rows) == 0 {
 		out.WriteString("\nNo operator measurements. See the JSON report for other observations.\n")

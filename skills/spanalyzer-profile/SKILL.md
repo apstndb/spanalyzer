@@ -30,10 +30,14 @@ The offline check needs neither `seed_check` nor `analyze`. Live phases
 require both.
 
 Use `operator_counts` on each measured side or `optimizer_matrix.rows[]` for
-physical nodes, including `hash_join`, local `apply_join`, `spool_build` and
-`spool_scan`. Check `by_display_name` for wrapper names. These counts are
-independent of runtime executions. A missing field means no relational plan
-was available.
+physical nodes. Each `RELATIONAL` node counts once.
+An absent `operator_counts` means no relational nodes were available.
+Check `by_display_name` for
+exact names, including wrappers. In preview JSON, `scan_count` totals `table_scan`
+and `index_scan`. Check `batch_scan` separately. `full_scans` lists table and index
+targets in node order, including duplicates. Distinguish local `apply_join` from
+distributed, semi and anti families. Read `recursive_spool_scan` separately from
+`spool_scan`. Never infer rows, RPCs or time from node counts.
 
 ## Read a single capture before comparing
 

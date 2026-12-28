@@ -674,24 +674,35 @@ Each successful `plan report` query (also with `--summary`), each side of a
 `operator_counts` when the plan has relational nodes. Without those nodes the
 field is absent.
 
-`operator_counts.by_display_name` counts each physical `RELATIONAL` node
-once under its exact display name. The numbers stay the same if an operator
-runs repeatedly. The following counters report zero for an absent operator in
-an observed relational plan.
+Each physical `RELATIONAL` node counts once regardless of how often it executes.
+`by_display_name` preserves exact display names, including unfamiliar operators. A
+wrapper and its input each count once.
 
-- `hash_aggregate` and `stream_aggregate` use `iterator_type` on `Aggregate`.
-  An untyped `Aggregate` appears only in `by_display_name`.
-- `spool_build` and `spool_scan` count spool producers and consumers.
-  Look up `Recursive Spool Scan` separately in `by_display_name`.
-- `sort`, `minor_sort`, `sort_limit` and `minor_sort_limit` are separate.
-- `hash_join` and `apply_join` count physical joins. The latter covers local
-  `Apply Join`, `Cross Apply` and `Outer Apply` nodes. Distributed, semi and
-  anti wrappers keep separate entries in `by_display_name`.
-  A `Hash Join` under `Push Broadcast Hash Join` and a `Cross Apply` under
-  `Distributed Cross Apply` each contribute one local node.
-- `scan_count` counts every `RELATIONAL` `Scan` node, including `BatchScan`, regardless of scan target or execution count.
-- `distributed_cross_apply` counts exact `Distributed Cross Apply` nodes separately from local `apply_join` counts.
-- `full_scans` lists `scan_target` names only for `Scan` nodes with an explicit `Full scan=true` entry, in plan node order, preserving duplicates and case, with an empty string when a target is unavailable. Inside `operator_counts`, this array is separate from the existing scalar `full_scans` count in optimizer matrix rows.
+Normalized family counters handle middle-dot separators, local and global variants, and
+hash versus stream aggregates (plain `Aggregate` requires `iterator_type`). Sorts keep
+`sort`, `minor_sort`, `sort_limit`, and `minor_sort_limit` separate, and spools keep
+`spool_build` and `spool_scan` separate from `recursive_spool_scan`.
+
+Join and apply families separate `hash_join`, `merge_join`, `push_broadcast_hash_join`,
+local `apply_join` (covering `Cross Apply`, `Outer Apply`, and `Apply Join`), `semi_apply`,
+`anti_semi_apply`, `distributed_semi_apply`, and `distributed_anti_semi_apply`, while
+`distributed_cross_apply` includes `Distributed Outer Apply` and `Distributed Apply`.
+
+In preview JSON, `scan_count` equals `table_scan` plus `index_scan`.
+`batch_scan` counts internal batch reads separately. Filter scans, search-index
+scans, vector-specific scans and unknown or untyped scans stay out of this total.
+Earlier reports that have `scan_count` without `table_scan` counted every
+relational `Scan`, including batch inputs.
+
+`full_scans` lists table and index targets marked `Full scan=true` in node
+order, preserving repeated targets and empty strings when names are missing.
+The optimizer matrix scalar `full_scans` is now the length of this list.
+It and both spool counts are null when the plan has no relational nodes.
+
+Markdown excerpts show `tableScan`, `indexScan`, and `batchScan` columns. For example,
+an offline plan with one table scan, one index scan, and one `BatchScan` reports two
+physical table/index scans and one batch scan. Do not infer rows scanned, RPC counts,
+or execution time from plan-node counts.
 
 `plan inspect` and `profile inspect` now emit `operator_counts` directly from structured plan nodes without parsing ASCII trees, and both accept `--output markdown` for a compact operator excerpt such as `spanalyzer profile inspect --input sample.json --output markdown`. `plan report` Markdown output shows the same measurements, and `profile compare --output markdown` projects comparisons, samples, phases, rewrites, and optimizer matrices while retaining reported target names. Use JSON for full diagnostics and unabridged data. The `profile compare` options `--include-rendered-tree` and `--include-diff-values` require JSON.
 

@@ -161,19 +161,12 @@ func (row *optimizerMatrixRow) observePlan(qp *spannerpb.QueryPlan) {
 func (row *optimizerMatrixRow) observeOperators(qp *spannerpb.QueryPlan) {
 	row.OperatorCounts = countOperators(qp)
 	row.OperatorTreeDigest = planReportOperatorTreeDigest(qp)
-	full, build, scan := 0, 0, 0
-	for _, op := range planReportOperators(qp) {
-		if op.FullScan {
-			full++
-		}
-		switch op.DisplayName {
-		case "SpoolBuild", "Spool Build":
-			build++
-		case "SpoolScan", "Spool Scan":
-			scan++
-		}
+	c := row.OperatorCounts
+	if c == nil {
+		row.FullScans, row.SpoolBuilds, row.SpoolScans = nil, nil, nil
+		return
 	}
-	row.FullScans, row.SpoolBuilds, row.SpoolScans = &full, &build, &scan
+	row.FullScans, row.SpoolBuilds, row.SpoolScans = new(len(c.FullScans)), new(c.SpoolBuild), new(c.SpoolScan)
 }
 
 func matrixText(value *structpb.Value) *string {
