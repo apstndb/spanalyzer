@@ -226,10 +226,21 @@ func sqlStatementKind(node ast.Statement) string {
 
 // Only seed DML may be skipped. Unexpected statement classes or a parse
 // failure must never silently produce an incomplete replacement schema.
-func filterDDL(path, src string) (string, error) {
+func filterDDL(path, src string, compact bool) (string, error) {
 	stmts, err := classifySQLStatements(path, src)
 	if err != nil {
 		return "", err
+	}
+	// Compact SQL is for stdout. When the caller still labels the input
+	// with its source path, keep original byte offsets and newlines.
+	var aligned []byte
+	if !compact {
+		aligned = []byte(src)
+		for i, c := range aligned {
+			if c != '\r' && c != '\n' && c != '\t' {
+				aligned[i] = ' '
+			}
+		}
 	}
 	var ddl strings.Builder
 	for _, s := range stmts {
@@ -237,6 +248,17 @@ func filterDDL(path, src string) (string, error) {
 		case "dml":
 			continue
 		case "ddl":
+			if !compact {
+				copy(aligned[s.StartByte:s.EndByte], s.SQL)
+				// Locate the real separator even after a trailing comment.
+				lexer := memefish.Lexer{File: &token.File{Buffer: src[s.EndByte:]}}
+				if err := lexer.NextToken(); err != nil {
+					return "", err
+				}
+				if lexer.Token.Kind == ";" {
+					aligned[s.EndByte+int(lexer.Token.Pos)] = ';'
+				}
+			}
 			ddl.WriteString(s.SQL)
 			ddl.WriteString(";\n")
 		default:
@@ -245,6 +267,9 @@ func filterDDL(path, src string) (string, error) {
 	}
 	if ddl.Len() == 0 {
 		return "", errors.New("--ddl-only requires at least one DDL statement")
+	}
+	if !compact {
+		return string(aligned), nil
 	}
 	return ddl.String(), nil
 }

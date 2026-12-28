@@ -53,11 +53,11 @@ func TestExportObservedConfig(t *testing.T) {
 		return path
 	}
 	put("t.sql", "CREATE TABLE T(Id INT64 NOT NULL) PRIMARY KEY (Id)")
-	code, mask, diag := invoke("SELECT Id FROM T WHERE Id = 2345", "observe", "mask", "--input", "-")
+	code, mask, diag := invoke("SELECT Id FROM T WHERE Id < 2345 AND Id IN UNNEST(@ids)", "observe", "mask", "--input", "-")
 	if code != 0 || strings.Contains(mask, "2345") {
 		t.Fatal(mask, diag)
 	}
-	file := put("bindings.json", `{"mask1":{"type":{"code":"INT64"}}}`)
+	file := put("bindings.json", `{"mask1":{"type":{"code":"INT64"}},"ids":{"type":{"code":"ARRAY","arrayElementType":{"code":"INT64"}}}}`)
 	code, config, diag := invoke(mask, "observe", "export", "--input", "-", "--parameterize", "--bindings", file, "--target", "plan", "--ddl", "t.sql")
 	if code != 0 || !strings.Contains(config, "@mask1") || strings.Contains(config, "2345") || !strings.Contains(diag, "Substituted 1") {
 		t.Fatal(config, diag)

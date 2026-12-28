@@ -218,6 +218,10 @@ func boundedObservationInput(in io.Reader, path string, limit int) ([]byte, erro
 }
 
 func observeStatement(data []byte) (spanner.Statement, error) {
+	return checkedObservation(data, 0)
+}
+
+func checkedObservation(data []byte, slots int) (spanner.Statement, error) {
 	var input struct {
 		SQL      string          `json:"sql"`
 		Bindings profileBindings `json:"bindings"`
@@ -228,6 +232,9 @@ func observeStatement(data []byte) (spanner.Statement, error) {
 	}
 	stmts, _, err := sqlinspect.ParseWithIntervalOperands("", input.SQL, memefish.ParseStatements)
 	if err != nil || len(stmts) != 1 || !isProfileQuery(stmts[0]) {
+		return spanner.Statement{}, invalid
+	}
+	if slots > 0 && maskedOrdinal(stmts[0], slots) {
 		return spanner.Statement{}, invalid
 	}
 	selectSeen := false

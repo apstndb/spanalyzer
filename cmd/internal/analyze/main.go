@@ -80,7 +80,7 @@ func Run(name string, args []string, stdout, stderr io.Writer) int {
 			if err != nil {
 				return fail(stderr, err)
 			}
-			filtered, err := filterDDL(*sqlFile, string(data))
+			filtered, err := filterDDL(*sqlFile, string(data), true)
 			if err != nil {
 				return fail(stderr, err)
 			}
@@ -109,7 +109,7 @@ func Run(name string, args []string, stdout, stderr io.Writer) int {
 		if *ddlPath == "" || !strings.EqualFold(*dialect, "spanner") {
 			return fail(stderr, fmt.Errorf("--ddl-only requires --ddl and --dialect=spanner"))
 		}
-		ddl, err = filterDDL(ddlPathForAnalyzer, ddl)
+		ddl, err = filterDDL(ddlPathForAnalyzer, ddl, false)
 		if err != nil {
 			return fail(stderr, err)
 		}

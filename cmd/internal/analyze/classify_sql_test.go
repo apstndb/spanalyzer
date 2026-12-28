@@ -189,3 +189,15 @@ func TestClassifySQLPipeFile(t *testing.T) {
 		}
 	}
 }
+
+func TestFilterDDLKeepsSourcePositions(t *testing.T) {
+	const src = "-- title\r\nINSERT INTO T (Id) VALUES (1);\r\nCREATE TABLE T (Id INT64) PRIMARY KEY(Id) /* ; */ ;\nDELETE FROM T WHERE Id=2; /* ; */\n\tCREATE INDEX Ix ON T(Id)"
+	out, err := filterDDL("input.sql", src, false)
+	if err != nil || len(out) != len(src) || strings.Index(out, "CREATE INDEX") != strings.Index(src, "CREATE INDEX") || strings.Contains(out, "DELETE") || strings.Count(out, "\n") != strings.Count(src, "\n") {
+		t.Fatalf("%q %v", out, err)
+	}
+	ddl, err := memefish.ParseDDLs("input.sql", out)
+	if err != nil || len(ddl) != 2 {
+		t.Fatalf("filtered DDL: %q %v", out, err)
+	}
+}

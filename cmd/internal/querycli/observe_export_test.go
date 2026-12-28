@@ -65,7 +65,8 @@ func TestObserveExportWorkload(t *testing.T) {
 	}
 	bind(`{"mask1":` + typed + `}`)
 	for _, bad := range []string{
-		masked("SELECT @MASK1 + 1"), masked("SELECT * FROM T@{FORCE_INDEX=I} WHERE C = 4"),
+		masked("SELECT F FROM T ORDER BY 1 DESC"), masked("SELECT F, COUNT(*) FROM T GROUP BY 1"),
+		masked("SELECT * FROM (SELECT F FROM T ORDER BY (1))"), masked("SELECT @MASK1 + 1"), masked("SELECT * FROM T@{FORCE_INDEX=I} WHERE C = 4"),
 		masked("SELECT F FROM T WHERE F = 1 FOR UPDATE"), masked("UPDATE T SET a = 4 WHERE TRUE"),
 		masked("SELECT 4; SELECT F FROM T"), masked("SELECT 'private"),
 		`{"text":"SELECT 'private'", "incomplete":false}`, `{"text":"SELECT ?"}`, `{"text":"SELECT ?","incomplete":true}`,
@@ -74,7 +75,7 @@ func TestObserveExportWorkload(t *testing.T) {
 			t.Fatalf("accepted/leaked %s: %s %s", bad, out.String(), diag.String())
 		}
 	}
-	for _, s := range []string{`{"mask1":{"type":{"code":"INT64"}}}`, `{"mask1":` + typed + `,"Mask1":` + typed + `}`, "null", "{}", "{}]"} {
+	for _, s := range []string{`{"mask1":{"type":{"code":"INT64"}}}`, `{"mask1":` + typed + `,"mask1":` + typed + `}`, `{"mask1":` + typed + `,"Mask1":` + typed + `}`, "null", "{}", "{}]"} {
 		bind(s)
 		if run(masked("SELECT 1"), "--parameterize", "--bindings", b) == 0 || out.Len() != 0 {
 			t.Fatal(s)

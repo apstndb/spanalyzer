@@ -15,6 +15,7 @@ import (
 	"cloud.google.com/go/spanner/apiv1/spannerpb"
 	"github.com/apstndb/spanalyzer/internal/querygen"
 	"github.com/cloudspannerecosystem/memefish"
+	"github.com/cloudspannerecosystem/memefish/ast"
 	"github.com/cloudspannerecosystem/memefish/token"
 )
 
@@ -83,8 +84,8 @@ func ExportObservation(args []string, in io.Reader, out, diag io.Writer) int {
 	if err != nil {
 		return fail("invalid sample")
 	}
-	if _, err := observeStatement(candidate); err != nil {
-		return fail("expected one non-locking GoogleSQL SELECT with matching typed bindings. Literal-only positions need a manually prepared workload")
+	if _, err := checkedObservation(candidate, slots); err != nil {
+		return fail("expected one non-locking GoogleSQL SELECT with matching typed bindings. Masked ordinals and literal-only positions need a manually prepared workload")
 	}
 	pair := profileWorkloadPair{CaseID: "ObservedSample", Baseline: sql, Candidate: sql, Bindings: binds}
 	prepared, err := prepareProfilePair(pair, false)
@@ -230,4 +231,38 @@ func exportParamType(t *spannerpb.Type) (string, bool) {
 		return t.Code.String(), t.GetArrayElementType() == nil
 	}
 	return "", false
+}
+
+// A bare integer in an ordering or grouping clause can select a column by
+// position. The masked text cannot establish the original ordinal.
+func maskedOrdinal(stmt ast.Statement, slots int) bool {
+	generated := func(e ast.Expr) bool {
+		for {
+			switch x := e.(type) {
+			case *ast.ParenExpr:
+				e = x.Expr
+			case *ast.UnaryExpr:
+				e = x.Expr
+			case *ast.Param:
+				suffix, ok := strings.CutPrefix(x.Name, "mask")
+				i, err := strconv.Atoi(suffix)
+				return ok && err == nil && i > 0 && i <= slots && strconv.Itoa(i) == suffix
+			default:
+				return false
+			}
+		}
+	}
+	for n := range ast.Preorder(stmt) {
+		switch n := n.(type) {
+		case *ast.GroupBy:
+			if slices.ContainsFunc(n.Exprs, generated) {
+				return true
+			}
+		case *ast.OrderByItem:
+			if generated(n.Expr) {
+				return true
+			}
+		}
+	}
+	return false
 }
