@@ -97,33 +97,34 @@ func newOptimizerMatrix(versions optimizerVersions) *optimizerMatrix {
 }
 
 type optimizerMatrixRow struct {
-	OperatorCounts        *operatorCounts       `json:"operator_counts,omitempty"`
-	Target                string                `json:"target_id"`
-	PairNumber            int                   `json:"pair_number,omitempty"`
-	DDLSHA256             string                `json:"ddl_sha256,omitempty"`
-	ProtoDescriptorSHA256 string                `json:"proto_descriptor_sha256,omitempty"`
-	Side                  string                `json:"side,omitempty"`
-	Status                string                `json:"status"`
-	ErrorCode             string                `json:"error_code,omitempty"`
-	SQLSHA256             string                `json:"sql_sha256,omitempty"`
-	ExecutionSQLSHA256    string                `json:"execution_sql_sha256,omitempty"`
-	Requested             string                `json:"requested_version"`
-	Effective             *string               `json:"effective_version"`
-	VersionMatches        *bool                 `json:"version_matches"`
-	Package               string                `json:"requested_statistics_package,omitempty"`
-	EffectivePackage      *string               `json:"effective_statistics_package"`
-	PlanNodesSHA256       string                `json:"plan_nodes_sha256,omitempty"`
-	OperatorTreeDigest    string                `json:"operator_tree_digest,omitempty"`
-	FullScans             *int                  `json:"full_scans"`
-	SpoolBuilds           *int                  `json:"spool_builds"`
-	SpoolScans            *int                  `json:"spool_scans"`
-	RowsScanned           *structpb.Value       `json:"rows_scanned"`
-	SeekCount             *int64                `json:"seek_count"`
-	ReportingScans        int                   `json:"scans_reporting_seeks"`
-	Scans                 []profile.Scan        `json:"scans,omitempty"`
-	ResultRows            *int                  `json:"result_rows"`
-	VersusBaseline        *optimizerResultCheck `json:"vs_baseline,omitempty"`
-	VersusFirst           *optimizerResultCheck `json:"vs_first_version,omitempty"`
+	OperatorCounts          *operatorCounts       `json:"operator_counts,omitempty"`
+	Target                  string                `json:"target_id"`
+	PairNumber              int                   `json:"pair_number,omitempty"`
+	DDLSHA256               string                `json:"ddl_sha256,omitempty"`
+	ProtoDescriptorSHA256   string                `json:"proto_descriptor_sha256,omitempty"`
+	Side                    string                `json:"side,omitempty"`
+	Status                  string                `json:"status"`
+	ErrorCode               string                `json:"error_code,omitempty"`
+	SQLSHA256               string                `json:"sql_sha256,omitempty"`
+	ExecutionSQLSHA256      string                `json:"execution_sql_sha256,omitempty"`
+	Requested               string                `json:"requested_version"`
+	Effective               *string               `json:"effective_version"`
+	VersionMatches          *bool                 `json:"version_matches"`
+	Package                 string                `json:"requested_statistics_package,omitempty"`
+	EffectivePackage        *string               `json:"effective_statistics_package"`
+	PlanNodesSHA256         string                `json:"plan_nodes_sha256,omitempty"`
+	OperatorTreeDigest      string                `json:"operator_tree_digest,omitempty"`
+	FullScans               *int                  `json:"full_scans"`
+	SpoolBuilds             *int                  `json:"spool_builds"`
+	SpoolScans              *int                  `json:"spool_scans"`
+	ServerStatisticsPartial bool                  `json:"server_statistics_partial,omitempty"`
+	RowsScanned             *structpb.Value       `json:"rows_scanned"`
+	SeekCount               *int64                `json:"seek_count"`
+	ReportingScans          int                   `json:"scans_reporting_seeks"`
+	Scans                   []profile.Scan        `json:"scans,omitempty"`
+	ResultRows              *int                  `json:"result_rows"`
+	VersusBaseline          *optimizerResultCheck `json:"vs_baseline,omitempty"`
+	VersusFirst             *optimizerResultCheck `json:"vs_first_version,omitempty"`
 }
 
 type optimizerResultCheck struct {
@@ -187,6 +188,7 @@ func (row *optimizerMatrixRow) observeProfile(p *loadedProfile) {
 	summary := profile.Summarize(stats)
 	row.PlanNodesSHA256 = summary.PlanNodesSHA256
 	row.observeOperators(stats.GetQueryPlan())
+	row.ServerStatisticsPartial = p.partialServerStats()
 	row.RowsScanned = summary.RowsScanned
 	row.Scans = summary.Scans
 	row.Effective = matrixText(summary.OptimizerVersion)

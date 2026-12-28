@@ -70,7 +70,7 @@ type Decoded struct {
 }
 
 // PartialStats reports an explicit server indication that statistics cover
-// only the last attempt. It says nothing about the completeness of client rows.
+// only the last segment. It says nothing about the completeness of client rows.
 func (p *Decoded) PartialStats() bool {
 	flag := p.Result.GetStats().GetQueryStats().GetFields()["statistics_since_last_restart"]
 	return flag.GetBoolValue() || flag.GetStringValue() == "true"

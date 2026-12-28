@@ -2,7 +2,7 @@
 // PROFILE captures. It performs no I/O. For a single result, use
 // [github.com/apstndb/spanalyzer/profile.Summarize].
 //
-// [profile.Summary] retains the server rows_returned and
+// [github.com/apstndb/spanalyzer/profile.Summary] retains the server rows_returned and
 // statistics_since_last_restart scalars when usable. When a complete query
 // capture explicitly sets statistics_since_last_restart to boolean true or
 // string "true", the server may report fewer rows than the client received,

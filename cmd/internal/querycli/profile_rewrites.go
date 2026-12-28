@@ -154,6 +154,7 @@ type rewriteVariant struct {
 }
 
 type rewriteComparison struct {
+	Warnings     []string           `json:"warnings,omitempty"`
 	Matches      *bool              `json:"matches_baseline"`
 	Reason       string             `json:"reason,omitempty"`
 	NamesEqual   *bool              `json:"column_names_equal,omitempty"`
@@ -177,7 +178,7 @@ type rewriteDifference struct {
 // PROFILE comparison. A changed type has no comparable first row.
 func compareRewrite(a, b *loadedProfile, order string, values bool) (rewriteComparison, error) {
 	e, err := profilecheck.Compare(a.Decoded, b.Decoded)
-	out := rewriteComparison{NamesEqual: e.ColumnNamesEqual, OrderedEqual: e.OrderedEqual}
+	out := rewriteComparison{NamesEqual: e.ColumnNamesEqual, OrderedEqual: e.OrderedEqual, Warnings: comparisonWarnings(a, b, e)}
 	switch {
 	case err != nil:
 		m, ok := errors.AsType[*profilecheck.Mismatch](err)

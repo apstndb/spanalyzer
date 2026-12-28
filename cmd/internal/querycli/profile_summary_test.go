@@ -281,3 +281,48 @@ func TestProfileSampleSummaryNearestRankP95(t *testing.T) {
 		t.Fatalf("percentiles or overlap: %+v / %+v / %+v", b, c, got.TimingOverlap)
 	}
 }
+
+func TestRestartedProfileRounds(t *testing.T) {
+	read := func(partial bool) *loadedProfile {
+		p, err := loadProfile(profileFixture("select_base"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if partial {
+			p.Result.Stats.QueryStats.Fields["statistics_since_last_restart"] = structpb.NewStringValue("true")
+		}
+		p.clientDrain = structpb.NewStringValue("3 msecs")
+		return p
+	}
+	full, part := read(false), read(true)
+	count := 0
+	capture := func(side int, _, _ string) (*loadedProfile, error) {
+		if side == 1 {
+			count++
+			if count != 2 {
+				return part, nil
+			}
+		}
+		return full, nil
+	}
+	got, err := captureProfilePair(capture, "pair", preparedProfilePair{}, &profileSchedule{Warmup: 1, Repeat: 2}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := got.SampleSummary.Candidate
+	if got.Candidate.ServerStatisticsPartial || !got.Samples[1].Candidate.ServerStatisticsPartial || len(got.Warnings) != 2 ||
+		c.PartialServerRounds != 1 || c.RowsScanned.Missing != 1 || c.RowsScanned.Valid != 1 || c.RowsScannedStability != profileStabilityIncomplete ||
+		c.ClientDrainTimeMS == nil || c.ClientDrainTimeMS.Valid != 2 || got.SampleSummary.TimingOverlap.ElapsedTimeMS != nil ||
+		got.SampleSummary.Baseline.PartialServerRounds != 0 || got.SampleSummary.Baseline.RowsScanned.Valid != 2 {
+		t.Fatalf("got %+v, summary %+v", got, got.SampleSummary)
+	}
+	rewrite, err := compareRewrite(part, full, "multiset", false)
+	if err != nil || len(rewrite.Warnings) != 1 {
+		t.Errorf("rewrite %+v, %v", rewrite, err)
+	}
+	var m optimizerMatrixRow
+	m.observeProfile(part)
+	if !m.ServerStatisticsPartial {
+		t.Error("optimizer row lost statistics scope")
+	}
+}

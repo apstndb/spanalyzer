@@ -581,10 +581,13 @@ func captureProfilePair(capture func(side int, sql, execution string) (*loadedPr
 		comparison, _, err := round(label, false, includeTree)
 		return comparison, err
 	}
+	var warmRestart bool
 	for w := range schedule.Warmup {
-		if _, _, err := round(fmt.Sprintf("%s warmup %d", label, w+1), false, false); err != nil {
+		warm, _, err := round(fmt.Sprintf("%s warmup %d", label, w+1), false, false)
+		if err != nil {
 			return profileComparison{}, err
 		}
+		warmRestart = warmRestart || warm.Baseline.ServerStatisticsPartial || warm.Candidate.ServerStatisticsPartial
 	}
 	var first profileComparison
 	var reference *loadedProfile
@@ -609,10 +612,18 @@ func captureProfilePair(capture func(side int, sql, execution string) (*loadedPr
 		if candidateFirst {
 			order = "candidate"
 		}
+		for _, warning := range comparison.Warnings {
+			if !slices.Contains(first.Warnings, warning) {
+				first.Warnings = append(first.Warnings, warning)
+			}
+		}
 		first.Samples = append(first.Samples, profileSample{
 			Round: k, First: order, OrderedEqual: comparison.OrderedEqual,
 			Baseline: comparison.Baseline, Candidate: comparison.Candidate,
 		})
+	}
+	if warmRestart {
+		first.Warnings = append(first.Warnings, "A warmup reported statistics_since_last_restart. Warmups are excluded from measured samples.")
 	}
 	first.SampleSummary = summarizeProfileSamples(first.Samples)
 	return first, nil
