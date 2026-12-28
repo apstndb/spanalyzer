@@ -1414,6 +1414,8 @@ Usage of spanner-query-gen profile-compare:
         with --measure-commit-stats: strict (default) requires every INSERT, UPDATE or DELETE pair to execute the same DML on both sides; eligible skips the commit probe of pairs that do not and reports commit_stats null with a reason
   -compare-analyze
         compare identical read-only pairs on one seeded fixture before manual ANALYZE and with its frozen package
+  -compare-axes
+        with one additive --phase-ddl, compare both SQL statements on each schema against the original baseline
   -config string
         with --cases, query code generation config whose registered targets of --catalog form the schema-pair workload
   -database string
@@ -2033,7 +2035,7 @@ Put `SELECT Id FROM Logs WHERE Note = 'flag-a'` in both `baseline_sql` and
 - Each phase, including phase 0, runs `ANALYZE`, freezes a
   fresh statistics package, and waits `--phase-wait` (default `3m`). Setting
   `--phase-wait 0` can expose early package behavior before the first
-  measurement. Phase 0 measures `baseline_sql` twice on one snapshot. Each `--phase-ddl` file is
+  measurement. By default Phase 0 measures `baseline_sql` twice on one snapshot. Each `--phase-ddl` file is
   applied cumulatively statement-by-statement in flag order, and each subsequent
   phase measures `candidate_sql` on its own snapshot against the recorded
   phase-0 baseline for each pair.
@@ -2064,6 +2066,20 @@ Put `SELECT Id FROM Logs WHERE Note = 'flag-a'` in both `baseline_sql` and
   repeats, DML pairs, `--rewrites`, `--optimizer-versions`, `--baseline-ddl`,
   `--candidate-ddl`, performance measurements, and concurrency. Avoid
   timing claims. Use separate databases to compare independent schema alternatives.
+
+### Compare SQL-only, DDL-only, and combined axes
+
+Pass `--compare-axes` with `--phase-ddl` to compare SQL changes, additive DDL changes, and both together against one common baseline on a single seeded, owned Spanner Omni database.
+
+```sh
+spanalyzer profile compare --fixture fixture.json --capture pairs.json --phase-ddl add.sql --compare-axes --optimizer-version 9
+```
+
+`--compare-axes` accepts read-only pairs where both `baseline_sql` and `candidate_sql` are valid on both schemas and requires exactly one additive DDL file (`:analyze` is not accepted). It inherits `--phase-ddl` prerequisites, timeouts, wait settings, and `seed_check` before and after each phase, runs `ANALYZE` on each schema, requests and verifies distinct frozen statistics packages, and uses one read snapshot per phase. Existing `--phase-ddl` behavior without `--compare-axes` is unchanged and still supports candidates that depend on newly added objects.
+
+Output uses `mode` `ddl_phases`, with one-based `input_pair` and `axis` on every entry in `ddl_phases.phases[].comparisons`. Each pair produces four measurements anchored to the recorded Phase 0 `baseline_sql` result. Phase 0 `sql_only` compares `candidate_sql` on the initial schema, while Phase 1 `ddl_only` (`baseline_sql`) and `sql_and_ddl` (`candidate_sql`) each compare against that same Phase 0 baseline. Pair failures and result mismatches return a nonzero exit status. The incomplete phase records `failed_pair`, `failed_axis`, and `comparison_reason` when a report is available. Missing or changing effective optimizer versions across the four cells, or restarted server counters, invalidate the comparison.
+
+Inspect scanned row counts under `baseline.rows_scanned` and `candidate.rows_scanned`, or pass `--output markdown` for an operator excerpt. Cross-phase changes include both the additive DDL and refreshed statistics on a new snapshot, so results do not isolate a single cause, claim latency improvements, or simulate production workloads.
 
 ### Compare a seeded workload across two DDL schemas
 

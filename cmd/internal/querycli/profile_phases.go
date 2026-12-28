@@ -18,11 +18,13 @@ import (
 // without treating a no-op DDL statement as an index change.
 type profilePhaseFlags struct {
 	compareAnalyze bool
+	compareAxes    bool
 	paths          []string
 	wait           time.Duration
 }
 
 func (f *profilePhaseFlags) bind(fs *flag.FlagSet) {
+	fs.BoolVar(&f.compareAxes, "compare-axes", false, "with one additive --phase-ddl, compare both SQL statements on each schema against the original baseline")
 	fs.BoolVar(&f.compareAnalyze, "compare-analyze", false, "compare identical read-only pairs on one seeded fixture before manual ANALYZE and with its frozen package")
 	fs.Func("phase-ddl", "cumulative additive DDL file or :analyze (no DDL) after the baseline on one seeded --fixture with analyze and seed_check, repeatable, read-only --capture pairs only", func(value string) error {
 		if strings.TrimSpace(value) == "" {
@@ -36,6 +38,7 @@ func (f *profilePhaseFlags) bind(fs *flag.FlagSet) {
 
 type profilePhasePlan struct {
 	compareAnalyze bool
+	compareAxes    bool
 	wait           time.Duration
 	steps          []profileSchemaDDL
 }
@@ -47,13 +50,16 @@ func (f profilePhaseFlags) prepare(fs *flag.FlagSet, fixtures int, capture, purp
 		switch item.Name {
 		case "phase-wait":
 			waitSet = true
-		case "output", "compare-analyze", "phase-ddl", "fixture", "capture", "optimizer-version", "include-rendered-tree", "measurement-purpose", "measurement-out", "fixture-timeout", "omni-tag", "runtime-targets", "extraction-manifest":
+		case "output", "compare-axes", "compare-analyze", "phase-ddl", "fixture", "capture", "optimizer-version", "include-rendered-tree", "measurement-purpose", "measurement-out", "fixture-timeout", "omni-tag", "runtime-targets", "extraction-manifest":
 		default:
 			if conflict == "" {
 				conflict = item.Name
 			}
 		}
 	})
+	if f.compareAxes && (len(f.paths) != 1 || f.paths[0] == ":analyze" || f.compareAnalyze) {
+		return nil, errors.New("--compare-axes requires exactly one additive --phase-ddl and cannot use --compare-analyze or :analyze")
+	}
 	if len(f.paths) == 0 && !f.compareAnalyze {
 		if waitSet {
 			return nil, errors.New("--phase-wait requires --phase-ddl or --compare-analyze")
@@ -83,7 +89,7 @@ func (f profilePhaseFlags) prepare(fs *flag.FlagSet, fixtures int, capture, purp
 		return &profilePhasePlan{wait: f.wait, compareAnalyze: true, steps: make([]profileSchemaDDL, 2)}, nil
 	}
 	// Index zero is the initial schema. Read all files before opening Omni.
-	plan := &profilePhasePlan{wait: f.wait, steps: make([]profileSchemaDDL, 1+len(f.paths))}
+	plan := &profilePhasePlan{wait: f.wait, compareAxes: f.compareAxes, steps: make([]profileSchemaDDL, 1+len(f.paths))}
 	for i, path := range f.paths {
 		if path == ":analyze" {
 			continue
@@ -164,6 +170,7 @@ type profilePhaseReport struct {
 }
 
 type profilePhase struct {
+	FailedAxis       string                   `json:"failed_axis,omitempty"`
 	Number           int                      `json:"number"`
 	Kind             string                   `json:"kind"`
 	Status           string                   `json:"status"`
@@ -339,8 +346,23 @@ func runProfilePhases(ctx context.Context, prepared preparedSeededProfiles, deps
 				original = current
 				original.baseline = &recording
 			}
-			pairs := phaseWorkload(prepared.pairs, p.Number == 0)
-			batch, err := executeProfileWorkload(ctx, [2]profileCaptureTarget{original, current}, pairs, nil, opts.IncludeTree)
+			pairs := prepared.pairs
+			anchor := original
+			if opts.Phases.compareAxes {
+				if p.Number > 0 {
+					var err error
+					pairs, anchor.baseline, err = expandAxesReplay(pairs, &recording)
+					if err != nil {
+						return err
+					}
+				}
+			} else {
+				pairs = phaseWorkload(pairs, p.Number == 0)
+			}
+			batch, err := executeProfileWorkload(ctx, [2]profileCaptureTarget{anchor, current}, pairs, nil, opts.IncludeTree)
+			if opts.Phases.compareAxes {
+				err = p.labelAxes(batch.Comparisons, err)
+			}
 			if err != nil {
 				return err
 			}
