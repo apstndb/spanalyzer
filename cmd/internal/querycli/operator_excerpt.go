@@ -111,6 +111,9 @@ func operatorMeasurement(name, status string, m profileMetrics) operatorExcerpt 
 // measurement once, retaining the fixture, schema, phase and round labels.
 func comparisonOperators(prefix string, p profileComparison) []operatorExcerpt {
 	label := prefix + p.CaseID
+	if p.Axis != "" {
+		label += fmt.Sprintf(" pair %d %s", p.InputPair, p.Axis)
+	}
 	if len(p.Samples) == 0 {
 		return []operatorExcerpt{operatorMeasurement(label+" baseline", "", p.Baseline),
 			operatorMeasurement(label+" candidate", "", p.Candidate)}
@@ -167,6 +170,9 @@ func batchOperators(prefix string, r profileBatchComparison) []operatorExcerpt {
 				rows = append(rows, comparisonOperators(label, c)...)
 			}
 			if phase.Status != "ok" || len(phase.Comparisons) == 0 {
+				if phase.FailedPair > 0 {
+					label += fmt.Sprintf("pair %d %s", phase.FailedPair, phase.FailedAxis)
+				}
 				rows = append(rows, operatorExcerpt{target: strings.TrimSpace(label), status: excerptStatus(phase.Status, phase.ErrorCode, phase.ComparisonReason)})
 			}
 		}

@@ -74,7 +74,9 @@ type profileMetrics struct {
 	HashJoins           []profile.HashJoin   `json:"hash_joins,omitempty"`
 }
 type profileComparison struct {
-	CaseID string `json:"case_id"`
+	Axis      string `json:"axis,omitempty"`
+	InputPair int    `json:"input_pair,omitempty"`
+	CaseID    string `json:"case_id"`
 	// StatementKind is "query" or "dml". Equivalence names what matched:
 	// "result_rows" for queries, "affected_row_count_only" for DML and
 	// "returned_rows_and_affected_row_count" for DML with THEN RETURN.

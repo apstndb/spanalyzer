@@ -313,6 +313,33 @@ func TestIntegrationProfileSeededCaptureOnOmni(t *testing.T) {
 				t.Fatalf("phase %d comparison: %+v", stage.Number, c)
 			}
 		}
+		// Both queries now work on both schemas. Verify the common
+		// baseline, the SQL run in each cell and the actual package pins.
+		t.Run("compare axes", func(t *testing.T) {
+			rewrite := strings.Replace(readBase, "Seq > @bound", "Seq >= @bound + 1", 1)
+			opts.WorkloadPath = write("axes.json", map[string]any{
+				"version": "v1alpha1", "pairs": []any{pair("bounds", readBase, rewrite, "1")},
+			})
+			opts.Phases.compareAxes = true
+			got, err := captureSeededProfiles(t.Context(), opts, deps)
+			if err != nil || got.DDLPhases == nil || !got.DDLPhases.Complete || len(got.DDLPhases.Phases) != 2 {
+				t.Fatalf("axes: %+v, %v", got.DDLPhases, err)
+			}
+			base, added := got.DDLPhases.Phases[0], got.DDLPhases.Phases[1]
+			if len(base.Comparisons) != 1 || len(added.Comparisons) != 2 || base.Package == "" || added.Package == "" ||
+				base.Package == added.Package || base.ReadTimestamp == nil || added.ReadTimestamps == nil ||
+				added.ReadTimestamps.Baseline == nil || !added.ReadTimestamps.Baseline.Equal(*base.ReadTimestamp) {
+				t.Fatalf("bad anchor: %+v", got.DDLPhases)
+			}
+			for i, c := range []profileComparison{base.Comparisons[0], added.Comparisons[0], added.Comparisons[1]} {
+				if c.Axis != []string{"sql_only", "ddl_only", "sql_and_ddl"}[i] || c.InputPair != 1 || c.ResultRows != 1 ||
+					c.Baseline.SQLSHA256 != planReportDigest(readBase) || c.Candidate.SQLSHA256 != planReportDigest([]string{rewrite, readBase, rewrite}[i]) ||
+					c.Baseline.OptimizerStatisticsPackage.GetStringValue() != base.Package ||
+					c.Candidate.OptimizerStatisticsPackage.GetStringValue() != []string{base.Package, added.Package, added.Package}[i] {
+					t.Fatalf("axis %d: %+v", i, c)
+				}
+			}
+		})
 	})
 	t.Run("compare analyze", func(t *testing.T) {
 		preset := filepath.Join("..", "..", "spanalyzer", "testdata", "compare_analyze")
