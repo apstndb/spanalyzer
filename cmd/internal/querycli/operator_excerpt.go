@@ -103,7 +103,7 @@ func writeProfileExcerpt(w io.Writer, report any) error {
 }
 
 func operatorMeasurement(name, status string, m profileMetrics) operatorExcerpt {
-	return operatorExcerpt{target: name, version: metricText(m.OptimizerVersion), status: status,
+	return operatorExcerpt{target: strings.TrimSpace(name), version: metricText(m.OptimizerVersion), status: status,
 		counts: m.OperatorCounts, scanned: m.RowsScanned, partial: m.ServerStatisticsPartial}
 }
 
@@ -148,6 +148,10 @@ func profileOperatorRows(prefix string, report any) ([]operatorExcerpt, error) {
 	return rows, nil
 }
 
+func excerptStatus(status, code, reason string) string {
+	return strings.TrimSpace(strings.TrimSpace(status+" "+code) + " " + reason)
+}
+
 func batchOperators(prefix string, r profileBatchComparison) []operatorExcerpt {
 	var rows []operatorExcerpt
 	switch {
@@ -163,7 +167,7 @@ func batchOperators(prefix string, r profileBatchComparison) []operatorExcerpt {
 				rows = append(rows, comparisonOperators(label, c)...)
 			}
 			if phase.Status != "ok" || len(phase.Comparisons) == 0 {
-				rows = append(rows, operatorExcerpt{target: strings.TrimSpace(label), status: strings.TrimSpace(phase.Status + " " + phase.ErrorCode + " " + phase.ComparisonReason)})
+				rows = append(rows, operatorExcerpt{target: strings.TrimSpace(label), status: excerptStatus(phase.Status, phase.ErrorCode, phase.ComparisonReason)})
 			}
 		}
 	case r.Rewrites != nil:
@@ -173,7 +177,7 @@ func batchOperators(prefix string, r profileBatchComparison) []operatorExcerpt {
 			if c.Metrics != nil {
 				m = *c.Metrics
 			}
-			rows = append(rows, operatorMeasurement(prefix+q.CaseID+" "+name, strings.TrimSpace(c.Status+" "+c.ErrorCode+" "+reason), m))
+			rows = append(rows, operatorMeasurement(prefix+q.CaseID+" "+name, excerptStatus(c.Status, c.ErrorCode, reason), m))
 		}
 		add("baseline", q.Baseline, "")
 		var reason string

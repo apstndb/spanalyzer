@@ -62,6 +62,15 @@ func TestOperatorComparisonExcerpt(t *testing.T) {
 	if err := run([]string{"profile-compare", "--output", "tree", "--baseline", p, "--candidate", p}, &out, &out); err == nil {
 		t.Fatal("unsupported format")
 	}
+	for _, flag := range []string{"--include-rendered-tree", "--include-diff-values"} {
+		err := run([]string{"profile-compare", "--output", "markdown", flag, "--capture", "missing"}, &out, &out)
+		if err == nil || !strings.Contains(err.Error(), "require --output json") {
+			t.Fatalf("%s: %v", flag, err)
+		}
+	}
+	if excerptStatus("ok", "", "baseline_unstable") != "ok baseline_unstable" || operatorMeasurement(" baseline", "", profileMetrics{}).target != "baseline" {
+		t.Error("padded label or status")
+	}
 }
 
 func TestOperatorNestedReportExcerpt(t *testing.T) {

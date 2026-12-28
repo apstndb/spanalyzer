@@ -191,6 +191,9 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 	if !validOperatorOutput(*output) {
 		return fmt.Errorf("unsupported --output %q", *output)
 	}
+	if *output != "json" && (*includeTree || *diffValues) {
+		return errors.New("--include-rendered-tree and --include-diff-values require --output json")
+	}
 	phases, err := phaseFlags.prepare(fs, len(fixtures), *capture, measurement.purpose)
 	if err != nil {
 		return err
