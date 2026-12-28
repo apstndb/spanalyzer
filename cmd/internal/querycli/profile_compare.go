@@ -74,9 +74,10 @@ type profileMetrics struct {
 	HashJoins           []profile.HashJoin   `json:"hash_joins,omitempty"`
 }
 type profileComparison struct {
-	Axis      string `json:"axis,omitempty"`
-	InputPair int    `json:"input_pair,omitempty"`
-	CaseID    string `json:"case_id"`
+	RowPolicy *profileRowPolicy `json:"row_policy,omitempty"`
+	Axis      string            `json:"axis,omitempty"`
+	InputPair int               `json:"input_pair,omitempty"`
+	CaseID    string            `json:"case_id"`
 	// StatementKind is "query" or "dml". Equivalence names what matched:
 	// "result_rows" for queries, "affected_row_count_only" for DML and
 	// "returned_rows_and_affected_row_count" for DML with THEN RETURN.
@@ -125,6 +126,8 @@ func (c profileComparison) MarshalJSON() ([]byte, error) {
 }
 
 type loadedProfile struct {
+	rowPolicy      *profileRowPolicy
+	arrayPositions []int
 	*profilecheck.Decoded
 	clientFirst, clientDrain *structpb.Value
 	// scanTargets supplies schema facts for access paths on a live capture.
@@ -134,6 +137,8 @@ type loadedProfile struct {
 func runProfileCompare(name string, args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.SetOutput(flagOutput(args, stdout, stderr))
+	var rowFlags profileRowPolicy
+	rowFlags.bind(fs)
 	output := fs.String("output", "json", "output format: json or markdown (operator excerpt)")
 	includeTree := fs.Bool("include-rendered-tree", false, "include a projected PROFILE tree in each measured side (retains identifiers)")
 	baseline := fs.String("baseline", "", "baseline PROFILE capture JSON")
@@ -204,10 +209,14 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 	if err != nil {
 		return err
 	}
+	policy, err := rowFlags.resolve(rewrites, *rollbackDML || *measureCommitStats || *mutationScenarios != "")
+	if err != nil {
+		return err
+	}
 	if rewrites != nil {
 		*capture = *rewriteFile
 	}
-	if err := versions.checkFlags(fs, "output", "capture", "database", "fixture", "extraction-manifest"); err != nil {
+	if err := versions.checkFlags(fs, "equivalence-mode", "unordered-array-column", "output", "capture", "database", "fixture", "extraction-manifest"); err != nil {
 		return err
 	}
 	if versions != nil && (*capture == "" || len(fixtures) > 1 || len(fixtures) == 0 && strings.TrimSpace(*database) == "") {
@@ -316,12 +325,12 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 				return err
 			}
 		}
-		pairOptions := profileSchemaPairOptions{
+		pairOptions := profileSchemaPairOptions{RowPolicy: policy,
 			FixturePath: fixture, WorkloadPath: *capture, Extraction: extraction, BaselineDDL: *baselineDDL, MutationScenariosPath: *mutationScenarios,
 			Schedule: schedule, IncludeTree: *includeTree, MeasureCommitStats: *measureCommitStats, CommitStatsPolicy: *commitStatsPolicy,
 			Optimizer: optimizer, RuntimeTargets: *runtimeTargets, Config: profileConfigOptions(*configPath, *catalog, *cases),
 		}
-		seededOptions := profileSeededOptions{Phases: phases, Rewrites: rewrites,
+		seededOptions := profileSeededOptions{RowPolicy: policy, Phases: phases, Rewrites: rewrites,
 			Versions:    versions,
 			FixturePath: fixture, WorkloadPath: *capture, Extraction: extraction, Schedule: schedule, IncludeTree: *includeTree, Optimizer: optimizer, RuntimeTargets: *runtimeTargets,
 		}
@@ -339,7 +348,7 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 				}
 				return captureProfileFixtureMatrix(ctx, deps, *runtimeTargets, fixtures, prepare)
 			}
-			return captureAndCompareProfiles(ctx, profileDatabaseOptions{Rewrites: rewrites,
+			return captureAndCompareProfiles(ctx, profileDatabaseOptions{RowPolicy: policy, Rewrites: rewrites,
 				Versions: versions,
 				Database: *database, WorkloadPath: *capture, Extraction: extraction, Schedule: schedule, IncludeTree: *includeTree, Optimizer: optimizer, RollbackDML: *rollbackDML, ScanDDLPath: *scanDDL,
 			}, defaultProfileDatabaseDeps())
@@ -372,7 +381,7 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 		if *baseline != "" || *candidate != "" {
 			return errors.New("--batch cannot be combined with --baseline or --candidate")
 		}
-		report, err := compareProfileBatch(*batch, *includeTree)
+		report, err := compareProfileBatch(*batch, *includeTree, policy)
 		if err != nil {
 			return err
 		}
@@ -381,19 +390,27 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 	if *baseline == "" || *candidate == "" {
 		return fmt.Errorf("--baseline and --candidate are required")
 	}
-	report, err := compareProfileFiles(*baseline, *candidate, *includeTree)
+	report, err := compareProfileFiles(*baseline, *candidate, *includeTree, policy)
 	if err != nil {
 		return err
 	}
 	return encode(report)
 }
 
-func compareProfileFiles(baseline, candidate string, includeTree bool) (profileComparison, error) {
+func compareProfileFiles(baseline, candidate string, includeTree bool, policy *profileRowPolicy) (profileComparison, error) {
 	a, err := loadProfile(baseline)
 	if err != nil {
 		return profileComparison{}, fmt.Errorf("baseline: %w", err)
 	}
 	b, err := loadProfile(candidate)
+	if err != nil {
+		return profileComparison{}, fmt.Errorf("candidate: %w", err)
+	}
+	a, err = policy.project(a)
+	if err != nil {
+		return profileComparison{}, fmt.Errorf("baseline: %w", err)
+	}
+	b, err = policy.project(b)
 	if err != nil {
 		return profileComparison{}, fmt.Errorf("candidate: %w", err)
 	}
@@ -420,12 +437,19 @@ func loaded(p *profilecheck.Decoded, err error) (*loadedProfile, error) {
 }
 
 func compareProfiles(a, b *loadedProfile, includeTree bool) (profileComparison, error) {
+	if err := compatibleRowPolicy(a, b); err != nil {
+		return profileComparison{}, err
+	}
 	e, err := profilecheck.Compare(a.Decoded, b.Decoded)
 	if err != nil {
 		return profileComparison{}, err
 	}
+	if a.rowPolicy.ordered() && !*e.OrderedEqual {
+		return profileComparison{}, &rowPolicyError{"result_order"}
+	}
 	result := profileComparison{
-		CaseID: e.CaseID, StatementKind: e.StatementKind, Equivalence: e.Equivalence,
+		RowPolicy: a.rowPolicy,
+		CaseID:    e.CaseID, StatementKind: e.StatementKind, Equivalence: e.Equivalence,
 		ResultRows: e.ResultRows, DistinctRows: e.DistinctRows,
 		ResultMultisetEqual: e.ResultMultisetEqual, OrderedEqual: e.OrderedEqual,
 		ColumnNamesEqual: e.ColumnNamesEqual, AffectedRows: e.AffectedRows,

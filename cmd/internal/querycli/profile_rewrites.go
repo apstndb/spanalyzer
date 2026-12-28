@@ -39,7 +39,7 @@ func prepareProfileRewrites(fs *flag.FlagSet, path string, values bool, fixtures
 	var conflict string
 	fs.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "output", "rewrites", "include-diff-values", "include-rendered-tree", "fixture", "database",
+		case "output", "equivalence-mode", "unordered-array-column", "rewrites", "include-diff-values", "include-rendered-tree", "fixture", "database",
 			"optimizer-version", "optimizer-statistics-package", "measurement-out", "measurement-purpose":
 		case "omni-tag", "runtime-targets", "fixture-timeout":
 			if fixtures == 0 && conflict == "" {
@@ -127,6 +127,7 @@ func (r *profileRewrites) workload(path string, writes bool) ([]preparedProfileP
 }
 
 type rewriteReport struct {
+	RowPolicy              *profileRowPolicy  `json:"row_policy,omitempty"`
 	CaseID                 string             `json:"case_id"`
 	Comparison             string             `json:"comparison"`
 	MatchesBaseline        *bool              `json:"matches_baseline"`
@@ -175,9 +176,22 @@ type rewriteDifference struct {
 	CandidateValues *structpb.ListValue `json:"candidate_values,omitempty"`
 }
 
+// Policy, type and multiset mismatches can occur before Compare supplies
+// any warnings. Retain the bounded restart signal on these paths too.
+func (out *rewriteComparison) warnOnRestart(a, b *loadedProfile) {
+	if a.PartialStats() || b.PartialStats() {
+		out.Warnings = append(out.Warnings, "statistics_since_last_restart is true on at least one side. Server counters cover only the last segment.")
+	}
+}
+
 // compareRewrite uses the same binding, type and row identity as standard
 // PROFILE comparison. A changed type has no comparable first row.
 func compareRewrite(a, b *loadedProfile, order string, values bool) (rewriteComparison, error) {
+	if err := compatibleRowPolicy(a, b); err != nil {
+		out := rewriteComparison{Matches: new(false), Reason: err.reason}
+		out.warnOnRestart(a, b)
+		return out, nil
+	}
 	e, err := profilecheck.Compare(a.Decoded, b.Decoded)
 	out := rewriteComparison{NamesEqual: e.ColumnNamesEqual, OrderedEqual: e.OrderedEqual, Warnings: e.Warnings}
 	switch {
@@ -186,11 +200,7 @@ func compareRewrite(a, b *loadedProfile, order string, values bool) (rewriteComp
 		if !ok {
 			return out, err
 		}
-		// On a type or multiset mismatch Compare returns before it
-		// populates Evidence. Keep the restart visible on that row too.
-		if a.PartialStats() || b.PartialStats() {
-			out.Warnings = append(out.Warnings, "statistics_since_last_restart is true on at least one side. Server counters cover only the last segment.")
-		}
+		out.warnOnRestart(a, b)
 		out.Reason = m.Reason
 		if m.Reason == "result_type" {
 			out.Matches = new(false)
@@ -318,11 +328,17 @@ func (r *profileRewrites) capture(ctx context.Context, target profileCaptureTarg
 				return nil
 			}
 		}
+		projected, err := r.pairs[0].rowPolicy.project(p)
+		if err != nil {
+			out.Status = "comparison_error"
+			out.ErrorCode = rowPolicyCode(err)
+			return nil
+		}
 		out.Status = "ok"
-		return p
+		return projected
 	}
 	first := r.pairs[0]
-	report := &rewriteReport{CaseID: first.CaseID, Comparison: r.order}
+	report := &rewriteReport{RowPolicy: first.rowPolicy, CaseID: first.CaseID, Comparison: r.order}
 	baseline := run(first.Baseline, &report.Baseline)
 	if err := ctx.Err(); err != nil {
 		return nil, err

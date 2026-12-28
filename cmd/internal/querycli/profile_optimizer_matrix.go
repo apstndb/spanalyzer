@@ -66,6 +66,7 @@ type versionCapture func(string, string, *spannerpb.ExecuteSqlRequest_QueryOptio
 // substitute a later version after a failed capture. Keep at most the first
 // and current pair of results in memory.
 func (m *optimizerMatrix) capturePair(ctx context.Context, number int, pair preparedProfilePair, pkg string, capture versionCapture, observer *profileOptimizerObserver) error {
+	m.RowPolicy = pair.rowPolicy
 	var first [2]*loadedProfile
 	for i, v := range m.Versions {
 		var baseline *loadedProfile
@@ -102,6 +103,13 @@ func (m *optimizerMatrix) capturePair(ctx context.Context, number int, pair prep
 				m.add(row)
 				continue
 			}
+			p, err = pair.rowPolicy.project(p)
+			if err != nil {
+				row.Status = "comparison_error"
+				row.ErrorCode = rowPolicyCode(err)
+				m.add(row)
+				continue
+			}
 			if i == 0 {
 				first[side] = p
 			} else if first[side] != nil {
@@ -124,9 +132,16 @@ func (m *optimizerMatrix) capturePair(ctx context.Context, number int, pair prep
 }
 
 func compareMatrixResults(a, b *loadedProfile) *optimizerResultCheck {
+	if err := compatibleRowPolicy(a, b); err != nil {
+		return &optimizerResultCheck{Reason: err.reason}
+	}
 	evidence, err := profilecheck.Compare(a.Decoded, b.Decoded)
 	if err == nil {
-		return &optimizerResultCheck{Equal: evidence.ResultMultisetEqual, Ordered: evidence.OrderedEqual, Names: evidence.ColumnNamesEqual}
+		check := &optimizerResultCheck{Equal: evidence.ResultMultisetEqual, Ordered: evidence.OrderedEqual, Names: evidence.ColumnNamesEqual}
+		if a.rowPolicy.ordered() && !*evidence.OrderedEqual {
+			check.Reason = "result_order"
+		}
+		return check
 	}
 	check := &optimizerResultCheck{Reason: "comparison_error"}
 	var mismatch *profilecheck.Mismatch

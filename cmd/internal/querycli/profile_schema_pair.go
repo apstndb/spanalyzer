@@ -59,6 +59,7 @@ type profileCommitProbe struct {
 }
 
 type profileSchemaPairOptions struct {
+	RowPolicy                 *profileRowPolicy
 	IncludeTree               bool
 	Extraction                *extractionEvidence
 	FixturePath, WorkloadPath string
@@ -171,6 +172,9 @@ func prepareProfileSchemaPair(opts profileSchemaPairOptions) (preparedProfileSch
 		if pairs, err = readProfileWorkload(data, true); err != nil {
 			return preparedProfileSchemaPair{}, err
 		}
+	}
+	if err := opts.RowPolicy.apply(pairs); err != nil {
+		return preparedProfileSchemaPair{}, err
 	}
 	if opts.Config == nil {
 		if err := opts.Extraction.checkWorkload(pairs); err != nil {

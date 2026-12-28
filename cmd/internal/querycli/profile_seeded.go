@@ -404,6 +404,7 @@ func startOwnedProfileRuntime(deps profileSeededDeps, runtimeTargets string) (pl
 
 // profileSeededOptions configures a single-fixture seeded capture.
 type profileSeededOptions struct {
+	RowPolicy                 *profileRowPolicy
 	Phases                    *profilePhasePlan
 	Rewrites                  *profileRewrites
 	Versions                  optimizerVersions
@@ -458,6 +459,9 @@ func prepareSeededProfiles(opts profileSeededOptions) (preparedSeededProfiles, e
 	}
 	pairs, err := opts.Rewrites.workload(opts.WorkloadPath, true)
 	if err != nil {
+		return preparedSeededProfiles{}, err
+	}
+	if err := opts.RowPolicy.apply(pairs); err != nil {
 		return preparedSeededProfiles{}, err
 	}
 	if err := opts.Phases.validate(fixture, pairs); err != nil {

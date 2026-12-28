@@ -71,6 +71,18 @@ func renderOperatorExcerpt(w io.Writer, rows []operatorExcerpt) error {
 	return err
 }
 
+// Keep opt-in comparison rules visible even when the JSON is not saved.
+func (p *profileRowPolicy) label(target string) string {
+	if p == nil {
+		return target
+	}
+	text := "rows=" + p.Mode
+	for _, column := range p.Columns {
+		text += fmt.Sprintf(" unordered=%q", column)
+	}
+	return strings.TrimSpace(text + " " + target)
+}
+
 func matrixOperators(m *optimizerMatrix) []operatorExcerpt {
 	var rows []operatorExcerpt
 	for _, r := range m.Rows {
@@ -88,7 +100,7 @@ func matrixOperators(m *optimizerMatrix) []operatorExcerpt {
 		if r.PairNumber > 0 {
 			target = fmt.Sprintf("pair %d %s", r.PairNumber, target)
 		}
-		rows = append(rows, operatorExcerpt{target: target, version: version, status: status,
+		rows = append(rows, operatorExcerpt{target: m.RowPolicy.label(target), version: version, status: status,
 			counts: r.OperatorCounts, scanned: r.RowsScanned, partial: r.ServerStatisticsPartial})
 	}
 	return rows
@@ -110,7 +122,7 @@ func operatorMeasurement(name, status string, m profileMetrics) operatorExcerpt 
 // Scheduled comparisons repeat their first sample at top level. Emit each
 // measurement once, retaining the fixture, schema, phase and round labels.
 func comparisonOperators(prefix string, p profileComparison) []operatorExcerpt {
-	label := prefix + p.CaseID
+	label := prefix + p.RowPolicy.label(p.CaseID)
 	if p.Axis != "" {
 		label += fmt.Sprintf(" pair %d %s", p.InputPair, p.Axis)
 	}
@@ -183,7 +195,7 @@ func batchOperators(prefix string, r profileBatchComparison) []operatorExcerpt {
 			if c.Metrics != nil {
 				m = *c.Metrics
 			}
-			rows = append(rows, operatorMeasurement(prefix+q.CaseID+" "+name, excerptStatus(c.Status, c.ErrorCode, reason), m))
+			rows = append(rows, operatorMeasurement(prefix+q.RowPolicy.label(q.CaseID)+" "+name, excerptStatus(c.Status, c.ErrorCode, reason), m))
 		}
 		add("baseline", q.Baseline, "")
 		var reason string
