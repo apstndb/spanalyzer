@@ -29,7 +29,7 @@ const usage = `Usage: spanalyzer <command> [action] [flags]
   observe mask         mask GoogleSQL or project a saved plan or profile offline
   profile inspect      read counters from one local result
   profile compare      compare saved captures or measure a workload
-  profile preflight    check a fixture or DDL file offline
+  profile preflight    check fixture seeds, base DDL and ordered DDL phases offline
   profile assess       check isolation and resource pressure offline
   txn inspect          inspect a saved transaction contest offline
   txn compare          compare two saved contests by case and round

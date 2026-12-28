@@ -147,6 +147,9 @@ func prepareProfileSchemaPair(opts profileSchemaPairOptions) (preparedProfileSch
 	if err != nil {
 		return preparedProfileSchemaPair{}, err
 	}
+	if fixture.SeedCheck == nil {
+		return preparedProfileSchemaPair{}, errors.New("--baseline-ddl and --candidate-ddl require a fixture seed_check to show both databases start from the same rows")
+	}
 	var ddls [2]profileSchemaDDL
 	for side, input := range []struct{ flag, path string }{{"--baseline-ddl", opts.BaselineDDL}, {"--candidate-ddl", opts.CandidateDDL}} {
 		if ddls[side], err = readProfileSchemaDDL(input.flag, input.path); err != nil {

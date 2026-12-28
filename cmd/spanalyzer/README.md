@@ -1358,18 +1358,21 @@ before merging aliases or front matter.
 
 ## Offline fixture and DDL preflight
 
-`spanalyzer profile preflight` checks one inline-DDL `v1alpha1` fixture (with `seed` or `seed_commits`) or one SQL DDL file offline without a database or Docker. Pass one of `--fixture` or `--ddl`.
+Run `spanalyzer profile preflight` to validate fixture schemas, additive DDL steps, and seed statements offline without Docker or a database.
 
 ```sh
 spanalyzer profile preflight --fixture fixture.json
 spanalyzer profile preflight --ddl schema.sql
+spanalyzer profile preflight --fixture seed.json --ddl schema.sql --phase-ddl add.sql
 ```
 
-Valid input writes a JSON receipt with `ddl_statements`, `seed_statements`, `bounded_string_literals`, `schema_available`, and any `warnings`, then exits `0`. The first blocking static error exits `1` without quoting literal values or SQL text. Diagnostics may still name schema identifiers.
+Provide one inline `v1alpha1` `--fixture` (with `seed` or `seed_commits`), one standalone `--ddl`, or a seed-only `--fixture` paired with `--ddl`. Choose exactly one source for the base DDL. Repeat `--phase-ddl` to apply `CREATE INDEX`, `ALTER TABLE ADD COLUMN`, or `ALTER INDEX ADD STORED COLUMN` in order without existence guards. The `:analyze` step leaves the schema unchanged.
 
-The same blocking guards run before runtime startup for `profile compare` fixtures and paired DDL. Blocking errors cover primary-key columns in regular index `STORING` clauses, oversized `STRING(N)` literal strings (in Unicode code points) in plain `INSERT VALUES` with an explicit column list, and direct references to `allow_commit_timestamp=true` columns in `STORED` generated expressions. Write-dependent cases (`UPDATE`, `INSERT OR IGNORE`, `ON CONFLICT`) emit offline `warnings` entries and never veto live comparisons.
+Preflight checks seed targets once against the base schema. A seed cannot write to a column introduced in a later phase. Offline preflight does not require `seed_check` or `analyze`, though live phase comparisons retain their own requirements.
 
-Preflight is not a complete validator. When `schema_available=false`, schema-dependent checks are skipped while syntax checks still apply. Dynamic values, opaque dependencies, and unknown schemas still require live runtime checks.
+The same static guards run before starting a runtime. Regular index `STORING` clauses must omit primary-key and explicit index-key columns, including under `ALTER INDEX ADD STORED COLUMN`. Plain `INSERT ... VALUES` statements with explicit column lists check `STRING(N)` literals by Unicode code points, and direct `STORED` generated-column dependencies on `allow_commit_timestamp=true` columns are blocked. Write-dependent cases such as `UPDATE` and `ON CONFLICT` can produce warnings.
+
+JSON output reports cumulative `ddl_statements`, `seed_statements`, `bounded_string_literals`, `schema_available`, and `warnings`. Exit status is `0` on success, `1` on a blocking input error without echoing literal values or raw SQL (identifiers may appear), and `2` on usage errors. When `schema_available` is `false`, schema-dependent checks are incomplete. Static checks cannot guarantee backend acceptance.
 
 Supply business loop multiplicities and mutation calls per commit explicitly. Single-server Omni runs cannot estimate multi-node throughput, split placement, or network latency. Use controlled managed load tests for those measurements.
 

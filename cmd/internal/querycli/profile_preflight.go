@@ -33,49 +33,43 @@ type profilePreflight struct {
 // PreflightProfile checks local files without resolving a runtime or a database.
 func PreflightProfile(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("spanalyzer profile preflight", flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	// flag includes the offending argument in parse errors. Show only static diagnostics and usage
+	// on invalid options so even duplicate file paths stay private.
+	fs.SetOutput(io.Discard)
 	fs.Usage = func() {
-		_, _ = fmt.Fprintln(stderr, "Usage of spanalyzer profile preflight: (--fixture fixture.json | --ddl schema.sql)")
+		_, _ = fmt.Fprintln(stderr, "Usage of spanalyzer profile preflight: (--fixture fixture.json [--ddl base.sql] | --ddl base.sql) [--phase-ddl add.sql ...]")
+		fs.SetOutput(stderr)
 		fs.PrintDefaults()
 	}
-	fixture := fs.String("fixture", "", "inline-DDL v1alpha1 fixture with seed or seed_commits")
-	file := fs.String("ddl", "", "standalone SQL DDL file")
+	single := func(dst *string) func(string) error {
+		return func(path string) error {
+			if *dst != "" || strings.TrimSpace(path) == "" {
+				return errors.New("expected one file path")
+			}
+			*dst = path
+			return nil
+		}
+	}
+	var fixture, file string
+	var phases profilePhaseFlags
+	fs.Func("fixture", "v1alpha1 fixture with seed or seed_commits and inline ddl unless --ddl supplies it", single(&fixture))
+	fs.Func("ddl", "base DDL file, alone or with a seed-only --fixture", single(&file))
+	fs.Func("phase-ddl", "cumulative additive DDL file or :analyze (no DDL), repeatable in order", phases.addPath)
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
 		}
+		_, _ = fmt.Fprintln(stderr, "error: invalid or repeated option, expected one nonempty path per option")
 		return 2
 	}
-	if fs.NArg() != 0 || (*fixture == "") == (*file == "") {
+	if fs.NArg() != 0 || (fixture == "" && file == "") {
+		_, _ = fmt.Fprintln(stderr, "error: expected --fixture or --ddl and no positional arguments")
 		fs.Usage()
 		return 2
 	}
-	var result profilePreflight
-	var err error
-	if *fixture != "" {
-		var f preparedProfileFixture
-		f, err = readProfileFixture(*fixture, false)
-		result = f.preflight
-	} else {
-		var script profileSchemaDDL
-		if script, err = readProfileSchemaDDL("--ddl", *file); err == nil {
-			result, err = checkProfileSchema(script.statements, nil)
-		}
-	}
+	result, err := preflightProfileInputs(fixture, file, phases)
 	if err != nil {
-		// Parser errors may quote the source text. Only disclose static diagnostics.
-		var problem *profilePreflightError
-		var pathErr *os.PathError
-		switch {
-		case errors.As(err, &problem):
-			_, _ = fmt.Fprintln(stderr, "error:", problem)
-		case errors.As(err, &pathErr):
-			_, _ = fmt.Fprintln(stderr, "error: cannot read preflight input file")
-		case *fixture != "":
-			_, _ = fmt.Fprintln(stderr, "error: invalid PROFILE fixture (expected v1alpha1, inline ddl and seed or seed_commits)")
-		default:
-			_, _ = fmt.Fprintln(stderr, "error: cannot read or parse input as DDL")
-		}
+		_, _ = fmt.Fprintln(stderr, "error: PROFILE preflight:", preflightDiagnostic(err, "cannot read or parse input as DDL"))
 		return 1
 	}
 	if err = json.NewEncoder(stdout).Encode(result); err != nil {
@@ -85,12 +79,69 @@ func PreflightProfile(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-type profilePreflightError struct{ message string }
+func preflightProfileInputs(fixture, file string, phases profilePhaseFlags) (profilePreflight, error) {
+	var f preparedProfileFixture
+	var err error
+	if fixture != "" {
+		f, err = readProfileFixture(fixture, file != "")
+		if err != nil {
+			return profilePreflight{}, preflightError("%s", preflightDiagnostic(err, "invalid PROFILE fixture (expected v1alpha1, seed or seed_commits, and inline ddl unless --ddl is set)"))
+		}
+	}
+	if file != "" {
+		script, err := readProfileSchemaDDL("--ddl", file)
+		if err != nil {
+			return profilePreflight{}, err
+		}
+		f.DDL = script.statements
+		if f.preflight, err = checkProfileSchema(f.DDL, f.commits); err != nil {
+			return profilePreflight{}, err
+		}
+	}
+	plan, err := phases.readPlan()
+	if err != nil {
+		return profilePreflight{}, err
+	}
+	return plan.checkDDL(f)
+}
 
-func (e *profilePreflightError) Error() string { return "PROFILE preflight: " + e.message }
+// Parser and I/O errors can include SQL, literal values and paths. Only
+// forward diagnostics constructed by these static checks.
+func preflightDiagnostic(err error, fallback string) string {
+	if problem, ok := errors.AsType[*profilePreflightError](err); ok {
+		return problem.message
+	}
+	if _, ok := errors.AsType[*os.PathError](err); ok {
+		return "cannot read preflight input file"
+	}
+	return fallback
+}
+
+// Only the offline command prints message. Live comparisons keep the
+// underlying file and parser diagnostics and support errors.Is and errors.As.
+type profilePreflightError struct {
+	message string
+	cause   error
+}
+
+func (e *profilePreflightError) Unwrap() error { return e.cause }
+
+func phaseInputError(where string, err error, fallback string) error {
+	return &profilePreflightError{
+		message: where + ": " + preflightDiagnostic(err, fallback),
+		cause:   fmt.Errorf("%s: %w", where, err),
+	}
+}
+
+func (e *profilePreflightError) Error() string {
+	if e.cause != nil {
+		return e.cause.Error()
+	}
+	return "PROFILE preflight: " + e.message
+}
 
 func preflightError(format string, args ...any) error {
-	return &profilePreflightError{fmt.Sprintf(format, args...)}
+	return &profilePreflightError{message: fmt.Sprintf(format, args...)}
 }
 
 // The schema projection is intentionally partial. Keep accepted runtime-only
@@ -103,6 +154,7 @@ func checkProfileSchema(ddls []string, commits [][]spanner.Statement) (profilePr
 	sql := strings.Join(ddls, "\n;\n")
 	model, err := ddl.Parse("", sql)
 	if err != nil {
+		out.Warnings = append(out.Warnings, "schema-dependent checks skipped because the local model could not resolve this DDL. Check for missing base tables or columns, or for unsupported DDL.")
 		return out, nil
 	}
 	out.SchemaAvailable = true
@@ -111,12 +163,29 @@ func checkProfileSchema(ddls []string, commits [][]spanner.Statement) (profilePr
 		t, _ := model.Table(name)
 		tables[strings.ToLower(name)] = t
 	}
+	// The snapshot exposes canonical names only. A seed may also write
+	// through a synonym in the same schema.
+	if len(commits) > 0 {
+		catalog, err := catalogmodel.ForAnalysis(model)
+		if err != nil {
+			return out, err
+		}
+		for name, table := range catalog.Tables {
+			prefix := name[:strings.LastIndex(name, ".")+1]
+			for _, synonym := range table.Synonyms {
+				tables[strings.ToLower(prefix+synonym)] = tables[strings.ToLower(name)]
+			}
+		}
+	}
 	for _, name := range model.IndexNames() {
 		idx, _ := model.Index(name)
 		t := tables[strings.ToLower(idx.Table)]
 		for _, col := range idx.StoredColumns {
 			if slices.ContainsFunc(t.PrimaryKey, func(k schema.Key) bool { return strings.EqualFold(k.Name, col) }) {
 				return out, preflightError("index %s STORING includes primary key column %s", idx.Name, col)
+			}
+			if slices.ContainsFunc(idx.Keys, func(k schema.Key) bool { return k.Expression == "" && strings.EqualFold(k.Name, col) }) {
+				return out, preflightError("index %s STORING includes index key column %s", idx.Name, col)
 			}
 		}
 	}
@@ -240,6 +309,26 @@ func commitTimestampRef(t *catalogmodel.Table, expr ast.Expr) string {
 }
 
 func (out *profilePreflight) checkSeed(tables map[string]schema.Table, stmt ast.DML, commit, position int) error {
+	var target *ast.Path
+	switch d := stmt.(type) {
+	case *ast.Insert:
+		target = d.TableName
+	case *ast.Update:
+		target = d.TableName
+	case *ast.Delete:
+		target = d.TableName
+	default:
+		return nil
+	}
+	t, ok := tables[profileTableKey(target)]
+	if !ok {
+		return errors.New("unknown table in the base schema")
+	}
+	// A column added in a later phase cannot be a seed target. Resolve only
+	// explicit top-level writes, leaving expressions and nested paths alone.
+	hasColumn := func(name string) bool {
+		return slices.ContainsFunc(t.Columns, func(c schema.Column) bool { return strings.EqualFold(c.Name, name) })
+	}
 	// An UPDATE matching no rows or an ignored duplicate can succeed. Only
 	// block a seed when the overlong literal must be written.
 	warn := func(err error) {
@@ -247,14 +336,18 @@ func (out *profilePreflight) checkSeed(tables map[string]schema.Table, stmt ast.
 	}
 	switch d := stmt.(type) {
 	case *ast.Insert:
+		for i, col := range d.Columns {
+			if !hasColumn(col.Name) {
+				return fmt.Errorf("unknown column at INSERT position %d in the base schema", i+1)
+			}
+		}
 		input, ok := d.Input.(*ast.ValuesInput)
-		if !ok {
+		if !ok || len(d.Columns) == 0 {
 			return nil
 		}
-		t := tables[profileTableKey(d.TableName)]
 		for r, row := range input.Rows {
 			if len(row.Exprs) != len(d.Columns) {
-				continue
+				return fmt.Errorf("row %d has %d values for %d columns", r+1, len(row.Exprs), len(d.Columns))
 			}
 			for i, def := range row.Exprs {
 				if err := out.checkLiteral(t, d.Columns[i].Name, def.Expr); err != nil {
@@ -267,11 +360,13 @@ func (out *profilePreflight) checkSeed(tables map[string]schema.Table, stmt ast.
 			}
 		}
 	case *ast.Update:
-		t := tables[profileTableKey(d.TableName)]
 		for _, item := range d.Updates {
 			set, ok := item.(*ast.UpdateItemSetValue)
 			if !ok || len(set.Path) != 1 {
 				continue
+			}
+			if !hasColumn(set.Path[0].Name) {
+				return errors.New("unknown UPDATE column in the base schema")
 			}
 			if err := out.checkLiteral(t, set.Path[0].Name, set.DefaultExpr.Expr); err != nil {
 				warn(err)
