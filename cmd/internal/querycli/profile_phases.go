@@ -26,14 +26,16 @@ type profilePhaseFlags struct {
 func (f *profilePhaseFlags) bind(fs *flag.FlagSet) {
 	fs.BoolVar(&f.compareAxes, "compare-axes", false, "with one additive --phase-ddl, compare both SQL statements on each schema against the original baseline")
 	fs.BoolVar(&f.compareAnalyze, "compare-analyze", false, "compare identical read-only pairs on one seeded fixture before manual ANALYZE and with its frozen package")
-	fs.Func("phase-ddl", "cumulative additive DDL file or :analyze (no DDL) after the baseline on one seeded --fixture with analyze and seed_check, repeatable, read-only --capture pairs only", func(value string) error {
-		if strings.TrimSpace(value) == "" {
-			return errors.New("phase DDL path is empty")
-		}
-		f.paths = append(f.paths, value)
-		return nil
-	})
+	fs.Func("phase-ddl", "cumulative additive DDL file or :analyze (no DDL) after the baseline on one seeded --fixture with analyze and seed_check, repeatable, read-only --capture pairs only", f.addPath)
 	fs.DurationVar(&f.wait, "phase-wait", 3*time.Minute, "with --phase-ddl or --compare-analyze, wait after freezing each new statistics package")
+}
+
+func (f *profilePhaseFlags) addPath(value string) error {
+	if strings.TrimSpace(value) == "" {
+		return errors.New("phase DDL path is empty")
+	}
+	f.paths = append(f.paths, value)
+	return nil
 }
 
 type profilePhasePlan struct {
@@ -92,7 +94,12 @@ func (f profilePhaseFlags) prepare(fs *flag.FlagSet, fixtures int, capture, purp
 	if f.compareAnalyze {
 		return &profilePhasePlan{wait: f.wait, compareAnalyze: true, steps: make([]profileSchemaDDL, 2)}, nil
 	}
-	// Index zero is the initial schema. Read all files before opening Omni.
+	return f.readPlan()
+}
+
+// Both offline preflight and capture use the same ordered additive steps.
+// Index zero is the initial schema. Read all files before opening Omni.
+func (f profilePhaseFlags) readPlan() (*profilePhasePlan, error) {
 	plan := &profilePhasePlan{wait: f.wait, compareAxes: f.compareAxes, steps: make([]profileSchemaDDL, 1+len(f.paths))}
 	for i, path := range f.paths {
 		if path == ":analyze" {
@@ -100,11 +107,11 @@ func (f profilePhaseFlags) prepare(fs *flag.FlagSet, fixtures int, capture, purp
 		}
 		ddl, err := readProfileSchemaDDL("--phase-ddl", path)
 		if err != nil {
-			return nil, err
+			return nil, phaseInputError(fmt.Sprintf("phase %d", i+1), err, "cannot read or parse input as DDL")
 		}
 		for j, sql := range ddl.statements {
 			if !additiveProfileDDL(sql) {
-				return nil, fmt.Errorf("--phase-ddl phase %d statement %d requires CREATE INDEX, ALTER TABLE ADD COLUMN or ALTER INDEX ADD STORED COLUMN without existence guards", i+1, j+1)
+				return nil, preflightError("--phase-ddl phase %d statement %d requires CREATE INDEX, ALTER TABLE ADD COLUMN or ALTER INDEX ADD STORED COLUMN without existence guards", i+1, j+1)
 			}
 		}
 		plan.steps[i+1] = ddl
@@ -125,7 +132,7 @@ func additiveProfileDDL(sql string) bool {
 		return ok
 	case *ast.AlterTable:
 		add, ok := stmt.TableAlteration.(*ast.AddColumn)
-		return ok && !stmt.IfExists && !add.IfNotExists
+		return ok && !stmt.IfExists && !add.IfNotExists && !add.Column.PrimaryKey
 	default:
 		return false
 	}
@@ -153,18 +160,29 @@ func (plan *profilePhasePlan) validate(f preparedProfileFixture, pairs []prepare
 			return fmt.Errorf("--compare-analyze pair %d requires identical SQL and executed SQL for both sides", i+1)
 		}
 	}
-	// The seed is applied only to the initial schema, before any phase DDL.
+	_, err := plan.checkDDL(f)
+	return err
+}
+
+// The seed is applied only to the initial schema, before any phase DDL.
+// Keep its counts and warnings even as later steps change the schema.
+func (plan *profilePhasePlan) checkDDL(f preparedProfileFixture) (profilePreflight, error) {
+	out := f.preflight
 	ddl := slices.Clone(f.DDL)
 	for i, step := range plan.steps {
-		if len(step.statements) == 0 {
-			continue
-		}
-		ddl = append(ddl, step.statements...)
-		if _, err := checkProfileSchema(ddl, nil); err != nil {
-			return fmt.Errorf("phase %d: %w", i, err)
+		for j, statement := range step.statements {
+			ddl = append(ddl, statement)
+			next, err := checkProfileSchema(ddl, nil)
+			if err != nil {
+				return out, phaseInputError(fmt.Sprintf("phase %d statement %d", i, j+1), err, "cannot check cumulative DDL")
+			}
+			if out.SchemaAvailable && !next.SchemaAvailable {
+				return out, preflightError("phase %d statement %d: cannot resolve cumulative schema; check the base table, index and column names", i, j+1)
+			}
+			out.DDL = next.DDL
 		}
 	}
-	return nil
+	return out, nil
 }
 
 type profilePhaseReport struct {

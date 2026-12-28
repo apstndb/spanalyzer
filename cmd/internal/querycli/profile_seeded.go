@@ -108,9 +108,8 @@ type preparedProfileFixture struct {
 	seedStatements  int
 }
 
-// readProfileFixture reads a --fixture file. With externalDDL the DDL comes
-// from --baseline-ddl and --candidate-ddl, so the fixture's ddl must be
-// omitted or empty and a seed_check is required.
+// With externalDDL the fixture supplies only the seed. Each caller checks
+// it against its own DDL and enforces any runtime-specific requirements.
 func readProfileFixture(path string, externalDDL bool) (preparedProfileFixture, error) {
 	var out preparedProfileFixture
 	data, err := os.ReadFile(path)
@@ -133,9 +132,10 @@ func readProfileFixture(path string, externalDDL bool) (preparedProfileFixture, 
 	case out.Version != "v1alpha1":
 		return out, errors.New("PROFILE fixture requires version v1alpha1")
 	case externalDDL && len(out.DDL) != 0:
-		return out, errors.New("PROFILE fixture ddl is ambiguous with --baseline-ddl and --candidate-ddl; omit it or leave it empty")
-	case externalDDL && out.SeedCheck == nil:
-		return out, errors.New("--baseline-ddl and --candidate-ddl require a fixture seed_check to show both databases start from the same rows")
+		return out, &profilePreflightError{
+			message: "fixture ddl is ambiguous with --ddl. Omit it or leave it empty",
+			cause:   errors.New("PROFILE fixture ddl is ambiguous with --baseline-ddl and --candidate-ddl; omit it or leave it empty"),
+		}
 	case !externalDDL && len(out.DDL) == 0:
 		return out, errors.New("PROFILE fixture requires version v1alpha1 and at least one ddl statement")
 	}

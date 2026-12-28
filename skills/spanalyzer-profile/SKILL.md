@@ -21,6 +21,14 @@ selecting an image. Repeated `--fixture` and `--candidate-ddl` flags produce
 top level only when a common manifest is supplied. Use `--mutation-scenarios` to
 compare write effects across schemas.
 
+Run `spanalyzer profile preflight` offline before starting Omni. Supply an
+inline fixture, standalone DDL, or `--fixture seed.json --ddl schema.sql`
+for a separate seed. Repeat `--phase-ddl add.sql` in application order.
+Check the seed against the original schema and keep primary and index keys
+out of `STORING`. Read `warnings` and `schema_available` even on exit 0.
+The offline check needs neither `seed_check` nor `analyze`. Live phases
+require both.
+
 Use `operator_counts` on each measured side or `optimizer_matrix.rows[]` for
 physical nodes, including `hash_join`, local `apply_join`, `spool_build` and
 `spool_scan`. Check `by_display_name` for wrapper names. These counts are
