@@ -117,6 +117,7 @@ func TestProfileAxisMatrixRejectsIncomparableCells(t *testing.T) {
 	for _, tc := range []struct{ defect, reason string }{
 		{"downgrade", "optimizer_mismatch"}, {"absent", "optimizer_mismatch"}, {"package", "statistics_package_mismatch"},
 		{"restart", "partial_statistics"}, {"read", "capture_error"}, {"rows", "result_multiset"}, {"order", "result_order"}, {"missing", "missing_baseline"},
+		{"column", "unordered_array_column_missing"},
 	} {
 		t.Run(tc.defect, func(t *testing.T) {
 			a := &profileMatrixAxes{phase: 1, anchors: make(map[axisAnchor]*loadedProfile)}
@@ -129,6 +130,9 @@ func TestProfileAxisMatrixRejectsIncomparableCells(t *testing.T) {
 				}
 			}
 			pair := preparedProfilePair{rowPolicy: &profileRowPolicy{Mode: "ordered"}, profileWorkloadPair: profileWorkloadPair{CaseID: "item", Baseline: "left", Candidate: "right"}}
+			if tc.defect == "column" {
+				pair.rowPolicy.Columns = []string{"NotInResult"}
+			}
 			capture := func(sql, _ string, o *spannerpb.ExecuteSqlRequest_QueryOptions) (*loadedProfile, error) {
 				p := testMatrixCapture(t, o.OptimizerVersion, o.OptimizerStatisticsPackage)
 				// In the rows case both sides drift together after DDL.
@@ -164,12 +168,15 @@ func TestProfileAxisMatrixRejectsIncomparableCells(t *testing.T) {
 			}
 			p.fail("comparison_failed", err)
 			lastStatus := "ok"
+			if tc.defect == "column" {
+				lastStatus = "comparison_error"
+			}
 			if tc.defect == "rows" {
 				// Both sides of the second version differ from the first version.
 				lastStatus = "result_mismatch"
 			}
 			if m.Complete || len(m.Rows) != 4 || m.Rows[3].Status != lastStatus || p.FailedPair != 2 || p.FailedAxis != "ddl_only" || p.FailedVersion != "5" || p.ComparisonReason != tc.reason {
-				t.Fatalf("%+v %+v", p, m)
+				t.Fatalf("phase %+v, want %q and %q", p, tc.reason, lastStatus)
 			}
 			if tc.defect == "rows" {
 				right := m.Rows[1]

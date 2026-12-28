@@ -70,6 +70,11 @@ func (p *profilePhase) acceptMatrix(batch profileBatchComparison) error {
 		}
 		p.FailedAxis, p.FailedVersion = row.Axis, row.Requested
 		reason := row.Status
+		// Projection failures store the bounded row-policy reason in
+		// ErrorCode. Capture failures use the same field for RPC codes.
+		if row.Status == "comparison_error" && row.ErrorCode != "" {
+			reason = row.ErrorCode
+		}
 		for _, check := range row.checks() {
 			if check != nil && check.Reason != "" {
 				reason = check.Reason

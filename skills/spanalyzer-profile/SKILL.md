@@ -150,7 +150,8 @@ Read `ddl_phases.phases[].optimizer_matrix.rows[]`
 and `--unordered-array-column`. This mode requires matching effective versions,
 verified packages, and restart-free counters. On a failed cell, inspect
 `failed_pair`, `failed_axis`, `failed_version`, and `comparison_reason` on
-the failed phase. Omit `--optimizer-version` and `--include-rendered-tree`.
+the failed phase. Omit `--optimizer-version`, `--optimizer-statistics-package`,
+and `--include-rendered-tree`.
 Use `--output markdown` for the four-column scan table on complete runs.
 Cross-phase changes include refreshed statistics.
 
