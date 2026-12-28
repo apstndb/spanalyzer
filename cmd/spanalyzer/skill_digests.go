@@ -7,8 +7,8 @@ var skillDigests = map[string]string{
 	"spanalyzer-codegen":    "289b0b8405e15dca8d0d061f77a3008dfa726388dcab28be84a8ba90a7bed069",
 	"spanalyzer-experiment": "433bd86c15105c5068b2a03b84af693b744c4e14bc711299ed30773dbffd831c",
 	"spanalyzer-mutations":  "801798713a3b1d0b5d013b88cbf1865c1b8b2df069ad0cdd7bf1df9557e5d8af",
-	"spanalyzer-plan":       "c75ac8517bf999365472420393029c398fff0689e60ba12888b707452ace37c9",
-	"spanalyzer-profile":    "485974b804ad79e08ea4b67761238b5af3c500c8a29ddee9e20103a06e9b1285",
+	"spanalyzer-plan":       "318f997c18b97c9c7a8dfda46bee9de1a32fca098819eb28f27d48cbd0fa6bdc",
+	"spanalyzer-profile":    "613f12a7219b2ca5df131027c3b24da815f4306bd1e4bbee5c26569127689162",
 	"spanalyzer-schema":     "5559c241cfc22588b5d61dca6829486b6e85b575b814f08cb2b96bf5231b0e04",
 	"spanalyzer-txn":        "a892db95831eb7df3a446711a262aff43acc82d821a2b5b1806132bac67e7cfd",
 }

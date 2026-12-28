@@ -3062,8 +3062,18 @@
         "operator_counts": {
           "additionalProperties": false,
           "properties": {
+            "anti_semi_apply": {
+              "description": "Physical node count, independent of execution statistics.",
+              "minimum": 0,
+              "type": "integer"
+            },
             "apply_join": {
               "description": "Physical node count, independent of execution statistics.",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "batch_scan": {
+              "description": "Number of batch scans, excluded from scan_count.",
               "minimum": 0,
               "type": "integer"
             },
@@ -3075,13 +3085,23 @@
               },
               "type": "object"
             },
+            "distributed_anti_semi_apply": {
+              "description": "Physical node count, independent of execution statistics.",
+              "minimum": 0,
+              "type": "integer"
+            },
             "distributed_cross_apply": {
-              "description": "Number of Distributed Cross Apply wrappers.",
+              "description": "Number of Distributed Cross Apply, Distributed Outer Apply and Distributed Apply wrappers.",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "distributed_semi_apply": {
+              "description": "Physical node count, independent of execution statistics.",
               "minimum": 0,
               "type": "integer"
             },
             "full_scans": {
-              "description": "Targets marked Full scan in plan node order. Empty strings represent absent names.",
+              "description": "Table and index targets marked Full scan in plan node order. Empty strings represent absent names.",
               "items": {
                 "type": "string"
               },
@@ -3097,6 +3117,16 @@
               "minimum": 0,
               "type": "integer"
             },
+            "index_scan": {
+              "description": "Number of secondary index scans.",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "merge_join": {
+              "description": "Physical node count, independent of execution statistics.",
+              "minimum": 0,
+              "type": "integer"
+            },
             "minor_sort": {
               "description": "Physical node count, independent of execution statistics.",
               "minimum": 0,
@@ -3107,8 +3137,23 @@
               "minimum": 0,
               "type": "integer"
             },
+            "push_broadcast_hash_join": {
+              "description": "Physical node count, independent of execution statistics.",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "recursive_spool_scan": {
+              "description": "Physical node count, independent of execution statistics.",
+              "minimum": 0,
+              "type": "integer"
+            },
             "scan_count": {
-              "description": "Number of Scan nodes, including batch scans.",
+              "description": "Number of physical table and index scans (table_scan + index_scan).",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "semi_apply": {
+              "description": "Physical node count, independent of execution statistics.",
               "minimum": 0,
               "type": "integer"
             },
@@ -3134,6 +3179,11 @@
             },
             "stream_aggregate": {
               "description": "Physical node count, independent of execution statistics.",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "table_scan": {
+              "description": "Number of table scans.",
               "minimum": 0,
               "type": "integer"
             }
