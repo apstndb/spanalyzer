@@ -32,7 +32,7 @@ func ExportObservation(args []string, in io.Reader, out, diag io.Writer) int {
 	replace := fs.Bool("parameterize", false, "substitute @mask1, @mask2, ... for anonymous tokens, which can change results and plans")
 	usage := func(w io.Writer) {
 		fs.SetOutput(w)
-		fmt.Fprintln(w, "Usage of spanalyzer observe export:\nOffline sample only. Output includes identifiers and PROFILE sample values.")
+		_, _ = fmt.Fprintln(w, "Usage of spanalyzer observe export:\nOffline sample only. Output includes identifiers and PROFILE sample values.")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); errors.Is(err, flag.ErrHelp) {
