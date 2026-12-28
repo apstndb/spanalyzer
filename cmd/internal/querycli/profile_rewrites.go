@@ -186,6 +186,11 @@ func compareRewrite(a, b *loadedProfile, order string, values bool) (rewriteComp
 		if !ok {
 			return out, err
 		}
+		// On a type or multiset mismatch Compare returns before it
+		// populates Evidence. Keep the restart visible on that row too.
+		if a.PartialStats() || b.PartialStats() {
+			out.Warnings = append(out.Warnings, "statistics_since_last_restart is true on at least one side. Server counters cover only the last segment.")
+		}
 		out.Reason = m.Reason
 		if m.Reason == "result_type" {
 			out.Matches = new(false)

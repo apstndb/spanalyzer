@@ -307,3 +307,18 @@ func TestRewriteRestartInBaselineRepeat(t *testing.T) {
 		}
 	}
 }
+
+func TestRewriteRestartOnMismatch(t *testing.T) {
+	a := profileRewriteSample(t, `["a"]`, 1)
+	b := profileRewriteSample(t, `["b"]`, 1)
+	b.Result.Stats.QueryStats.Fields["statistics_since_last_restart"] = structpb.NewStringValue("true")
+	for _, reason := range []string{"result_multiset", "result_type"} {
+		if reason == "result_type" {
+			b.Result.Metadata.RowType.Fields = nil
+		}
+		got, err := compareRewrite(a, b, "ordered", false)
+		if err != nil || got.Reason != reason || len(got.Warnings) != 1 || !strings.Contains(got.Warnings[0], "statistics_since_last_restart") {
+			t.Fatalf("%s: %+v err=%v", reason, got, err)
+		}
+	}
+}
