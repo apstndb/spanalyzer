@@ -689,6 +689,11 @@ an observed relational plan.
   anti wrappers keep separate entries in `by_display_name`.
   A `Hash Join` under `Push Broadcast Hash Join` and a `Cross Apply` under
   `Distributed Cross Apply` each contribute one local node.
+- `scan_count` counts every `RELATIONAL` `Scan` node, including `BatchScan`, regardless of scan target or execution count.
+- `distributed_cross_apply` counts exact `Distributed Cross Apply` nodes separately from local `apply_join` counts.
+- `full_scans` lists `scan_target` names only for `Scan` nodes with an explicit `Full scan=true` entry, in plan node order, preserving duplicates and case, with an empty string when a target is unavailable. Inside `operator_counts`, this array is separate from the existing scalar `full_scans` count in optimizer matrix rows.
+
+`plan inspect` and `profile inspect` now emit `operator_counts` directly from structured plan nodes without parsing ASCII trees, and both accept `--output markdown` for a compact operator excerpt such as `spanalyzer profile inspect --input sample.json --output markdown`. `plan report` Markdown output shows the same measurements, and `profile compare --output markdown` projects comparisons, samples, phases, rewrites, and optimizer matrices while retaining reported target names. Keep the default JSON output when you need full diagnostics and unabridged data.
 
 The normalized `operator_family_counts` used in contracts has its own grouping
 rules. Use the physical counts to inspect shape and the PROFILE counters to
@@ -1439,6 +1444,8 @@ Usage of spanner-query-gen profile-compare:
         with --fixture or --database, optimizer version sent with every PROFILE capture and commit probe; defaults to SPANNER_OPTIMIZER_VERSION, then the runtime default
   -optimizer-versions value
         compare a comma-separated list of distinct optimizer versions (e.g. 4,5,6), instead of --optimizer-version
+  -output string
+        output format: json or markdown (operator excerpt) (default "json")
   -phase-ddl value
         cumulative additive DDL file or :analyze (no DDL) after the baseline on one seeded --fixture with analyze and seed_check, repeatable, read-only --capture pairs only
   -phase-wait duration

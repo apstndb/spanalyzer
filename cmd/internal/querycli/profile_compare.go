@@ -132,6 +132,7 @@ type loadedProfile struct {
 func runProfileCompare(name string, args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.SetOutput(flagOutput(args, stdout, stderr))
+	output := fs.String("output", "json", "output format: json or markdown (operator excerpt)")
 	includeTree := fs.Bool("include-rendered-tree", false, "include a projected PROFILE tree in each measured side (retains identifiers)")
 	baseline := fs.String("baseline", "", "baseline PROFILE capture JSON")
 	candidate := fs.String("candidate", "", "candidate PROFILE capture JSON")
@@ -187,6 +188,9 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 	if fs.NArg() > 0 {
 		return fmt.Errorf("unexpected positional arguments: %v", fs.Args())
 	}
+	if !validOperatorOutput(*output) {
+		return fmt.Errorf("unsupported --output %q", *output)
+	}
 	phases, err := phaseFlags.prepare(fs, len(fixtures), *capture, measurement.purpose)
 	if err != nil {
 		return err
@@ -198,7 +202,7 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 	if rewrites != nil {
 		*capture = *rewriteFile
 	}
-	if err := versions.checkFlags(fs, "capture", "database", "fixture", "extraction-manifest"); err != nil {
+	if err := versions.checkFlags(fs, "output", "capture", "database", "fixture", "extraction-manifest"); err != nil {
 		return err
 	}
 	if versions != nil && (*capture == "" || len(fixtures) > 1 || len(fixtures) == 0 && strings.TrimSpace(*database) == "") {
@@ -215,8 +219,14 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 	if len(fixtures) != 0 {
 		fixture = fixtures[0]
 	}
-	enc := json.NewEncoder(stdout)
-	enc.SetIndent("", "  ")
+	encode := func(report any) error {
+		if *output != "json" {
+			return writeProfileExcerpt(stdout, report)
+		}
+		enc := json.NewEncoder(stdout)
+		enc.SetIndent("", "  ")
+		return enc.Encode(report)
+	}
 	scheduled := false
 	fs.Visit(func(f *flag.Flag) { scheduled = scheduled || f.Name == "warmup" || f.Name == "repeat" })
 	if err := profileConfigFlagError(*configPath, *catalog, *cases, *capture, *baselineDDL); err != nil {
@@ -333,10 +343,10 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 			return err
 		}
 		if batch, ok := report.(profileBatchComparison); ok && batch.failedPhases() {
-			return errors.Join(enc.Encode(batch), errors.New("PROFILE DDL phases incomplete, inspect ddl_phases.phases for the first failed step"))
+			return errors.Join(encode(batch), errors.New("PROFILE DDL phases incomplete, inspect ddl_phases.phases for the first failed step"))
 		}
 		if batch, ok := report.(profileBatchComparison); ok && batch.failedRewrites() {
-			return errors.Join(enc.Encode(batch), errors.New("PROFILE rewrites contain a mismatch, an unstable baseline or an incomplete comparison"))
+			return errors.Join(encode(batch), errors.New("PROFILE rewrites contain a mismatch, an unstable baseline or an incomplete comparison"))
 		}
 		if batch, ok := report.(profileBatchComparison); ok && batch.OptimizerMatrix != nil && !batch.OptimizerMatrix.Complete {
 			batch.Measurement.Status = "failed"
@@ -346,9 +356,9 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 			if len(batch.Measurement.Fixtures) == 1 {
 				batch.Measurement.Fixtures[0].Status = "failed"
 			}
-			return errors.Join(enc.Encode(batch), errors.New("PROFILE optimizer matrix contains failed captures or result comparisons"))
+			return errors.Join(encode(batch), errors.New("PROFILE optimizer matrix contains failed captures or result comparisons"))
 		}
-		return enc.Encode(report)
+		return encode(report)
 	}
 	if *database != "" {
 		return errors.New("--database requires --capture")
@@ -361,7 +371,7 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 		if err != nil {
 			return err
 		}
-		return enc.Encode(report)
+		return encode(report)
 	}
 	if *baseline == "" || *candidate == "" {
 		return fmt.Errorf("--baseline and --candidate are required")
@@ -370,7 +380,7 @@ func runProfileCompare(name string, args []string, stdout, stderr io.Writer) err
 	if err != nil {
 		return err
 	}
-	return enc.Encode(report)
+	return encode(report)
 }
 
 func compareProfileFiles(baseline, candidate string, includeTree bool) (profileComparison, error) {

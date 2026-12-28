@@ -2881,6 +2881,18 @@
               },
               "type": "object"
             },
+            "distributed_cross_apply": {
+              "description": "Number of Distributed Cross Apply wrappers.",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "full_scans": {
+              "description": "Targets marked Full scan in plan node order. Empty strings represent absent names.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
             "hash_aggregate": {
               "description": "Physical node count, independent of execution statistics.",
               "minimum": 0,
@@ -2898,6 +2910,11 @@
             },
             "minor_sort_limit": {
               "description": "Physical node count, independent of execution statistics.",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "scan_count": {
+              "description": "Number of Scan nodes, including batch scans.",
               "minimum": 0,
               "type": "integer"
             },

@@ -142,6 +142,10 @@ func writePlanOptimizerMatrix(w io.Writer, format string, out planOptimizerMatri
 			}
 			fmt.Fprintf(&b, "| %s | %s | %s | %s | %s | %s | %s |\n", extractionCode(strings.ReplaceAll(r.Target, "|", `\|`)), r.Requested, matrixCount(r.FullScans), matrixCount(r.SpoolBuilds), matrixCount(r.SpoolScans), r.OperatorTreeDigest, label)
 		}
+		b.WriteByte('\n')
+		if err := renderOperatorExcerpt(&b, matrixOperators(out.OptimizerMatrix)); err != nil {
+			return err
+		}
 		data = []byte(b.String())
 	default:
 		return fmt.Errorf("unsupported --output %q", format)
