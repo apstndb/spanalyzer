@@ -1657,6 +1657,8 @@ following manifest as `rewrites.json`.
 }
 ```
 
+Under `--rewrites`, `baseline_repeat_warnings` records server statistics warnings from comparing the repeated baseline against the first baseline, including when results differ by row or type. A restart that occurs only in the repeated baseline is not propagated to unrelated variants.
+
 Within one read-only transaction the command executes the baseline twice, then
 each variant in file order. Every variant must use exactly the same named
 parameters as the baseline and supplied `bindings` (no parameters when `bindings` is `{}`).

@@ -188,7 +188,7 @@ func (row *optimizerMatrixRow) observeProfile(p *loadedProfile) {
 	summary := profile.Summarize(stats)
 	row.PlanNodesSHA256 = summary.PlanNodesSHA256
 	row.observeOperators(stats.GetQueryPlan())
-	row.ServerStatisticsPartial = p.partialServerStats()
+	row.ServerStatisticsPartial = p.PartialStats()
 	row.RowsScanned = summary.RowsScanned
 	row.Scans = summary.Scans
 	row.Effective = matrixText(summary.OptimizerVersion)

@@ -280,3 +280,45 @@ func TestRewriteOptimizerIndependentOfRowOutcome(t *testing.T) {
 		t.Fatal("missing package masked a known version difference")
 	}
 }
+
+func TestRewriteRestartInBaselineRepeat(t *testing.T) {
+	r, err := readProfileRewrites([]byte(rewriteWorkload), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	report, err := r.capture(t.Context(), profileCaptureTarget{}, false, func(string) (*loadedProfile, error) {
+		calls++
+		p := profileRewriteSample(t, `["a"]`, 1)
+		if calls == 2 {
+			p.Result.Stats.QueryStats.Fields["statistics_since_last_restart"] = structpb.NewBoolValue(true)
+		}
+		return p, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Stable == nil || !*report.Stable || len(report.BaselineRepeatWarnings) != 1 || !strings.Contains(report.BaselineRepeatWarnings[0], "statistics_since_last_restart") || !report.BaselineRepeat.Metrics.ServerStatisticsPartial {
+		t.Fatalf("lost repeat warning: %+v", report)
+	}
+	for _, v := range report.Variants {
+		if len(v.Warnings) != 0 {
+			t.Fatalf("warning leaked to variant: %+v", v)
+		}
+	}
+}
+
+func TestRewriteRestartOnMismatch(t *testing.T) {
+	a := profileRewriteSample(t, `["a"]`, 1)
+	b := profileRewriteSample(t, `["b"]`, 1)
+	b.Result.Stats.QueryStats.Fields["statistics_since_last_restart"] = structpb.NewStringValue("true")
+	for _, reason := range []string{"result_multiset", "result_type"} {
+		if reason == "result_type" {
+			b.Result.Metadata.RowType.Fields = nil
+		}
+		got, err := compareRewrite(a, b, "ordered", false)
+		if err != nil || got.Reason != reason || len(got.Warnings) != 1 || !strings.Contains(got.Warnings[0], "statistics_since_last_restart") {
+			t.Fatalf("%s: %+v err=%v", reason, got, err)
+		}
+	}
+}
