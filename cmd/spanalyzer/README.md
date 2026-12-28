@@ -665,7 +665,7 @@ This opt-in preview uses a separate `v1alpha1` envelope (`mode: optimizer_matrix
 
 In JSON and YAML, `optimizer_matrix.rows[]` records one entry per target and requested version (`PROFILE` also records a one-based `pair_number` and `side` as `baseline` or `candidate`). `plan_nodes_sha256` excludes `execution_stats`, while `operator_tree_digest`, `full_scans`, `spool_builds`, and `spool_scans` summarize plan structure. In `PROFILE`, `rows_scanned` is query-wide, `seek_count` sums only reported scan-node totals (with `scans_reporting_seeks` and per-node `scans[]`), and missing counters remain `null`. Each row records `requested_version`, `effective_version`, `version_matches`, `requested_statistics_package` when specified, and `effective_statistics_package`. Effective version drift is retained as an observation and counted in `optimizer_matrix.version_mismatches`. Unknown effective values stay `null`. Before attributing plan or counter differences to optimizer versions, compare `effective_statistics_package` across rows because an unpinned setting or `latest` can resolve to different packages. Pin a fixed statistics package or enable `analyze: true` on one fixture for controlled sweeps.
 
-In `PROFILE`, `vs_baseline` checks `candidate` against `baseline` at each version, and `vs_first_version` checks each side against itself at the first requested version. A missing anchor is never replaced by a later version. Typed multiset checks include duplicate counts, while `ordered_equal` and `column_names_equal` are diagnostic by default (queries without `ORDER BY` carry no ordering guarantee). Use [SELECT row equivalence](#optional-select-row-equivalence) to require row order or compare named arrays without regard to element order. Per-cell errors, result type or multiset mismatches, and fixed statistics package contradictions leave readable partial output with `optimizer_matrix.complete` set to `false` and a nonzero exit status. Setup and statement-hint errors can fail before any cells run. When a runtime rejects an individual version, those cells can fail and leave other cells visible in the partial report.
+In `PROFILE`, `vs_baseline` checks `candidate` against `baseline` at each version, and `vs_first_version` checks each side against itself at the first requested version. A missing anchor is never replaced by a later version. Typed multiset checks include duplicate counts, while `ordered_equal` and `column_names_equal` are diagnostic by default (queries without `ORDER BY` carry no ordering guarantee). Use [SELECT row equivalence](#optional-select-row-equivalence) to require row order or compare named arrays without regard to element order. In an optimizer version matrix, `--equivalence-mode ordered` records `result_order` as a mismatch when the row order changes and sets `complete` to `false` even when `multiset_equal` is `true`. Per-cell errors, result type or multiset mismatches, and fixed statistics package contradictions leave readable partial output with `optimizer_matrix.complete` set to `false` and a nonzero exit status. Setup and statement-hint errors can fail before any cells run. When a runtime rejects an individual version, those cells can fail and leave other cells visible in the partial report.
 
 ### Relational operator counts
 
@@ -1733,6 +1733,7 @@ For a row mismatch, `first_difference` gives one-based `baseline_row_number`
 and `candidate_row_number` (`null` on a missing side). In multiset mode it picks
 the smallest differing deterministic encoded row key and gives both counts.
 Use `--include-diff-values` only when the actual values are safe to disclose.
+When `--rewrites --include-diff-values` is combined with `--unordered-array-column`, `baseline_values` and `candidate_values` show the normalized array values while the reported row numbers remain the original capture positions.
 
 Keep this mode separate from `--capture`, DML, repeated fixtures, schema
 comparisons, `--repeat` and `--optimizer-versions`. Reusing one baseline
@@ -2075,7 +2076,9 @@ Put `SELECT Id FROM Logs WHERE Note = 'flag-a'` in both `baseline_sql` and
   `DeadlineExceeded` on DDL leaves confirmation uncertain. When a comparison
   fails within a pair, `failed_pair` is one-based and `comparison_reason`
   distinguishes `result_multiset`, `result_type`, `optimizer_mismatch`, and
-  `capture_error` without echoing SQL or row values. Setup, cleanup,
+  `capture_error` without echoing SQL or row values.
+  When `--phase-ddl` is combined with `--equivalence-mode` or `--unordered-array-column`, `comparison_reason` can also report `result_order` or `unordered_array_column_*` reasons.
+  Setup, cleanup,
   cancellation, or `--fixture-timeout` can prevent JSON output for all phases,
   including completed ones, so budget the `3m` default wait per stage including
   phase 0 plus setup, DDL, `ANALYZE`, and measurement time.

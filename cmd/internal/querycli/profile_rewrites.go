@@ -176,11 +176,21 @@ type rewriteDifference struct {
 	CandidateValues *structpb.ListValue `json:"candidate_values,omitempty"`
 }
 
+// Policy, type and multiset mismatches can occur before Compare supplies
+// any warnings. Retain the bounded restart signal on these paths too.
+func (out *rewriteComparison) warnOnRestart(a, b *loadedProfile) {
+	if a.PartialStats() || b.PartialStats() {
+		out.Warnings = append(out.Warnings, "statistics_since_last_restart is true on at least one side. Server counters cover only the last segment.")
+	}
+}
+
 // compareRewrite uses the same binding, type and row identity as standard
 // PROFILE comparison. A changed type has no comparable first row.
 func compareRewrite(a, b *loadedProfile, order string, values bool) (rewriteComparison, error) {
 	if err := compatibleRowPolicy(a, b); err != nil {
-		return rewriteComparison{Matches: new(false), Reason: err.reason}, nil
+		out := rewriteComparison{Matches: new(false), Reason: err.reason}
+		out.warnOnRestart(a, b)
+		return out, nil
 	}
 	e, err := profilecheck.Compare(a.Decoded, b.Decoded)
 	out := rewriteComparison{NamesEqual: e.ColumnNamesEqual, OrderedEqual: e.OrderedEqual, Warnings: e.Warnings}
@@ -190,11 +200,7 @@ func compareRewrite(a, b *loadedProfile, order string, values bool) (rewriteComp
 		if !ok {
 			return out, err
 		}
-		// On a type or multiset mismatch Compare returns before it
-		// populates Evidence. Keep the restart visible on that row too.
-		if a.PartialStats() || b.PartialStats() {
-			out.Warnings = append(out.Warnings, "statistics_since_last_restart is true on at least one side. Server counters cover only the last segment.")
-		}
+		out.warnOnRestart(a, b)
 		out.Reason = m.Reason
 		if m.Reason == "result_type" {
 			out.Matches = new(false)

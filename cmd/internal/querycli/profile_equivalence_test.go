@@ -12,6 +12,7 @@ import (
 	"cloud.google.com/go/spanner/apiv1/spannerpb"
 	"github.com/apstndb/spanalyzer/internal/profilecheck"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/structpb"
 )
 
 const tagsField = `{"name":"Tags","type":{"code":"ARRAY","arrayElementType":{"code":"INT64"}}}`
@@ -223,5 +224,35 @@ func TestProfileEquivalenceMissingColumnIsIncomplete(t *testing.T) {
 	report, err := rewrites.capture(t.Context(), profileCaptureTarget{}, false, func(string) (*loadedProfile, error) { return testMatrixCapture(t, "9", ""), nil })
 	if err != nil || report.RowPolicy != policy || report.MatchesBaseline != nil || report.Stable != nil || report.Baseline.ErrorCode != "unordered_array_column_missing" || report.Variants[0].ErrorCode != "unordered_array_column_missing" {
 		t.Fatalf("invalid rewrite result: %+v %v", report, err)
+	}
+}
+
+func TestProfileEquivalencePositionAndRestart(t *testing.T) {
+	policy := &profileRowPolicy{Mode: "multiset", Columns: []string{"Tags"}}
+	other := strings.Replace(tagsField, "Tags", "Other", 1)
+	load := func(fields string) *loadedProfile {
+		t.Helper()
+		p, err := decodeProfile([]byte(arrayProfileJSON(fields, `[[],[]]`)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		q, err := policy.project(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return q
+	}
+	a, b := load(tagsField+","+other), load(other+","+tagsField)
+	b.Result.Stats.QueryStats.Fields["statistics_since_last_restart"] = structpb.NewBoolValue(true)
+	check, err := compareRewrite(a, b, "multiset", false)
+	if err != nil || check.Matches == nil || *check.Matches || check.Reason != "unordered_array_column_position" || len(check.Warnings) != 1 || !strings.Contains(check.Warnings[0], "statistics_since_last_restart") {
+		t.Fatalf("lost restart on position mismatch: %+v, %v", check, err)
+	}
+	if m := compareMatrixResults(a, b); m.Reason != check.Reason || m.Equal != nil {
+		t.Fatalf("matrix: %+v", m)
+	}
+	labels := comparisonOperators("", profileComparison{RowPolicy: policy})
+	if labels[0].target != `rows=multiset unordered="Tags" baseline` {
+		t.Fatalf("unexpected policy prefix: %q", labels[0].target)
 	}
 }
