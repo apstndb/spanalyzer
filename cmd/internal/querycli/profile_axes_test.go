@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"io"
 	"path/filepath"
 	"strings"
@@ -100,11 +101,20 @@ func TestAxesReceiptsAndFailureIndex(t *testing.T) {
 			if got := rows[i-1]; got.InputPair != pair || got.Axis != axis {
 				t.Fatalf("phase %d row %d maps to %d %s", phase, i, got.InputPair, got.Axis)
 			}
+			labels := comparisonOperators("", rows[i-1])
+			if len(labels) != 2 || !strings.Contains(labels[1].target, fmt.Sprintf("pair %d %s candidate", pair, axis)) {
+				t.Fatalf("axis labels: %+v", labels)
+			}
 			cause := context.DeadlineExceeded
 			err := p.labelAxes(nil, failedProfilePair(i, false, cause))
 			p.fail("comparison_failed", err)
 			if p.FailedPair != pair || p.FailedAxis != axis || !errors.Is(err, cause) || p.ErrorCode != "DeadlineExceeded" || p.ComparisonReason != "capture_error" {
 				t.Fatalf("unexpected failure: %+v", p)
+			}
+			excerpt := batchOperators("", profileBatchComparison{DDLPhases: &profilePhaseReport{Phases: []profilePhase{p}}})
+			want := fmt.Sprintf("pair %d %s", pair, axis)
+			if len(excerpt) != 1 || !strings.HasSuffix(excerpt[0].target, want) || !strings.Contains(excerpt[0].status, "capture_error") {
+				t.Fatalf("missing failing pair or axis %q in %+v", want, excerpt)
 			}
 		}
 	}

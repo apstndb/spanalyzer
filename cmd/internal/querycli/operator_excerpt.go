@@ -170,6 +170,9 @@ func batchOperators(prefix string, r profileBatchComparison) []operatorExcerpt {
 				rows = append(rows, comparisonOperators(label, c)...)
 			}
 			if phase.Status != "ok" || len(phase.Comparisons) == 0 {
+				if phase.FailedPair > 0 {
+					label += fmt.Sprintf("pair %d %s", phase.FailedPair, phase.FailedAxis)
+				}
 				rows = append(rows, operatorExcerpt{target: strings.TrimSpace(label), status: excerptStatus(phase.Status, phase.ErrorCode, phase.ComparisonReason)})
 			}
 		}
