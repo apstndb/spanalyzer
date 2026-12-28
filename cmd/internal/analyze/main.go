@@ -23,6 +23,7 @@ func Run(name string, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	ddlPath := fs.String("ddl", "", "optional path to a dialect-specific GoogleSQL DDL file")
+	ddlOnly := fs.Bool("ddl-only", false, "keep DDL and skip parsed seed DML in --ddl, or emit SQL with --mode classify_sql --sql-file --output sql")
 	sql := fs.String("sql", "", "SQL query or expression to analyze")
 	sqlFile := fs.String("sql-file", "", "path to a Spanner GoogleSQL file for --mode=classify_sql")
 	dialect := fs.String("dialect", "spanner", "SQL dialect/catalog mode: spanner or bigquery")
@@ -71,6 +72,20 @@ func Run(name string, args []string, stdout, stderr io.Writer) int {
 		if err := validateClassifySQLFlags(fs); err != nil {
 			return fail(stderr, err)
 		}
+		if *ddlOnly {
+			if *sqlFile == "" || !strings.EqualFold(*output, "sql") {
+				return fail(stderr, fmt.Errorf("classify_sql --ddl-only requires --sql-file and --output sql"))
+			}
+			data, err := os.ReadFile(*sqlFile)
+			if err != nil {
+				return fail(stderr, err)
+			}
+			filtered, err := filterDDL(*sqlFile, string(data), true)
+			if err != nil {
+				return fail(stderr, err)
+			}
+			return writeResult(stdout, stderr, filtered)
+		}
 		result, err := runClassifySQLCLI(*sqlFile, *output)
 		if err != nil {
 			return fail(stderr, err)
@@ -89,6 +104,15 @@ func Run(name string, args []string, stdout, stderr io.Writer) int {
 	ddlPathForAnalyzer, ddl, err := readDDL(*ddlPath)
 	if err != nil {
 		return fail(stderr, err)
+	}
+	if *ddlOnly {
+		if *ddlPath == "" || !strings.EqualFold(*dialect, "spanner") {
+			return fail(stderr, fmt.Errorf("--ddl-only requires --ddl and --dialect=spanner"))
+		}
+		ddl, err = filterDDL(ddlPathForAnalyzer, ddl, false)
+		if err != nil {
+			return fail(stderr, err)
+		}
 	}
 	if strings.EqualFold(*mode, "mutation_count") {
 		if !strings.EqualFold(*dialect, "spanner") {

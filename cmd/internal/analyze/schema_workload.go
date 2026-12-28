@@ -11,6 +11,7 @@ import (
 )
 
 type inspectionQueries struct {
+	ddlOnly            bool
 	suggest, skip      bool
 	config, catalog    string
 	declarations       *inspectionConfig

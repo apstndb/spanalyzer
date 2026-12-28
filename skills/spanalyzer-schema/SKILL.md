@@ -14,6 +14,10 @@ checkout. Paths inside configuration files resolve relative to the config file,
 and some companion flags resolve relative to it as well. Use absolute paths for
 external files, and run relative sample paths from the repository root.
 
+Pass `--ddl-only` to `spanalyzer schema inspect`, `spanalyzer analyze`, or
+`spanalyzer analyze --mode classify_sql --output sql` to keep all DDL and drop
+parsed DML from mixed files without executing seed statements.
+
 Use `schema inspect --check-overlaps` with its compatibility guards, noting that
 `unique_stricter` or `filter_compatible=false` can block substitution, and never
 infer safe drops from flags alone. Pass `--include-expressions` only when needed

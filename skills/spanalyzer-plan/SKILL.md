@@ -32,6 +32,10 @@ capture, inspecting `seek_columns`, `residual_columns`, and unresolved reference
 Use `spanalyzer-schema` for declared key coverage. Leave missing facts unknown.
 A zero `seekable_key_size` alone cannot establish a full scan. Avoid sharing predicates that expose sensitive literals.
 
+Use `spanalyzer observe export` with `--parameterize` and `--bindings` to bridge
+local masked SQL offline into fresh private `PLAN` configs or `PROFILE` workloads,
+and review retained identifiers and sample values before sharing.
+
 ## Collect a PLAN only when needed
 
 Use `spanalyzer observe mask` offline without credentials for saved GoogleSQL.

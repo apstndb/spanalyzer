@@ -198,6 +198,10 @@ func runObserve(action string, args []string, in io.Reader, out, diag io.Writer,
 }
 
 func observationInput(in io.Reader, path string) ([]byte, error) {
+	return boundedObservationInput(in, path, maxObservationBytes)
+}
+
+func boundedObservationInput(in io.Reader, path string, limit int) ([]byte, error) {
 	if path != "-" {
 		file, err := os.Open(path)
 		if err != nil {
@@ -206,14 +210,18 @@ func observationInput(in io.Reader, path string) ([]byte, error) {
 		defer func() { _ = file.Close() }()
 		in = file
 	}
-	data, err := io.ReadAll(io.LimitReader(in, maxObservationBytes+1))
-	if err != nil || len(data) == 0 || len(data) > maxObservationBytes {
+	data, err := io.ReadAll(io.LimitReader(in, int64(limit)+1))
+	if err != nil || len(data) == 0 || len(data) > limit {
 		return nil, errors.New("invalid input")
 	}
 	return data, nil
 }
 
 func observeStatement(data []byte) (spanner.Statement, error) {
+	return checkedObservation(data, 0)
+}
+
+func checkedObservation(data []byte, slots int) (spanner.Statement, error) {
 	var input struct {
 		SQL      string          `json:"sql"`
 		Bindings profileBindings `json:"bindings"`
@@ -224,6 +232,9 @@ func observeStatement(data []byte) (spanner.Statement, error) {
 	}
 	stmts, _, err := sqlinspect.ParseWithIntervalOperands("", input.SQL, memefish.ParseStatements)
 	if err != nil || len(stmts) != 1 || !isProfileQuery(stmts[0]) {
+		return spanner.Statement{}, invalid
+	}
+	if slots > 0 && maskedOrdinal(stmts[0], slots) {
 		return spanner.Statement{}, invalid
 	}
 	selectSeen := false

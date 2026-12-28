@@ -28,7 +28,14 @@ func (q *inspectionQueries) snapshot(path string, descriptors []string, stdin io
 		if err != nil {
 			return nil, err
 		}
-		return ddl.ParseWithDescriptors(path, string(data), descriptors...)
+		src := string(data)
+		if q.ddlOnly {
+			src, err = filterDDL(path, src, false)
+			if err != nil {
+				return nil, err
+			}
+		}
+		return ddl.ParseWithDescriptors(path, src, descriptors...)
 	}
 	data, err := os.ReadFile(q.config)
 	if err != nil {
