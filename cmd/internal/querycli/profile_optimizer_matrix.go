@@ -36,6 +36,12 @@ func executeSingleProfileTarget(ctx context.Context, target profileCaptureTarget
 	if versions == nil {
 		return executeProfileWorkload(ctx, [2]profileCaptureTarget{target, target}, pairs, schedule, tree)
 	}
+	return captureVersionMatrix(ctx, target, pairs, versions, nil)
+}
+
+// Use a single snapshot across all pairs and requested versions. In axes
+// mode the caller opens one such snapshot per phase on the same database.
+func captureVersionMatrix(ctx context.Context, target profileCaptureTarget, pairs []preparedProfilePair, versions optimizerVersions, axes *profileMatrixAxes) (profileBatchComparison, error) {
 	tx := target.client.ReadOnlyTransaction()
 	defer tx.Close()
 	m := newOptimizerMatrix(versions)
@@ -48,7 +54,7 @@ func executeSingleProfileTarget(ctx context.Context, target profileCaptureTarget
 			}
 			p.Capture.FixtureSHA256 = target.fixtureDigest
 			return p, nil
-		}, target.optimizer)
+		}, target.optimizer, axes)
 		if err != nil {
 			return profileBatchComparison{}, err
 		}
@@ -63,9 +69,9 @@ func executeSingleProfileTarget(ctx context.Context, target profileCaptureTarget
 type versionCapture func(string, string, *spannerpb.ExecuteSqlRequest_QueryOptions) (*loadedProfile, error)
 
 // The first requested version anchors each side independently. Never
-// substitute a later version after a failed capture. Keep at most the first
-// and current pair of results in memory.
-func (m *optimizerMatrix) capturePair(ctx context.Context, number int, pair preparedProfilePair, pkg string, capture versionCapture, observer *profileOptimizerObserver) error {
+// substitute a later version after a failed capture. Only axes mode needs
+// to keep a baseline per pair and version across phase boundaries.
+func (m *optimizerMatrix) capturePair(ctx context.Context, number int, pair preparedProfilePair, pkg string, capture versionCapture, observer *profileOptimizerObserver, axes *profileMatrixAxes) error {
 	m.RowPolicy = pair.rowPolicy
 	var first [2]*loadedProfile
 	for i, v := range m.Versions {
@@ -78,7 +84,7 @@ func (m *optimizerMatrix) capturePair(ctx context.Context, number int, pair prep
 			if side == 1 {
 				sql, execution = pair.Candidate, pair.CandidateExecution
 			}
-			row := optimizerMatrixRow{Target: pair.CaseID, PairNumber: number, Side: label, Requested: v, Package: pkg, Status: "ok", SQLSHA256: planReportDigest(sql)}
+			row := optimizerMatrixRow{Axis: axes.axis(side), Target: pair.CaseID, PairNumber: number, Side: label, Requested: v, Package: pkg, Status: "ok", SQLSHA256: planReportDigest(sql)}
 			if execution != "" {
 				row.ExecutionSQLSHA256 = planReportDigest(execution)
 			}
@@ -96,8 +102,8 @@ func (m *optimizerMatrix) capturePair(ctx context.Context, number int, pair prep
 				continue
 			}
 			row.observeProfile(p)
-			// Version drift is itself an observation in this mode. Retain
-			// the normal checks for any requested statistics package.
+			// Verify the statistics package in both modes. Only a comparison
+			// across schemas also requires the exact requested version.
 			if err := observer.observeOn(p, pkg); err != nil {
 				row.Status = "statistics_package_mismatch"
 				m.add(row)
@@ -110,6 +116,13 @@ func (m *optimizerMatrix) capturePair(ctx context.Context, number int, pair prep
 				m.add(row)
 				continue
 			}
+			if axes != nil {
+				axes.check(&row, p)
+				if row.Status != "ok" {
+					m.add(row)
+					continue
+				}
+			}
 			if i == 0 {
 				first[side] = p
 			} else if first[side] != nil {
@@ -120,7 +133,7 @@ func (m *optimizerMatrix) capturePair(ctx context.Context, number int, pair prep
 			} else if baseline != nil {
 				row.VersusBaseline = compareMatrixResults(baseline, p)
 			}
-			for _, check := range []*optimizerResultCheck{row.VersusFirst, row.VersusBaseline} {
+			for _, check := range row.checks() {
 				if check != nil && check.Reason != "" {
 					row.Status = "result_mismatch"
 				}
