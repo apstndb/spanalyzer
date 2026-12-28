@@ -127,15 +127,16 @@ func (r *profileRewrites) workload(path string, writes bool) ([]preparedProfileP
 }
 
 type rewriteReport struct {
-	CaseID              string             `json:"case_id"`
-	Comparison          string             `json:"comparison"`
-	MatchesBaseline     *bool              `json:"matches_baseline"`
-	Baseline            rewriteCapture     `json:"baseline"`
-	BaselineRepeat      rewriteCapture     `json:"baseline_repeat"`
-	RepeatSameOptimizer *bool              `json:"baseline_repeat_same_effective_optimizer"`
-	Stable              *bool              `json:"baseline_repeat_matches"`
-	RepeatDifference    *rewriteDifference `json:"baseline_repeat_difference,omitempty"`
-	Variants            []rewriteVariant   `json:"variants"`
+	CaseID                 string             `json:"case_id"`
+	Comparison             string             `json:"comparison"`
+	MatchesBaseline        *bool              `json:"matches_baseline"`
+	Baseline               rewriteCapture     `json:"baseline"`
+	BaselineRepeat         rewriteCapture     `json:"baseline_repeat"`
+	RepeatSameOptimizer    *bool              `json:"baseline_repeat_same_effective_optimizer"`
+	Stable                 *bool              `json:"baseline_repeat_matches"`
+	BaselineRepeatWarnings []string           `json:"baseline_repeat_warnings,omitempty"`
+	RepeatDifference       *rewriteDifference `json:"baseline_repeat_difference,omitempty"`
+	Variants               []rewriteVariant   `json:"variants"`
 }
 
 type rewriteCapture struct {
@@ -178,7 +179,7 @@ type rewriteDifference struct {
 // PROFILE comparison. A changed type has no comparable first row.
 func compareRewrite(a, b *loadedProfile, order string, values bool) (rewriteComparison, error) {
 	e, err := profilecheck.Compare(a.Decoded, b.Decoded)
-	out := rewriteComparison{NamesEqual: e.ColumnNamesEqual, OrderedEqual: e.OrderedEqual, Warnings: comparisonWarnings(a, b, e)}
+	out := rewriteComparison{NamesEqual: e.ColumnNamesEqual, OrderedEqual: e.OrderedEqual, Warnings: e.Warnings}
 	switch {
 	case err != nil:
 		m, ok := errors.AsType[*profilecheck.Mismatch](err)
@@ -330,6 +331,7 @@ func (r *profileRewrites) capture(ctx context.Context, target profileCaptureTarg
 		}
 		report.Stable = check.Matches
 		report.RepeatDifference = check.Difference
+		report.BaselineRepeatWarnings = check.Warnings
 	}
 	stable := report.Stable != nil && *report.Stable
 	complete, allMatch := stable, true

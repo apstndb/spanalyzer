@@ -414,7 +414,7 @@ func compareProfiles(a, b *loadedProfile, includeTree bool) (profileComparison, 
 		ResultRows: e.ResultRows, DistinctRows: e.DistinctRows,
 		ResultMultisetEqual: e.ResultMultisetEqual, OrderedEqual: e.OrderedEqual,
 		ColumnNamesEqual: e.ColumnNamesEqual, AffectedRows: e.AffectedRows,
-		DMLStatement: e.DMLStatement, FixtureComparison: e.FixtureComparison, Warnings: comparisonWarnings(a, b, e),
+		DMLStatement: e.DMLStatement, FixtureComparison: e.FixtureComparison, Warnings: e.Warnings,
 		Baseline: a.metrics(), Candidate: b.metrics(),
 	}
 	if includeTree {
@@ -430,32 +430,10 @@ func compareProfiles(a, b *loadedProfile, includeTree bool) (profileComparison, 
 	return result, nil
 }
 
-// Use the raw flag so standalone builds pinned to an older root also
-// distinguish partial server counters from full client timings.
-func (p *loadedProfile) partialServerStats() bool {
-	f := p.Result.GetStats().GetQueryStats().GetFields()["statistics_since_last_restart"]
-	return f.GetBoolValue() || f.GetStringValue() == "true"
-}
-
-// Older standalone pins may accept a restart with matching row counts
-// without a warning. Keep exactly one warning in either build mode until
-// the standalone dependency includes the root's restart handling.
-func comparisonWarnings(a, b *loadedProfile, e profilecheck.Evidence) []string {
-	if !a.partialServerStats() && !b.partialServerStats() {
-		return e.Warnings
-	}
-	for _, w := range e.Warnings {
-		if strings.Contains(w, "statistics_since_last_restart") {
-			return e.Warnings
-		}
-	}
-	return append(e.Warnings, "statistics_since_last_restart is true on at least one side. Server counters cover only the last segment.")
-}
-
 func (p *loadedProfile) metrics() profileMetrics {
 	summary := profile.Summarize(p.Result.GetStats())
 	m := profileMetrics{
-		ServerStatisticsPartial:    p.partialServerStats(),
+		ServerStatisticsPartial:    p.PartialStats(),
 		OperatorCounts:             countOperators(p.Result.GetStats().GetQueryPlan()),
 		PlanNodesSHA256:            summary.PlanNodesSHA256,
 		ClientFirstRowTime:         p.clientFirst,
