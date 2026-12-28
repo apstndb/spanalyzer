@@ -49,10 +49,6 @@ func (c *GoogleSQLCatalog) addSpannerFunctions() error {
 	if err != nil {
 		return err
 	}
-	boolArrayType, err := c.TypeFactory.MakeArrayType2(boolType)
-	if err != nil {
-		return err
-	}
 	int64ArrayType, err := c.TypeFactory.MakeArrayType2(int64Type)
 	if err != nil {
 		return err
@@ -219,7 +215,6 @@ func (c *GoogleSQLCatalog) addSpannerFunctions() error {
 	}
 	if err := c.addScalarFunction("TOKENIZE_BOOL", tokenlistType,
 		functionArgs(boolType),
-		functionArgs(boolArrayType),
 	); err != nil {
 		return err
 	}

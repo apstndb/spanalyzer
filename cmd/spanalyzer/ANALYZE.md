@@ -193,6 +193,10 @@ go run ./cmd/spanner-analyzer \
   --sql 'SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES'
 ```
 
+[`TOKENIZE_BOOL`](https://docs.cloud.google.com/spanner/docs/reference/standard-sql/search_functions#tokenize_bool)
+accepts scalar `BOOL` inputs (including `TRUE`, `FALSE`, typed `NULL`, and scalar
+columns) and rejects `ARRAY<BOOL>` inputs.
+
 ## SQL UDFs
 
 `spanner-analyzer` loads Cloud Spanner GoogleSQL scalar SQL user-defined
