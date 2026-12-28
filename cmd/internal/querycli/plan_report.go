@@ -1796,6 +1796,17 @@ func writePlanReportMarkdown(w io.Writer, report planReport) error {
 		}
 		b.WriteByte('\n')
 	}
+	var excerpts []operatorExcerpt
+	for _, q := range report.Queries {
+		if q.OperatorCounts != nil {
+			excerpts = append(excerpts, operatorExcerpt{target: q.TargetID, status: q.Status, counts: q.OperatorCounts})
+		}
+	}
+	if len(excerpts) > 0 {
+		if err := renderOperatorExcerpt(&b, excerpts); err != nil {
+			return err
+		}
+	}
 	writeSeekComparisonMarkdown(&b, report.Queries)
 	if report.IndexComparisonTarget != "" {
 		writeIndexComparisonMarkdown(&b, report.Queries)

@@ -35,6 +35,7 @@ func Inspect(kind string, args []string, stdin io.Reader, stdout, stderr io.Writ
 	} else {
 		help = "path to JSON with execution statistics (QueryPlan, ResultSet, ResultSetStats or v1alpha1 PROFILE), or - for stdin"
 	}
+	output := fs.String("output", "json", "output format: json or markdown (operator excerpt)")
 	path := fs.String("input", "", help)
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -42,18 +43,18 @@ func Inspect(kind string, args []string, stdin io.Reader, stdout, stderr io.Writ
 		}
 		return 2
 	}
-	if *path == "" || fs.NArg() != 0 {
+	if *path == "" || fs.NArg() != 0 || !validOperatorOutput(*output) {
 		fs.Usage()
 		return 2
 	}
-	if err := inspect(kind, *path, ddlPath, stdin, stdout); err != nil {
+	if err := inspect(kind, *path, ddlPath, *output, stdin, stdout); err != nil {
 		_, _ = fmt.Fprintln(stderr, "error:", err)
 		return 1
 	}
 	return 0
 }
 
-func inspect(kind, path, ddlPath string, stdin io.Reader, stdout io.Writer) error {
+func inspect(kind, path, ddlPath, output string, stdin io.Reader, stdout io.Writer) error {
 	var data []byte
 	var err error
 	if path == "-" {
@@ -80,7 +81,19 @@ func inspect(kind, path, ddlPath string, stdin io.Reader, stdout io.Writer) erro
 		if !profilecheck.HasMeasurements(stats) {
 			return errors.New("no execution statistics in input")
 		}
-		return encoder.Encode(profile.Summarize(stats))
+		s := profile.Summarize(stats)
+		counts := countOperators(qp)
+		if output != "json" {
+			restart := s.StatisticsSinceLastRestart
+			return renderOperatorExcerpt(stdout, []operatorExcerpt{{
+				target: "PROFILE", counts: counts, scanned: s.RowsScanned, version: metricText(s.OptimizerVersion),
+				partial: restart.GetBoolValue() || restart.GetStringValue() == "true",
+			}})
+		}
+		return encoder.Encode(struct {
+			profile.Summary
+			OperatorCounts *operatorCounts `json:"operator_counts,omitempty"`
+		}{s, counts})
 	}
 	if len(qp.GetPlanNodes()) == 0 {
 		return errors.New("no plan nodes in input")
@@ -92,6 +105,10 @@ func inspect(kind, path, ddlPath string, stdin io.Reader, stdout io.Writer) erro
 		if err != nil {
 			return fmt.Errorf("--ddl: %w", err)
 		}
+	}
+	counts := countOperators(qp)
+	if output != "json" {
+		return renderOperatorExcerpt(stdout, []operatorExcerpt{{target: "PLAN", counts: counts}})
 	}
 	ops := plan.NormalizeOperators(qp)
 	// Per-operator subtree counts can dominate a capture. Keep full normalized
@@ -105,14 +122,15 @@ func inspect(kind, path, ddlPath string, stdin io.Reader, stdout io.Writer) erro
 		})
 	}
 	return encoder.Encode(struct {
-		Schema    *profileScanSchemaReceipt `json:"scan_schema,omitempty"`
-		Digest    string                    `json:"operator_tree_digest"`
-		Operators []operatorSummary         `json:"operators"`
-		Edges     []plan.OperatorEdge       `json:"edges"`
-		Access    []plan.AccessPath         `json:"access_paths"`
-		Warnings  []plan.Diagnostic         `json:"warnings,omitempty"`
+		OperatorCounts *operatorCounts           `json:"operator_counts,omitempty"`
+		Schema         *profileScanSchemaReceipt `json:"scan_schema,omitempty"`
+		Digest         string                    `json:"operator_tree_digest"`
+		Operators      []operatorSummary         `json:"operators"`
+		Edges          []plan.OperatorEdge       `json:"edges"`
+		Access         []plan.AccessPath         `json:"access_paths"`
+		Warnings       []plan.Diagnostic         `json:"warnings,omitempty"`
 	}{
-		Schema: scanSchema, Digest: plan.OperatorTreeDigest(qp), Operators: nodes,
+		OperatorCounts: counts, Schema: scanSchema, Digest: plan.OperatorTreeDigest(qp), Operators: nodes,
 		Edges: plan.NormalizeOperatorEdges(qp), Access: plan.NormalizeAccessPaths(qp, targets),
 		Warnings: plan.ClassificationWarnings(ops),
 	})

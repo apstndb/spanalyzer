@@ -661,7 +661,7 @@ spanalyzer profile compare --capture workload.json --fixture fixture.json --opti
 This opt-in preview uses a separate `v1alpha1` envelope (`mode: optimizer_matrix`) and keeps the single-version workflow intact. `--optimizer-versions` is mutually exclusive with `--optimizer-version` and fixed statement-level `OPTIMIZER_VERSION` hints, overrides ambient `SPANNER_OPTIMIZER_VERSION`, and accepts `--optimizer-statistics-package`. Use `--omni-tag` and `--runtime-targets` for cold starts.
 
 - **`plan report --optimizer-versions`** runs on registered Omni targets, sharing one database per catalog and rolling back `PLAN`-only DML. Emits Markdown by default or JSON/YAML (`--output`). Records requested versions only and never infers effective versions or execution counters from `PLAN`. Targets without applicable SQL (such as mutation-only writes) stay visible with status `skipped` and no error code. They do not mark the matrix incomplete. Setup or per-version errors remain failures. Matrix mode rejects `--summary` and `--stable` because the matrix uses its own compact format.
-- **`profile compare --optimizer-versions`** emits JSON only with `--capture` and either one seeded Omni `--fixture` or one `--database` read target (obtain explicit approval before live database access). Runs both SQL texts per case at every version inside one read-only transaction. A seeded fixture can create a database and commit seed data, and `analyze: true` pins one newly generated statistics package. DML workloads, commit probes, multi-schema or multi-fixture matrices, saved pairs, `--repeat`, `--warmup`, and contract checks are unavailable in this mode.
+- **`profile compare --optimizer-versions`** emits JSON by default or a compact operator excerpt with `--output markdown`. Run it with `--capture` and either one seeded Omni `--fixture` or one `--database` read target (obtain explicit approval before live database access). Runs both SQL texts per case at every version inside one read-only transaction. A seeded fixture can create a database and commit seed data, and `analyze: true` pins one newly generated statistics package. DML workloads, commit probes, multi-schema or multi-fixture matrices, saved pairs, `--repeat`, `--warmup`, and contract checks are unavailable in this mode.
 
 In JSON and YAML, `optimizer_matrix.rows[]` records one entry per target and requested version (`PROFILE` also records a one-based `pair_number` and `side` as `baseline` or `candidate`). `plan_nodes_sha256` excludes `execution_stats`, while `operator_tree_digest`, `full_scans`, `spool_builds`, and `spool_scans` summarize plan structure. In `PROFILE`, `rows_scanned` is query-wide, `seek_count` sums only reported scan-node totals (with `scans_reporting_seeks` and per-node `scans[]`), and missing counters remain `null`. Each row records `requested_version`, `effective_version`, `version_matches`, `requested_statistics_package` when specified, and `effective_statistics_package`. Effective version drift is retained as an observation and counted in `optimizer_matrix.version_mismatches`. Unknown effective values stay `null`. Before attributing plan or counter differences to optimizer versions, compare `effective_statistics_package` across rows because an unpinned setting or `latest` can resolve to different packages. Pin a fixed statistics package or enable `analyze: true` on one fixture for controlled sweeps.
 
@@ -689,6 +689,11 @@ an observed relational plan.
   anti wrappers keep separate entries in `by_display_name`.
   A `Hash Join` under `Push Broadcast Hash Join` and a `Cross Apply` under
   `Distributed Cross Apply` each contribute one local node.
+- `scan_count` counts every `RELATIONAL` `Scan` node, including `BatchScan`, regardless of scan target or execution count.
+- `distributed_cross_apply` counts exact `Distributed Cross Apply` nodes separately from local `apply_join` counts.
+- `full_scans` lists `scan_target` names only for `Scan` nodes with an explicit `Full scan=true` entry, in plan node order, preserving duplicates and case, with an empty string when a target is unavailable. Inside `operator_counts`, this array is separate from the existing scalar `full_scans` count in optimizer matrix rows.
+
+`plan inspect` and `profile inspect` now emit `operator_counts` directly from structured plan nodes without parsing ASCII trees, and both accept `--output markdown` for a compact operator excerpt such as `spanalyzer profile inspect --input sample.json --output markdown`. `plan report` Markdown output shows the same measurements, and `profile compare --output markdown` projects comparisons, samples, phases, rewrites, and optimizer matrices while retaining reported target names. Use JSON for full diagnostics and unabridged data. The `profile compare` options `--include-rendered-tree` and `--include-diff-values` require JSON.
 
 The normalized `operator_family_counts` used in contracts has its own grouping
 rules. Use the physical counts to inspect shape and the PROFILE counters to
@@ -1124,6 +1129,8 @@ go run ./cmd/spanner-query-gen plan-report \
   --output markdown
 ```
 
+Abridged report with the operator table omitted for brevity.
+
 ````markdown
 # Spanner Query Plan Report
 
@@ -1439,6 +1446,8 @@ Usage of spanner-query-gen profile-compare:
         with --fixture or --database, optimizer version sent with every PROFILE capture and commit probe; defaults to SPANNER_OPTIMIZER_VERSION, then the runtime default
   -optimizer-versions value
         compare a comma-separated list of distinct optimizer versions (e.g. 4,5,6), instead of --optimizer-version
+  -output string
+        output format: json or markdown (operator excerpt) (default "json")
   -phase-ddl value
         cumulative additive DDL file or :analyze (no DDL) after the baseline on one seeded --fixture with analyze and seed_check, repeatable, read-only --capture pairs only
   -phase-wait duration

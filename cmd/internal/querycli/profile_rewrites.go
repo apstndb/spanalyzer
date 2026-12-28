@@ -39,7 +39,7 @@ func prepareProfileRewrites(fs *flag.FlagSet, path string, values bool, fixtures
 	var conflict string
 	fs.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "rewrites", "include-diff-values", "include-rendered-tree", "fixture", "database",
+		case "output", "rewrites", "include-diff-values", "include-rendered-tree", "fixture", "database",
 			"optimizer-version", "optimizer-statistics-package", "measurement-out", "measurement-purpose":
 		case "omni-tag", "runtime-targets", "fixture-timeout":
 			if fixtures == 0 && conflict == "" {

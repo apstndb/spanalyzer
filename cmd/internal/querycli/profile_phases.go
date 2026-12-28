@@ -47,7 +47,7 @@ func (f profilePhaseFlags) prepare(fs *flag.FlagSet, fixtures int, capture, purp
 		switch item.Name {
 		case "phase-wait":
 			waitSet = true
-		case "compare-analyze", "phase-ddl", "fixture", "capture", "optimizer-version", "include-rendered-tree", "measurement-purpose", "measurement-out", "fixture-timeout", "omni-tag", "runtime-targets", "extraction-manifest":
+		case "output", "compare-analyze", "phase-ddl", "fixture", "capture", "optimizer-version", "include-rendered-tree", "measurement-purpose", "measurement-out", "fixture-timeout", "omni-tag", "runtime-targets", "extraction-manifest":
 		default:
 			if conflict == "" {
 				conflict = item.Name
