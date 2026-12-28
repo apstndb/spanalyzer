@@ -285,14 +285,8 @@ func runPlanReport(name string, args []string, stdout, stderr io.Writer) error {
 		return err
 	}
 	for _, warning := range report.Warnings {
-		if warning.ID == "mutation-count-measurement-failed" {
-			operationErrors = append(operationErrors, fmt.Errorf("mutation count measurement failed: %s", warning.Message))
-		}
-		if warning.ID == "mutation-index-snapshot-rejected" {
-			operationErrors = append(operationErrors, fmt.Errorf("mutation index snapshot rejected: %s", warning.Message))
-		}
-		if warning.ID == "plan-report-cleanup-error" {
-			operationErrors = append(operationErrors, fmt.Errorf("plan-report cleanup failed: %s", warning.Message))
+		if reason := planReportOperationFailure(warning.ID); reason != "" {
+			operationErrors = append(operationErrors, fmt.Errorf("%s: %s", reason, warning.Message))
 		}
 	}
 	if len(operationErrors) > 0 {
@@ -312,6 +306,21 @@ func runPlanReport(name string, args []string, stdout, stderr io.Writer) error {
 		}
 	}
 	return nil
+}
+
+// These warnings make the producer fail even when every target succeeded.
+// Offline views can report the reason without exposing the original message.
+func planReportOperationFailure(id string) string {
+	switch id {
+	case "mutation-count-measurement-failed":
+		return "mutation count measurement failed"
+	case "mutation-index-snapshot-rejected":
+		return "mutation index snapshot rejected"
+	case "plan-report-cleanup-error":
+		return "plan-report cleanup failed"
+	default:
+		return ""
+	}
 }
 
 type planReportOptions struct {

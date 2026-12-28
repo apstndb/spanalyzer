@@ -17,7 +17,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
-// Inspect reads one local capture. It never loads runtime options, resolves
+// Inspect reads one local capture or saved report. It never loads runtime options, resolves
 // an endpoint or attempts to execute the SQL in a capture.
 func Inspect(kind string, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("spanalyzer "+kind+" inspect", flag.ContinueOnError)
@@ -35,8 +35,10 @@ func Inspect(kind string, args []string, stdin io.Reader, stdout, stderr io.Writ
 	} else {
 		help = "path to JSON with execution statistics (QueryPlan, ResultSet, ResultSetStats or v1alpha1 PROFILE), or - for stdin"
 	}
-	output := fs.String("output", "json", "output format: json or markdown (operator excerpt)")
-	path := fs.String("input", "", help)
+	var options savedInspectOptions
+	options.bind(fs)
+	output := fs.String("output", "json", "output format: json or markdown (operator excerpt or saved comparison)")
+	path := fs.String("input", "", help+". Also accepts saved "+kind+" reports in JSON")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -47,14 +49,14 @@ func Inspect(kind string, args []string, stdin io.Reader, stdout, stderr io.Writ
 		fs.Usage()
 		return 2
 	}
-	if err := inspect(kind, *path, ddlPath, *output, stdin, stdout); err != nil {
+	if err := inspect(kind, *path, ddlPath, *output, options, stdin, stdout); err != nil {
 		_, _ = fmt.Fprintln(stderr, "error:", err)
 		return 1
 	}
 	return 0
 }
 
-func inspect(kind, path, ddlPath, output string, stdin io.Reader, stdout io.Writer) error {
+func inspect(kind, path, ddlPath, output string, options savedInspectOptions, stdin io.Reader, stdout io.Writer) error {
 	var data []byte
 	var err error
 	if path == "-" {
@@ -65,7 +67,26 @@ func inspect(kind, path, ddlPath, output string, stdin io.Reader, stdout io.Writ
 	if err != nil {
 		return err
 	}
-	stats, err := readStats(data)
+	fields, err := profilecheck.ObjectFields(data)
+	if err != nil {
+		return errors.New("expected a single JSON object with unique keys")
+	}
+	if kind == "profile" && fields["mode"] != nil {
+		var mode string
+		if json.Unmarshal(fields["mode"], &mode) == nil && (mode == profileFixtureMatrixMode || mode == profileSchemaMatrixMode) {
+			return fmt.Errorf("profile inspect does not support saved %s reports", mode)
+		}
+	}
+	if isSavedReport(fields) {
+		if ddlPath != "" {
+			return errors.New("--ddl applies only to raw plan inputs")
+		}
+		return options.inspect(kind, data, fields, output, stdout)
+	}
+	if options.target != "" || options.versions != nil || options.predicates {
+		return errors.New("--target, --optimizer-versions and --include-predicates require a saved report")
+	}
+	stats, err := readStatsFields(data, fields)
 	if err != nil {
 		return err
 	}
@@ -192,6 +213,10 @@ func readStats(data []byte) (*spannerpb.ResultSetStats, error) {
 	if err != nil {
 		return nil, errors.New("expected a single JSON object with unique keys")
 	}
+	return readStatsFields(data, fields)
+}
+
+func readStatsFields(data []byte, fields map[string]json.RawMessage) (*spannerpb.ResultSetStats, error) {
 	var stats spannerpb.ResultSetStats
 	switch {
 	case fields["result_set"] != nil:
