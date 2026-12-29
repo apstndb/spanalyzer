@@ -1,6 +1,11 @@
-package pipequery
+package pipequery_test
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/apstndb/spanalyzer/cmd/internal/pipequery"
+	"github.com/apstndb/spanalyzer/cmd/internal/pipequery/shadow"
+)
 
 func TestParse(t *testing.T) {
 	for _, sql := range []string{
@@ -16,13 +21,16 @@ func TestParse(t *testing.T) {
 		"SELECT 1 AS x |> ORDER BY x |> LIMIT 1",
 		"FROM T |> EXTEND TIMESTAMP_ADD(ts, INTERVAL @days + 1 DAY) AS x",
 	} {
-		if hint, ok := Parse(sql); !ok || hint != nil {
+		if hint, ok := pipequery.Parse(sql); !ok || hint != nil {
 			t.Errorf("expected query: %s", sql)
 		}
+		checkComparison(t, sql, true, "")
 	}
-	if hint, ok := Parse("/* 雪 */ @{OPTIMIZER_VERSION=7} FROM X |> ORDER BY k;"); !ok || hint == nil || len(hint.Records) != 1 {
+	const hinted = "/* 雪 */ @{OPTIMIZER_VERSION=7} FROM X |> ORDER BY k;"
+	if hint, ok := pipequery.Parse(hinted); !ok || hint == nil || len(hint.Records) != 1 {
 		t.Fatalf("hint %v, %t", hint, ok)
 	}
+	checkComparison(t, hinted, true, "match")
 	for _, sql := range []string{
 		"SELECT 1", "SELECT '|>'", "SELECT 1 /* |> ORDER BY 1 */",
 		"FROM T |> ORDER BY k FOR UPDATE", "FROM T |> ORDER BY k |> DROP k",
@@ -34,8 +42,19 @@ func TestParse(t *testing.T) {
 		"INSERT INTO X FROM T |> EXTEND k+1 AS v",
 		"FROM T |> ORDER BY", "FROM T |> EXTEND 1 AS K; DELETE FROM Foo WHERE TRUE",
 	} {
-		if _, ok := Parse(sql); ok {
+		if _, ok := pipequery.Parse(sql); ok {
 			t.Errorf("unexpected fallback: %s", sql)
 		}
+		checkComparison(t, sql, false, "")
+	}
+}
+
+// Exercise the same controls against both recognizers without adding the
+// experimental parser to the CLI's dependency graph.
+func checkComparison(t *testing.T, sql string, want bool, hints string) {
+	t.Helper()
+	got := shadow.Compare(sql)
+	if got.Current != want || got.Zetajones != want || got.Hints != hints {
+		t.Errorf("Compare(%q) = %+v, want both %t, hints %q", sql, got, want, hints)
 	}
 }

@@ -41,6 +41,40 @@ repository hooks on clone, so the installation step is intentionally explicit.
 `git push --no-verify` can still bypass a local hook; CI remains the
 authoritative shared gate.
 
+### Compare pipe query recognition offline
+
+Compare the existing GoogleSQL frontend fallback with the experimental
+zetajones recognizer on individual statements. This developer command
+calls both directly. It does not execute SQL or change how `classify_sql`
+or PROFILE handles a statement.
+
+```sh
+go run ./cmd/internal/pipequery/compare <<'JSONL'
+{"id":"plain","sql":"FROM T |> SELECT id"}
+{"id":"in","sql":"FROM T |> WHERE k IN @{JOIN_METHOD=HASH_JOIN} (SELECT k FROM U)"}
+JSONL
+```
+
+Both accept `plain`. Only `current` accepts `in`. For that row the
+`zetajones_rejection` field reports `parse_error`.
+With `GOWORK=off`, use `go -C cmd run ./internal/pipequery/compare`
+with the same input.
+
+- Supply one UTF-8 JSON object per line under 16 MiB with a nonempty string
+  `id` and a string `sql`. Use opaque IDs. The output echoes them and
+  omits SQL text and hint values.
+- Compare `current` and `zetajones`, counting `skipped: true` inputs
+  (those without `|>`) separately. The GoogleSQL frontend explicitly
+  enables pipe syntax on default language options. The zetajones
+  parser uses its full default feature set, so non-pipe syntax such
+  as `QUALIFY` can differ. Only zetajones reports a rejection reason
+  (`zetajones_rejection`), so two rejections do not establish a
+  common reason.
+- If both accept and either finds a leading hint, `hints` reports `match`
+  or `different` for the byte ranges of the hint, keys and values.
+  A span difference alone says nothing about runtime behavior.
+- Discard partial output if the command exits with an error.
+
 ### Generated-client offline tests
 
 The `generatedclients` tests exercise generated code against real BigQuery and Spanner Go clients using an in-memory HTTP transport and gRPC listener.
