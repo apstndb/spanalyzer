@@ -33,7 +33,7 @@ func invokeObservation(t *testing.T, reader *observationReader, input string, ac
 	var out, diag bytes.Buffer
 	closed := false
 	opened := false
-	code := runObserve(action, args, strings.NewReader(input), &out, &diag, func(ctx context.Context, name, role string) (observationReader, error) {
+	code := runObserve(action, args, strings.NewReader(input), &out, &diag, nil, func(ctx context.Context, name, role string) (observationReader, error) {
 		if reader == nil || opened || name != observeTestDB || role != "" {
 			t.Fatal("unexpected database access")
 		}
@@ -226,7 +226,7 @@ func TestObserveRoleHasNoFallback(t *testing.T) {
 		}
 		var out, diag bytes.Buffer
 		calls := 0
-		code := runObserve(action, args, strings.NewReader(`{"sql":"SELECT 1","bindings":{}}`), &out, &diag, func(_ context.Context, name, role string) (observationReader, error) {
+		code := runObserve(action, args, strings.NewReader(`{"sql":"SELECT 1","bindings":{}}`), &out, &diag, nil, func(_ context.Context, name, role string) (observationReader, error) {
 			calls++
 			if name != observeTestDB || role != "LedgerViewer" {
 				t.Fatalf("%s opened a different database or role", action)
@@ -272,7 +272,7 @@ func TestObserveTruncatedAtCompleteToken(t *testing.T) {
 	// A server cut just after a complete token cannot be detected by lexing.
 	for _, text := range [][]byte{[]byte("SELECT TenantId"), nil} {
 		row := observeTestRow(t, observationTime, int64(17), text, true, false, int64(1), 0.0, 1.0, 0.0, 0.0, []int64{9}, []string{"analyze_1"})
-		got, partial, err := sqlMask("").statRow(row)
+		got, partial, err := observeOptions{}.statRow(row)
 		if err != nil || !partial || !got.Truncated || (text != nil && (got.SQL == nil || !got.SQL.Incomplete)) || text == nil && got.SQL != nil {
 			t.Fatalf("truncation lost: %+v %v", got, err)
 		}
@@ -331,7 +331,7 @@ func TestObserveStatsUTF8Guards(t *testing.T) {
 		{"SELECT `Kept`, `列` ", true, "SELECT `Kept`, `列`"},
 	} {
 		row := observeTestRow(t, observationTime, int64(17), []byte(tc.sql), tc.truncated, false, int64(1), 0.0, 1.0, 0.0, 0.0, []int64{9}, []string{"analyze_1"})
-		got, partial, err := sqlMask("").statRow(row)
+		got, partial, err := observeOptions{}.statRow(row)
 		if err != nil || !partial || got.Truncated != tc.truncated || got.SQL == nil || !got.SQL.Incomplete || got.SQL.Text != tc.want {
 			t.Errorf("%q, truncated=%v: got %+v, partial=%v, err=%v", tc.sql, tc.truncated, got.SQL, partial, err)
 		}
