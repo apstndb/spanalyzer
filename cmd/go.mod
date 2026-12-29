@@ -10,6 +10,7 @@ require (
 	github.com/goccy/go-googlesql v0.4.0
 	github.com/googleapis/gax-go/v2 v2.27.1
 	github.com/moby/moby/api v1.57.1
+	github.com/sqlc-dev/zetajones v0.3.0
 	github.com/testcontainers/testcontainers-go v0.45.0
 	google.golang.org/api v0.319.0
 )
