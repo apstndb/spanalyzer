@@ -33,6 +33,7 @@ LIMIT @take`
 
 type observeOptions struct {
 	mask     sqlMask
+	probe    *MaskProbe
 	database string
 	interval string
 	limit    int
@@ -162,7 +163,7 @@ func captureObservation(ctx context.Context, opts observeOptions, at time.Time, 
 	profiles := top("LATENCY_SECONDS,IF(BYTE_LENGTH(QUERY_PROFILE)<=@maxBytes,QUERY_PROFILE,NULL)",
 		"QUERY_PROFILES", "LATENCY_SECONDS", maxProfileBytes)
 	indexes := spanner.Statement{SQL: indexSnapshotSQL, Params: map[string]any{"take": int64(maxIndexColumns + 1)}}
-	obs.Stats = collectSection(ctx, read, stats, opts.limit, opts.mask.statRow)
+	obs.Stats = opts.collectStats(ctx, read, stats)
 	obs.Profiles = collectSection(ctx, read, profiles, opts.limit, profileRow)
 	obs.Indexes = collectSection(ctx, read, indexes, maxIndexColumns, indexRow)
 	return obs, nil
@@ -217,7 +218,30 @@ func collectSection[T any](ctx context.Context, read observationRead, stmt spann
 	return out
 }
 
-func (mode sqlMask) statRow(row *spanner.Row) (observedStats, bool, error) {
+// collectStats defers comparisons until the section is final. A late RPC
+// error discards all rows and the byte budget can drop the last decoded row.
+// The retained rows are always a prefix. Each non-omitted SQL contributes
+// one small record, so buffering costs at most the row limit (100 records).
+func (opts observeOptions) collectStats(ctx context.Context, read observationRead, stmt spanner.Statement) observationSection[observedStats] {
+	if opts.probe == nil {
+		return collectSection(ctx, read, stmt, opts.limit, opts.statRow)
+	}
+	probe := *opts.probe
+	record := probe.Record
+	var pending []MaskComparison
+	probe.Record = func(r MaskComparison) { pending = append(pending, r) }
+	opts.probe = &probe
+	stats := collectSection(ctx, read, stmt, opts.limit, opts.statRow)
+	for _, row := range stats.Rows {
+		if row.SQL != nil {
+			record(pending[0])
+			pending = pending[1:]
+		}
+	}
+	return stats
+}
+
+func (opts observeOptions) statRow(row *spanner.Row) (observedStats, bool, error) {
 	var item observedStats
 	var sql []byte
 	err := row.Columns(&item.End, &item.Fingerprint, &sql, &item.Truncated, &item.Tagged, &item.Executions,
@@ -230,15 +254,19 @@ func (mode sqlMask) statRow(row *spanner.Row) (observedStats, bool, error) {
 			item.Packages[i] = "?"
 		}
 	}
+	item.SQL = opts.captureText(sql, item.Truncated)
+	return item, item.SQL == nil || item.SQL.Incomplete, nil
+}
+
+func (opts observeOptions) captureText(sql []byte, truncated bool) *maskedText {
 	if sql == nil || len(sql) > maxTextBytes {
-		return item, true, nil
+		return nil
 	}
-	if item.Truncated {
+	if truncated {
 		sql = trimIncompleteRune(sql)
 	}
-	text := mode.text(string(sql), item.Truncated)
-	item.SQL = &text
-	return item, text.Incomplete, nil
+	text := opts.maskText(string(sql), truncated)
+	return &text
 }
 
 // trimIncompleteRune removes only a possible prefix of a final rune.

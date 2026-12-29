@@ -75,6 +75,58 @@ with the same input.
   A span difference alone says nothing about runtime behavior.
 - Discard partial output if the command exits with an error.
 
+### Compare GoogleSQL masks with a second lexer
+
+The developer command compares strict and structural masking against
+zetajones. The regular `spanalyzer` binary still uses memefish alone for
+SQL masking.
+
+```sh
+go run ./cmd/internal/observecompare replay <<'JSONL'
+{"sql":"SELECT TRUE, 'example'"}
+{"sql":"SELECT 'example'","cut_bytes":10}
+JSONL
+```
+
+Supply one UTF-8 JSON object per line under 16 MiB. An optional string
+`id` is ignored. A full `sql` string follows `observe mask` rules (1 byte
+to 8 MiB). Setting `cut_bytes` passes the first N bytes to the
+`observe capture` masker with `TEXT_TRUNCATED` set. N can range from
+zero to the smaller of the input length in bytes and 64 KiB. A cut can
+split a UTF-8 character. To replay an already truncated sample, specify
+its full byte count.
+
+Replay reports a line number and both mask modes. Inspect `text_match`
+and compare `current_incomplete` with `candidate_incomplete` separately.
+The optional `rejection` distinguishes `invalid_utf8`, `lexer_error` and
+`unsupported_token` (for example, a macro). Both passes share a rendering
+policy. On a lexical error memefish can retain a masked prefix while
+zetajones discards its token stream. The comparison uses `?` and marks
+that candidate incomplete. Neither the input, the masked strings, IDs nor
+lexer messages appear in replay reports. Discard partial results on error.
+
+To compare one mode during an invocation, pass `mask` or `capture` with
+the usual observe flags. Only `capture` connects to a database.
+
+```sh
+printf '%s\n' 'SELECT 42' | go run ./cmd/internal/observecompare mask --input -
+go run ./cmd/internal/observecompare capture --database "$DATABASE" --sql-mask structural
+```
+
+With the workspace disabled, use
+`GOWORK=off go -C cmd run ./internal/observecompare` from the repository root.
+
+Standard output keeps the regular result, including identifiers. Standard
+error receives one comparison record per retained SQL text, in output
+order. For `capture`, match records to `query_stats.rows` entries that
+include `sql`. Omitted text and PROFILE JSON skip the lexer. On failure,
+standard error can also contain plain text. A comparison write failure
+returns a nonzero status even if standard output is complete.
+
+The command never prints the candidate mask. Its lexer can interpret
+part of a malformed literal as an identifier, even when the mask appears
+complete.
+
 ### Generated-client offline tests
 
 The `generatedclients` tests exercise generated code against real BigQuery and Spanner Go clients using an in-memory HTTP transport and gRPC listener.

@@ -34,11 +34,23 @@ func (mode sqlMask) text(sql string, truncated bool) maskedText {
 		return maskedText{Mode: mode, Text: "?", Incomplete: true}
 	}
 	lex := memefish.Lexer{File: &token.File{Buffer: sql}}
+	return mode.render(len(sql), truncated, func() token.Token {
+		if lex.NextToken() != nil {
+			return token.Token{Kind: token.TokenBad}
+		}
+		return lex.Token
+	})
+}
+
+// Share the policy, including error handling and byte boundaries, with the
+// offline comparison. Only the token source differs between the two passes.
+func (mode sqlMask) render(size int, truncated bool, next func() token.Token) maskedText {
 	var b strings.Builder
 	hintDepth := 0
 	afterAt := false
 	for {
-		if lex.NextToken() != nil || lex.Token.Kind == token.TokenBad {
+		t := next()
+		if t.Kind == token.TokenBad {
 			if hintDepth == 0 {
 				if b.Len() > 0 {
 					b.WriteByte(' ')
@@ -47,7 +59,6 @@ func (mode sqlMask) text(sql string, truncated bool) maskedText {
 			}
 			return maskedText{Mode: mode, Text: b.String(), Incomplete: true}
 		}
-		t := lex.Token
 		if t.Kind == token.TokenEOF {
 			return maskedText{Mode: mode, Text: b.String(), Incomplete: truncated || hintDepth > 0}
 		}
@@ -78,7 +89,7 @@ func (mode sqlMask) text(sql string, truncated bool) maskedText {
 			continue
 		}
 		// A server-truncated last token can be the start of a longer name.
-		if truncated && int(t.End) == len(sql) {
+		if truncated && int(t.End) == size {
 			b.WriteByte('?')
 			continue
 		}

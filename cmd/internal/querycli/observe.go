@@ -23,7 +23,7 @@ import (
 // Observe keeps offline input, fixed system queries and user-supplied PLAN
 // requests separate. No write-capable handle crosses the adapter boundary.
 func Observe(action string, args []string, in io.Reader, out, diag io.Writer) int {
-	return runObserve(action, args, in, out, diag, openObservation)
+	return runObserve(action, args, in, out, diag, nil, openObservation)
 }
 
 type observationReader struct {
@@ -53,11 +53,11 @@ func openObservation(ctx context.Context, database, role string) (observationRea
 
 var observationDatabase = regexp.MustCompile(`^projects/[A-Za-z0-9._:-]+/instances/[A-Za-z0-9._-]+/databases/[A-Za-z0-9._-]+$`)
 
-func runObserve(action string, args []string, in io.Reader, out, diag io.Writer, open func(context.Context, string, string) (observationReader, error)) int {
+func runObserve(action string, args []string, in io.Reader, out, diag io.Writer, probe *MaskProbe, open func(context.Context, string, string) (observationReader, error)) int {
 	fs := flag.NewFlagSet("spanalyzer observe "+action, flag.ContinueOnError)
 	// Flag parser diagnostics echo unknown arguments, including pasted SQL.
 	fs.SetOutput(io.Discard)
-	var opt observeOptions
+	opt := observeOptions{probe: probe}
 	var input, format, end, role string
 	if action != "mask" {
 		fs.StringVar(&opt.database, "database", "", "projects/P/instances/I/databases/D (read-only GoogleSQL connection)")
@@ -146,7 +146,7 @@ func runObserve(action string, args []string, in io.Reader, out, diag io.Writer,
 		}
 		if action == "mask" {
 			if format == "sql" {
-				return emit(opt.mask.text(string(data), false))
+				return emit(opt.maskText(string(data), false))
 			}
 			result, err := maskProfile(data)
 			if err != nil {
