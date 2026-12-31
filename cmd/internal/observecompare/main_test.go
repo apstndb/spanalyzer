@@ -23,8 +23,15 @@ func TestObserveMaskPreservesPrimary(t *testing.T) {
 		{"SELECT /* Canary9824", false, true, true, "lexer_error"},
 		{"SELECT '\xffCanary9824'", true, true, true, "invalid_utf8"},
 		{"SELECT 1abc Canary9824", false, true, false, ""},
-		{"SELECT $1", false, false, true, "unsupported_token"},
-		{"SELECT ?.1", false, false, false, ""},
+		{"SELECT $1", true, true, true, "unsupported_token"},
+		{"SELECT $name(Canary9824)", true, true, true, "unsupported_token"},
+		{"SELECT $$name(Canary9824)", true, true, true, "unsupported_token"},
+		{"SELECT 0x, Canary9824", true, true, true, "unsupported_token"},
+		{"SELECT 0 x, 0/**/x, t.0x", true, false, false, ""},
+		{"SELECT @@TrUe, @@false, @@null, true", true, false, false, ""},
+		{"SELECT ?.1", true, false, false, ""},
+		{"SELECT {{.Join}}, .true, x.Join.true", true, false, false, ""},
+		{"SELECT @ /*c*/ true.null, @@ true.true, @@.true", true, false, false, ""},
 	} {
 		for _, mode := range []string{"strict", "structural"} {
 			var out, diag, baseline, quiet bytes.Buffer
@@ -76,16 +83,20 @@ func TestReplayByteCuts(t *testing.T) {
 	}
 }
 
-func TestCutInsideHexLiteral(t *testing.T) {
-	// memefish consumes 0x as one integer. zetajones returns 0 and x,
-	// so masking the final token still leaves two placeholders.
+func TestCutAtMaskBoundaries(t *testing.T) {
 	p := querycli.MaskProbe{Tokens: tokens}
-	const sql = "SELECT 0xAB"
-	cut := len("SELECT 0x")
-	got, ok := p.Replay(sql, &cut, false)
-	want := querycli.MaskComparison{Truncated: true, CurrentIncomplete: true, CandidateIncomplete: true}
-	if !ok || got != want {
-		t.Fatalf("got %+v", got)
+	for _, sql := range []string{
+		"SELECT 0x", "SELECT 0X", "SELECT @@", "SELECT @@tr", "SELECT @@TRUE",
+		"SELECT a?::", "SELECT a::", "SELECT a**", "SELECT a***", "SELECT a::::",
+	} {
+		for _, structural := range []bool{false, true} {
+			cut := len(sql)
+			got, ok := p.Replay(sql+"AB", &cut, structural)
+			want := querycli.MaskComparison{Truncated: true, TextMatch: true, CurrentIncomplete: true, CandidateIncomplete: true}
+			if !ok || got != want {
+				t.Errorf("cut %q structural %v got %+v", sql, structural, got)
+			}
+		}
 	}
 }
 
@@ -99,15 +110,14 @@ func TestReplayOutput(t *testing.T) {
 		t.Fatal("unexpected replay result or sensitive diagnostics")
 	}
 	dec := json.NewDecoder(&out)
-	// @@TRUE is a lexical control. memefish emits @@ and a keyword,
-	// zetajones emits one system variable. Only structural rendering agrees.
+	// @@TRUE is a name in both modes. Only the cut inside a string differs.
 	for n := 1; n <= 3; n++ {
 		var r struct {
 			Line               int
 			Strict, Structural querycli.MaskComparison
 		}
 		if err := dec.Decode(&r); err != nil || r.Line != n ||
-			r.Strict.TextMatch != (n == 1) || r.Structural.TextMatch != (n != 2) ||
+			r.Strict.TextMatch != (n != 2) || r.Structural.TextMatch != (n != 2) ||
 			r.Strict.Truncated != (n == 2) || r.Structural.Truncated != (n == 2) {
 			t.Fatalf("row %d: %+v, %v", n, r, err)
 		}

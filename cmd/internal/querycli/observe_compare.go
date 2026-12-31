@@ -4,6 +4,7 @@ import (
 	"io"
 	"unicode/utf8"
 
+	"github.com/apstndb/spanalyzer/cmd/internal/sqlmask"
 	"github.com/cloudspannerecosystem/memefish/token"
 )
 
@@ -48,13 +49,14 @@ func (opts observeOptions) maskText(sql string, truncated bool) maskedText {
 	} else if next := p.Tokens(sql); next == nil {
 		rejection = "lexer_error"
 	} else {
-		candidate = opts.mask.render(len(sql), truncated, func() token.Token {
+		var stop sqlmask.Stop
+		candidate.Text, candidate.Incomplete, stop = sqlmask.Render(truncated, opts.mask == structuralMask, func() sqlmask.Token {
 			t := next()
-			if t.Kind == token.TokenBad {
-				rejection = "unsupported_token"
-			}
-			return t
+			return maskToken(&t, len(sql), truncated)
 		})
+		if stop == sqlmask.StopUnsupported {
+			rejection = "unsupported_token"
+		}
 	}
 	p.Record(MaskComparison{
 		Truncated:           truncated,

@@ -1287,6 +1287,21 @@ Both modes mask string, byte and numeric literals and the contents of
 names, remain visible. When a server sample is truncated, `capture` marks
 it incomplete and masks the token at the cut.
 
+Both SQL mask modes apply the same boundary rules.
+
+- Outside literals, quoted identifiers and comments, masking stops at a macro
+  reference such as `$1`, `$name` or `$$name`. It replaces the remaining text
+  with `?` and sets `incomplete`. Inside a hint the existing placeholder
+  suffices. A bare `$` remains visible on complete input.
+- If a truncated sample ends with `?::`, `::` or `**`, `capture` hides the
+  entire operator. For example, `a?::` becomes `a?`. Whitespace and comments
+  separate tokens.
+- A name immediately after `@@` keeps its spelling, even in `@@true`.
+  A cut at the end of that name hides it, so `@@tr` becomes `@@?`.
+- A numeric `0x` or `0X` without a hex digit stops masking and sets
+  `incomplete`. At a known cut just after the `x` or `X`, `capture` treats
+  the prefix as one hidden number. A field such as `t.0x` stays visible.
+
 The default `--sql-mask strict` also masks `TRUE`, `FALSE` and `NULL`.
 Use `--sql-mask structural` to retain these values and include
 `"sql_mask":"structural"` in the masked SQL object. Strict mode still omits

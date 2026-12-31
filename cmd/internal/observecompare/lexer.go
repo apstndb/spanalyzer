@@ -17,20 +17,49 @@ func tokens(sql string) func() token.Token {
 		return nil
 	}
 	var end int
-	var dot bool
+	var field, qualifier, marker bool
+	var systemName string
 	return func() token.Token {
+		if systemName != "" {
+			name := systemName
+			systemName = ""
+			return token.Token{Kind: token.TokenIdent, Raw: name, End: token.Pos(end)}
+		}
 		if len(ts) == 0 {
 			return token.Token{Kind: token.TokenBad}
 		}
 		z := ts[0]
 		ts = ts[1:]
-		t := token.Token{Kind: kind(z, dot), End: token.Pos(z.End), Raw: z.Image}
+		t := token.Token{Kind: kind(z, field), End: token.Pos(z.End), Raw: z.Image}
 		// Skipped comments and whitespace both separate tokens. EOF can
 		// precede trailing space, so it is not the truncation boundary.
 		if z.Pos > end {
 			t.Space = " "
 		}
-		end, dot = z.End, z.Kind == zt.DOT
+		// A cut through the name conceals the name but keeps the complete
+		// @@ marker. Keep its original spelling, including keyword names.
+		if z.Kind == zt.SYSTEM_VARIABLE && len(z.Image) > 2 {
+			systemName = z.Image[2:]
+			t.Raw, t.End = "@@", token.Pos(z.Pos+2)
+		}
+		// zetajones splits a bare hex prefix. Let the shared projection
+		// distinguish a known cut at the x from an invalid number.
+		if z.Kind == zt.INT && z.Image == "0" && len(ts) > 0 {
+			n := ts[0]
+			if n.Pos == z.End && n.Kind == zt.IDENT && (n.Image == "x" || n.Image == "X") {
+				t.Kind, t.Raw, t.End = token.TokenInt, sql[z.Pos:n.End], token.Pos(n.End)
+				z.End, ts = n.End, ts[1:]
+			}
+		}
+		end = z.End
+		// A bare dot in {{.Join}} cannot protect a keyword. Track what
+		// can qualify a field, including a keyword used as a name after
+		// a marker or a path dot. A bare @@ is not yet a name.
+		field = z.Kind == zt.DOT && qualifier
+		qualifier = t.Kind == token.TokenIdent || (marker && z.Kind == zt.IDENT) ||
+			z.Kind == zt.PARAM || systemName != "" || z.Kind == zt.QUESTION ||
+			z.Kind == zt.RPAREN || z.Kind == zt.RBRACKET
+		marker = z.Kind == zt.ATSIGN || (z.Kind == zt.SYSTEM_VARIABLE && systemName == "")
 		return t
 	}
 }
