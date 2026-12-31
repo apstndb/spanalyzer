@@ -8,8 +8,10 @@ import (
 	"unicode/utf8"
 
 	"cloud.google.com/go/spanner/apiv1/spannerpb"
+	"github.com/apstndb/spanalyzer/cmd/internal/sqlmask"
 	"github.com/apstndb/spanalyzer/internal/profilecheck"
 	"github.com/cloudspannerecosystem/memefish"
+	"github.com/cloudspannerecosystem/memefish/char"
 	"github.com/cloudspannerecosystem/memefish/token"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/types/known/structpb"
@@ -34,83 +36,111 @@ func (mode sqlMask) text(sql string, truncated bool) maskedText {
 		return maskedText{Mode: mode, Text: "?", Incomplete: true}
 	}
 	lex := memefish.Lexer{File: &token.File{Buffer: sql}}
-	return mode.render(len(sql), truncated, func() token.Token {
-		if lex.NextToken() != nil {
-			return token.Token{Kind: token.TokenBad}
-		}
-		return lex.Token
+	text, incomplete, _ := sqlmask.Render(truncated, mode == structuralMask, func() sqlmask.Token {
+		return nextMaskToken(&lex, truncated)
 	})
+	return maskedText{Mode: mode, Text: text, Incomplete: incomplete}
 }
 
-// Share the policy, including error handling and byte boundaries, with the
-// offline comparison. Only the token source differs between the two passes.
-func (mode sqlMask) render(size int, truncated bool, next func() token.Token) maskedText {
-	var b strings.Builder
-	hintDepth := 0
-	afterAt := false
-	for {
-		t := next()
-		if t.Kind == token.TokenBad {
-			if hintDepth == 0 {
-				if b.Len() > 0 {
-					b.WriteByte(' ')
-				}
-				b.WriteByte('?')
+func nextMaskToken(lex *memefish.Lexer, truncated bool) sqlmask.Token {
+	prev := lex.Token.Kind
+	if lex.NextToken() != nil {
+		return sqlmask.Token{Kind: sqlmask.LexError}
+	}
+	t := &lex.Token
+	out := maskToken(t, len(lex.Buffer), truncated)
+	end := int(t.End)
+
+	// A macro argument or invocation can change how the suffix is lexed.
+	// Stop at its first dollar. A lone pattern anchor remains visible.
+	if t.Kind == "$" && startsMacro(lex.Buffer[end:]) {
+		return sqlmask.Token{}
+	}
+	if prev == "@@" || prev == "@" {
+		if _, keyword := token.KeywordsMap[t.Kind]; keyword {
+			if prev == "@@" && !out.Gap {
+				// @@true names a variable even in strict mode.
+				out.Kind, out.Text = sqlmask.Visible, t.Raw
 			}
-			return maskedText{Mode: mode, Text: b.String(), Incomplete: true}
-		}
-		if t.Kind == token.TokenEOF {
-			return maskedText{Mode: mode, Text: b.String(), Incomplete: truncated || hintDepth > 0}
-		}
-		// A hint can use identifiers as values. Hide its entire contents,
-		// including nested braces, even if the hint is truncated.
-		if hintDepth > 0 {
-			switch t.Kind {
-			case "{":
-				hintDepth++
-			case "}":
-				hintDepth--
-				if hintDepth == 0 {
-					b.WriteByte('}')
-				}
-			}
-			continue
-		}
-		if b.Len() > 0 && (t.Space != "" || len(t.Comments) > 0) {
-			b.WriteByte(' ')
-		}
-		// Only @ followed by { introduces a hint. The lexer skips comments
-		// and spaces between them. Graph patterns also use ordinary braces.
-		startsHint := afterAt && t.Kind == "{"
-		afterAt = t.Kind == "@"
-		if startsHint {
-			b.WriteString("{?")
-			hintDepth++
-			continue
-		}
-		// A server-truncated last token can be the start of a longer name.
-		if truncated && int(t.End) == size {
-			b.WriteByte('?')
-			continue
-		}
-		switch t.Kind {
-		case "TRUE", "FALSE", "NULL":
-			if mode == structuralMask {
-				b.WriteString(string(t.Kind))
-			} else {
-				b.WriteByte('?')
-			}
-		case token.TokenString, token.TokenBytes, token.TokenInt, token.TokenFloat:
-			b.WriteByte('?')
-		case token.TokenIdent, token.TokenParam:
-			// Preserve the lexer's spelling. Decoding a quoted name could turn
-			// a single identifier into a keyword or a path such as a.b.
-			b.WriteString(t.Raw)
-		default:
-			// Emit the token kind, never a slice spanning whitespace or comments.
-			b.WriteString(string(t.Kind))
+			t.Kind = token.TokenIdent
 		}
 	}
+
+	// memefish v0.9.0 uses the consumed Token.Kind as its dot lookback.
+	// Give ?.field and marker-qualified keywords the same path context
+	// as a named parameter, only after projecting the original token.
+	if t.Kind == "?" {
+		t.Kind = token.TokenParam
+	}
+	if !truncated {
+		return out
+	}
+	// Hide the entire final GoogleSQL operator. Group from the left so
+	// a*** ends in a single star, and never cross whitespace or comments.
+	var compound string
+	switch out.Text {
+	case "?":
+		compound = "?::"
+	case ":":
+		compound = "::"
+	case "*":
+		compound = "**"
+	default:
+		return out
+	}
+	rest := compound[1:]
+	if !strings.HasPrefix(lex.Buffer[end:], rest) {
+		return out
+	}
+	for i := 0; i < len(rest); i++ {
+		if lex.NextToken() != nil || int(t.Pos) != end+i || t.Raw != rest[i:i+1] {
+			return sqlmask.Token{}
+		}
+	}
+	out.Text, out.AtEnd = compound, int(t.End) == len(lex.Buffer)
+	return out
+}
+
+func startsMacro(tail string) bool {
+	if len(tail) == 0 {
+		return false
+	}
+	return char.IsDigit(tail[0]) || char.IsIdentStart(tail[0]) ||
+		(tail[0] == '$' && len(tail) > 1 && char.IsIdentStart(tail[1]))
+}
+
+// Read the current token in place. Never forward comments, decoded values
+// or raw literal text. Only names and parameters need their original spelling.
+func maskToken(t *token.Token, size int, truncated bool) sqlmask.Token {
+	out := sqlmask.Token{Gap: t.Space != "" || len(t.Comments) != 0, AtEnd: int(t.End) == size}
+	switch t.Kind {
+	case token.TokenBad:
+		return sqlmask.Token{}
+	case token.TokenEOF:
+		out.Kind = sqlmask.EOF
+	case token.TokenInt:
+		// A bare prefix is not a number. Only a known cut at the x
+		// counts as the partially received token of a hex literal.
+		if (t.Raw == "0x" || t.Raw == "0X") && (!truncated || !out.AtEnd) {
+			return sqlmask.Token{}
+		}
+		out.Kind = sqlmask.Literal
+	case token.TokenString, token.TokenBytes, token.TokenFloat:
+		out.Kind = sqlmask.Literal
+	case token.TokenIdent, token.TokenParam:
+		out.Kind, out.Text = sqlmask.Visible, t.Raw
+	case "TRUE", "FALSE", "NULL":
+		out.Kind, out.Text = sqlmask.StructuralValue, string(t.Kind)
+	case "@":
+		out.Kind, out.Text = sqlmask.AtSign, "@"
+	case "{":
+		out.Kind, out.Text = sqlmask.LeftBrace, "{"
+	case "}":
+		out.Kind, out.Text = sqlmask.RightBrace, "}"
+	default:
+		out.Kind, out.Text = sqlmask.Visible, string(t.Kind)
+	}
+	return out
 }
 
 var (
