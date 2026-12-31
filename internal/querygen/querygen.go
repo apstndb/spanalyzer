@@ -16,6 +16,7 @@ import (
 	"cloud.google.com/go/spanner/apiv1/spannerpb"
 	spanalyzer "github.com/apstndb/spanalyzer"
 	"github.com/apstndb/spanalyzer/internal/gorow"
+	"github.com/apstndb/spanalyzer/internal/queryrefs"
 	"github.com/apstndb/spanalyzer/internal/workload"
 )
 
@@ -766,13 +767,14 @@ func queryCodegenSchemaDigests(schemas map[string]QueryCodegenSchema, baseDir st
 	return out, nil
 }
 
-func queryCodegenCatalogBindings(schemas map[string]QueryCodegenSchema, baseDir string) ([]BigQuerySpannerExternalDatasetBinding, error) {
+func queryCodegenCatalogBindings(schemas map[string]QueryCodegenSchema, baseDir string) ([]BigQuerySpannerExternalDatasetBinding, map[string][]BigQuerySpannerExternalDatasetBinding, error) {
 	names := make([]string, 0, len(schemas))
 	for name := range schemas {
 		names = append(names, name)
 	}
 	sort.Strings(names)
 	var bindings []BigQuerySpannerExternalDatasetBinding
+	bySchema := map[string][]BigQuerySpannerExternalDatasetBinding{}
 	for _, name := range names {
 		schema := schemas[name]
 		if strings.ToLower(emptyDefault(schema.Dialect, "spanner")) != "bigquery" || len(schema.SpannerExternalDatasets) == 0 {
@@ -780,15 +782,16 @@ func queryCodegenCatalogBindings(schemas map[string]QueryCodegenSchema, baseDir 
 		}
 		analyzer, err := NewBigQueryAnalyzerFromDDL("catalog-bindings.sql", "")
 		if err != nil {
-			return nil, fmt.Errorf("schema %s: %w", name, err)
+			return nil, nil, fmt.Errorf("schema %s: %w", name, err)
 		}
 		schemaBindings, err := addCodegenSpannerExternalDatasets(analyzer, schemas, schema, baseDir)
 		if err != nil {
-			return nil, fmt.Errorf("schema %s: %w", name, err)
+			return nil, nil, fmt.Errorf("schema %s: %w", name, err)
 		}
 		bindings = append(bindings, schemaBindings...)
+		bySchema[name] = schemaBindings
 	}
-	return bindings, nil
+	return bindings, bySchema, nil
 }
 
 func digestString(value string) string {
@@ -833,7 +836,7 @@ func buildQueryCodegenPlan(config QueryCodegenConfig, baseDir string, mode resol
 		return nil, err
 	}
 	plan.SchemaDigests = schemaDigests
-	catalogBindings, err := queryCodegenCatalogBindings(schemas, baseDir)
+	catalogBindings, bySchema, err := queryCodegenCatalogBindings(schemas, baseDir)
 	if err != nil {
 		return nil, err
 	}
@@ -869,6 +872,10 @@ func buildQueryCodegenPlan(config QueryCodegenConfig, baseDir string, mode resol
 				planVariants = nil
 			}
 		}
+		relations, expansion, err := externalDatasetProjection(topSQL, bySchema[sourceName])
+		if err != nil {
+			return nil, fmt.Errorf("query %s external dataset references: %w", query.Name, err)
+		}
 		plan.Queries = append(plan.Queries, QueryCodegenPlanQuery{
 			Name:            query.Name,
 			Catalog:         sourceName,
@@ -881,8 +888,8 @@ func buildQueryCodegenPlan(config QueryCodegenConfig, baseDir string, mode resol
 			Constants:       planConstants(queryGoConstants(query)),
 			Params:          append([]QueryCodegenParam(nil), query.Params...),
 			Variants:        planVariants,
-			StarExpansion:   queryPlanStarExpansion(query, plan.CatalogBindings),
-			Relations:       queryPlanRelations(query, plan.CatalogBindings),
+			StarExpansion:   expansion,
+			Relations:       relations,
 			VetSuppressions: planVetSuppressions(query.Vet),
 			Warnings:        warnings,
 			Fields:          planFields(fields),
@@ -997,60 +1004,29 @@ func planFields(fields []goResultField) []QueryCodegenPlanField {
 	return out
 }
 
-func queryPlanStarExpansion(query QueryCodegenQuery, bindings []BigQuerySpannerExternalDatasetBinding) *QueryCodegenPlanStarExpansion {
-	if !sqlHasStarToken(query.SQL) {
-		return nil
+func externalDatasetProjection(sql string, bindings []BigQuerySpannerExternalDatasetBinding) ([]QueryCodegenPlanRelation, *QueryCodegenPlanStarExpansion, error) {
+	if len(bindings) == 0 {
+		return nil, nil, nil
 	}
-	expansion := &QueryCodegenPlanStarExpansion{Catalog: "sql"}
-	var omitted []string
-	matchedExternalDataset := false
-	for _, binding := range bindings {
-		for _, table := range binding.ProjectedTables {
-			if !table.Visible || !sqlReferencesExternalDatasetTable(query.SQL, binding, table) {
-				continue
-			}
-			matchedExternalDataset = true
-			expansion.Catalog = "external_dataset_projection"
-			for _, column := range table.Columns {
-				if column.Visible {
-					continue
-				}
-				omitted = append(omitted, table.SourceTable+"."+column.Name)
-			}
-		}
+	refs, err := queryrefs.Inspect(sql)
+	if err != nil {
+		return nil, nil, err
 	}
-	if !matchedExternalDataset {
-		return nil
-	}
-	sort.Strings(omitted)
-	expansion.OmittedColumns = omitted
-	expansion.ProjectionLoss = len(omitted) > 0
-	expansion.Projection = QueryCodegenPlanProjection{
-		RelationHasOmittedColumns: len(omitted) > 0,
-		SelectedOutputAffected:    len(omitted) > 0,
-		OmittedColumns:            omitted,
-	}
-	return expansion
-}
-
-func queryPlanRelations(query QueryCodegenQuery, bindings []BigQuerySpannerExternalDatasetBinding) []QueryCodegenPlanRelation {
-	return spannerExternalDatasetRelations(query.SQL, bindings)
-}
-
-func spannerExternalDatasetRelations(sql string, bindings []BigQuerySpannerExternalDatasetBinding) []QueryCodegenPlanRelation {
+	var expansion *QueryCodegenPlanStarExpansion
 	var out []QueryCodegenPlanRelation
 	seen := map[string]bool{}
 	for _, binding := range bindings {
 		for _, table := range binding.ProjectedTables {
-			role, matched := spannerExternalDatasetTableReferenceRole(sql, binding, table)
-			if !table.Visible || !matched {
+			dataset := binding.BigQueryDatasetRef
+			role, expanded := refs.Relation(dataset.Dataset, dataset.Path, table.SpannerTable)
+			if !table.Visible || role == "" {
 				continue
 			}
 			relation := QueryCodegenPlanRelation{
 				SQLPath:        table.BigQueryTable,
 				Catalog:        "spanner_external_dataset_projection",
 				Role:           role,
-				Allowed:        role == "select_source",
+				Allowed:        role == queryrefs.Source,
 				WritableTarget: false,
 			}
 			if !relation.Allowed {
@@ -1066,7 +1042,7 @@ func spannerExternalDatasetRelations(sql string, bindings []BigQuerySpannerExter
 			relation.ProjectionLoss = len(relation.OmittedColumns) > 0
 			relation.Projection = QueryCodegenPlanProjection{
 				RelationHasOmittedColumns: len(relation.OmittedColumns) > 0,
-				SelectedOutputAffected:    sqlHasStarToken(sql) && len(relation.OmittedColumns) > 0,
+				SelectedOutputAffected:    expanded && len(relation.OmittedColumns) > 0,
 				OmittedColumns:            relation.OmittedColumns,
 			}
 			key := strings.ToLower(relation.SQLPath)
@@ -1074,113 +1050,28 @@ func spannerExternalDatasetRelations(sql string, bindings []BigQuerySpannerExter
 				continue
 			}
 			seen[key] = true
+			if expanded {
+				if expansion == nil {
+					expansion = &QueryCodegenPlanStarExpansion{Catalog: "external_dataset_projection"}
+				}
+				expansion.OmittedColumns = append(expansion.OmittedColumns, relation.OmittedColumns...)
+			}
 			out = append(out, relation)
 		}
 	}
 	sort.Slice(out, func(i, j int) bool {
 		return strings.ToLower(out[i].SQLPath) < strings.ToLower(out[j].SQLPath)
 	})
-	return out
-}
-
-func spannerExternalDatasetTableReferenceRole(sql string, binding BigQuerySpannerExternalDatasetBinding, table BigQuerySpannerExternalDatasetTable) (string, bool) {
-	if !sqlReferencesExternalDatasetTable(sql, binding, table) {
-		return "", false
-	}
-	normalizedSQL := normalizeSQLForTableReference(sql)
-	names := externalDatasetTableReferenceNames(binding, table)
-	for _, name := range names {
-		normalizedName := normalizeSQLForTableReference(name)
-		if normalizedName == "" {
-			continue
-		}
-		if sqlTargetReference(normalizedSQL, "insert into", normalizedName) ||
-			sqlTargetReference(normalizedSQL, "insert", normalizedName) ||
-			sqlTargetReference(normalizedSQL, "update", normalizedName) ||
-			sqlTargetReference(normalizedSQL, "merge into", normalizedName) ||
-			sqlTargetReference(normalizedSQL, "merge", normalizedName) ||
-			sqlTargetReference(normalizedSQL, "delete from", normalizedName) {
-			return "dml_target", true
-		}
-		if sqlTargetReference(normalizedSQL, "truncate table", normalizedName) ||
-			sqlTargetReference(normalizedSQL, "alter table", normalizedName) ||
-			sqlTargetReference(normalizedSQL, "drop table", normalizedName) ||
-			sqlTargetReference(normalizedSQL, "create table", normalizedName) ||
-			sqlTargetReference(normalizedSQL, "create or replace table", normalizedName) {
-			return "metadata_target", true
+	if expansion != nil {
+		sort.Strings(expansion.OmittedColumns)
+		expansion.ProjectionLoss = len(expansion.OmittedColumns) > 0
+		expansion.Projection = QueryCodegenPlanProjection{
+			RelationHasOmittedColumns: expansion.ProjectionLoss,
+			SelectedOutputAffected:    expansion.ProjectionLoss,
+			OmittedColumns:            expansion.OmittedColumns,
 		}
 	}
-	return "select_source", true
-}
-
-func sqlTargetReference(sql, prefix, table string) bool {
-	if !strings.HasPrefix(sql, prefix+" ") {
-		return false
-	}
-	rest := strings.TrimSpace(strings.TrimPrefix(sql, prefix))
-	return rest == table ||
-		strings.HasPrefix(rest, table+" ") ||
-		strings.HasPrefix(rest, table+"(") ||
-		strings.HasPrefix(rest, table+"\n")
-}
-
-func sqlReferencesExternalDatasetTable(sql string, binding BigQuerySpannerExternalDatasetBinding, table BigQuerySpannerExternalDatasetTable) bool {
-	sql = normalizeSQLForTableReference(sql)
-	for _, name := range externalDatasetTableReferenceNames(binding, table) {
-		name = normalizeSQLForTableReference(name)
-		if name == "" {
-			continue
-		}
-		if strings.Contains(sql, name) {
-			return true
-		}
-	}
-	return false
-}
-
-func externalDatasetTableReferenceNames(binding BigQuerySpannerExternalDatasetBinding, table BigQuerySpannerExternalDatasetTable) []string {
-	return []string{
-		table.BigQueryTable,
-		table.Name,
-		binding.BigQueryDatasetRef.Dataset + "." + table.SpannerTable,
-		binding.BigQueryDatasetRef.Path + "." + table.SpannerTable,
-	}
-}
-
-func normalizeSQLForTableReference(sql string) string {
-	var b strings.Builder
-	for i := 0; i < len(sql); {
-		switch {
-		case sql[i] == '\'' || sql[i] == '"':
-			b.WriteByte(' ')
-			i = skipSQLQuotedString(sql, i, sql[i])
-		case sql[i] == '`':
-			i++
-			for i < len(sql) {
-				if sql[i] == '`' {
-					i++
-					break
-				}
-				b.WriteByte(sql[i])
-				i++
-			}
-		case strings.HasPrefix(sql[i:], "--"):
-			b.WriteByte(' ')
-			i = skipSQLLineComment(sql, i)
-		case strings.HasPrefix(sql[i:], "/*"):
-			b.WriteByte(' ')
-			i = skipSQLBlockComment(sql, i)
-		default:
-			b.WriteByte(sql[i])
-			i++
-		}
-	}
-	sql = strings.ToLower(b.String())
-	fields := strings.Fields(sql)
-	if len(fields) == 0 {
-		return ""
-	}
-	return strings.Join(fields, " ")
+	return out, expansion, nil
 }
 
 func planColumnCapabilities(columns []*Column) []QueryCodegenPlanColumnCapability {
@@ -1435,11 +1326,12 @@ func addBigQueryQueryParameter(analyzer *BigQueryAnalyzer, queryName string, par
 }
 
 func addBigQueryScopedQueryParams(analyzer *BigQueryAnalyzer, externalAnalyzers map[string]*Analyzer, query QueryCodegenQuery) error {
-	for _, param := range query.Params {
-		scope, err := queryParamEffectiveScope(query, param)
-		if err != nil {
-			return err
-		}
+	scopes, err := queryParamScopes(query)
+	if err != nil {
+		return err
+	}
+	for i, param := range query.Params {
+		scope := scopes[i]
 		switch scope {
 		case "inner":
 			innerAnalyzer := externalAnalyzers[query.Federated.Connection]
@@ -1460,23 +1352,42 @@ func addBigQueryScopedQueryParams(analyzer *BigQueryAnalyzer, externalAnalyzers 
 	return nil
 }
 
-func queryParamEffectiveScope(query QueryCodegenQuery, param QueryCodegenParam) (string, error) {
-	scope := strings.ToLower(strings.TrimSpace(param.Scope))
-	if query.Federated.isZero() {
-		return "outer", nil
+// Infer only unspecified scopes, parsing each side at most once per pass.
+func queryParamScopes(query QueryCodegenQuery) ([]string, error) {
+	scopes := make([]string, len(query.Params))
+	var inner, outer *queryrefs.Statement
+	for i, param := range query.Params {
+		if query.Federated.isZero() {
+			scopes[i] = "outer"
+			continue
+		}
+		if explicit := strings.ToLower(strings.TrimSpace(param.Scope)); explicit != "" {
+			scopes[i] = explicit
+			continue
+		}
+		if inner == nil {
+			var err error
+			inner, err = queryrefs.Inspect(query.Federated.InnerSQL)
+			if err != nil {
+				return nil, fmt.Errorf("query %s external_query inner_sql: %w", query.Name, err)
+			}
+			if sql := strings.TrimSpace(query.Federated.OuterSQL); sql != "" {
+				outer, err = queryrefs.Inspect(sql)
+				if err != nil {
+					return nil, fmt.Errorf("query %s external_query outer_sql: %w", query.Name, err)
+				}
+			}
+		}
+		name := strings.ToLower(param.Name)
+		scopes[i] = "inner"
+		if outer != nil && outer.Parameters[name] {
+			if inner.Parameters[name] {
+				return nil, fmt.Errorf("query %s param %s: scope is required because both inner_sql and outer_sql reference the parameter", query.Name, param.Name)
+			}
+			scopes[i] = "outer"
+		}
 	}
-	if scope != "" {
-		return scope, nil
-	}
-	innerUses := sqlUsesNamedParameter(query.Federated.InnerSQL, param.Name)
-	outerUses := sqlUsesNamedParameter(query.Federated.OuterSQL, param.Name)
-	if innerUses && outerUses {
-		return "", fmt.Errorf("query %s param %s: scope is required because both inner_sql and outer_sql reference the parameter", query.Name, param.Name)
-	}
-	if outerUses {
-		return "outer", nil
-	}
-	return "inner", nil
+	return scopes, nil
 }
 
 func queryPlanWarnings(schemas map[string]QueryCodegenSchema, query QueryCodegenQuery, baseDir string) ([]QueryCodegenPlanWarning, error) {
@@ -1502,12 +1413,12 @@ func queryPlanWarnings(schemas map[string]QueryCodegenSchema, query QueryCodegen
 	if err != nil {
 		return nil, fmt.Errorf("query %s external_query schema %s: %w", query.Name, spannerSchemaName, err)
 	}
-	for _, param := range query.Params {
-		scope, err := queryParamEffectiveScope(query, param)
-		if err != nil {
-			return nil, err
-		}
-		if scope != "inner" {
+	scopes, err := queryParamScopes(query)
+	if err != nil {
+		return nil, err
+	}
+	for i, param := range query.Params {
+		if scopes[i] != "inner" {
 			continue
 		}
 		if err := addSpannerQueryParameter(analyzer, query.Name, param); err != nil {
@@ -2012,7 +1923,11 @@ func codegenFederatedQuerySQL(schemas map[string]QueryCodegenSchema, bigQuerySch
 	if outerSQL == "" {
 		return "SELECT * FROM " + externalQuerySQL, nil
 	}
-	occurrences := sqlIdentifierTokenOccurrences(outerSQL, "__external__")
+	refs, err := queryrefs.Inspect(outerSQL)
+	if err != nil {
+		return "", fmt.Errorf("outer_sql: %w", err)
+	}
+	occurrences := refs.Placeholders
 	if count := len(occurrences); count != 1 {
 		id := "external-query-placeholder-duplicate"
 		if count == 0 {
@@ -2021,10 +1936,10 @@ func codegenFederatedQuerySQL(schemas map[string]QueryCodegenSchema, bigQuerySch
 		return "", queryCodegenDiagnosticError(id, "external_query_analysis", "external_query.outer_sql", fmt.Sprintf("outer_sql must contain exactly one __external__ placeholder token, got %d", count))
 	}
 	occurrence := occurrences[0]
-	if !sqlExternalPlaceholderIsTableExpression(outerSQL, occurrence.start) {
+	if !occurrence.Table {
 		return "", queryCodegenDiagnosticError("external-query-placeholder-invalid-position", "external_query_analysis", "external_query.outer_sql", "external_query.outer_sql placeholder must appear where a table expression is valid; use FROM __external__ or JOIN __external__")
 	}
-	return outerSQL[:occurrence.start] + externalQuerySQL + outerSQL[occurrence.end:], nil
+	return outerSQL[:occurrence.Start] + externalQuerySQL + outerSQL[occurrence.End:], nil
 }
 
 func resolveFederatedSpannerSchemaName(bigQuerySchema QueryCodegenSchema, query QueryCodegenFederatedQuery) (string, error) {
@@ -2051,179 +1966,6 @@ func resolveFederatedSpannerSchemaName(bigQuerySchema QueryCodegenSchema, query 
 		return "", fmt.Errorf("spanner_source %q does not match external query connection mapping %q for connection %q", query.SpannerSource, externalSchemaName, query.Connection)
 	}
 	return externalSchemaName, nil
-}
-
-type sqlTokenOccurrence struct {
-	start int
-	end   int
-}
-
-func sqlIdentifierTokenOccurrences(sql, token string) []sqlTokenOccurrence {
-	var out []sqlTokenOccurrence
-	for i := 0; i < len(sql); {
-		switch {
-		case sql[i] == '\'' || sql[i] == '"':
-			i = skipSQLQuotedString(sql, i, sql[i])
-		case sql[i] == '`':
-			i = skipSQLQuotedIdentifier(sql, i)
-		case strings.HasPrefix(sql[i:], "--"):
-			i = skipSQLLineComment(sql, i)
-		case strings.HasPrefix(sql[i:], "/*"):
-			i = skipSQLBlockComment(sql, i)
-		case isSQLIdentifierStart(sql[i]):
-			start := i
-			i++
-			for i < len(sql) && isSQLIdentifierPart(sql[i]) {
-				i++
-			}
-			if strings.EqualFold(sql[start:i], token) {
-				out = append(out, sqlTokenOccurrence{start: start, end: i})
-			}
-		default:
-			i++
-		}
-	}
-	return out
-}
-
-func sqlUsesNamedParameter(sql, name string) bool {
-	if strings.TrimSpace(name) == "" {
-		return false
-	}
-	for i := 0; i < len(sql); {
-		switch {
-		case sql[i] == '\'' || sql[i] == '"':
-			i = skipSQLQuotedString(sql, i, sql[i])
-		case sql[i] == '`':
-			i = skipSQLQuotedIdentifier(sql, i)
-		case strings.HasPrefix(sql[i:], "--"):
-			i = skipSQLLineComment(sql, i)
-		case strings.HasPrefix(sql[i:], "/*"):
-			i = skipSQLBlockComment(sql, i)
-		case sql[i] == '@':
-			start := i + 1
-			if start < len(sql) && isSQLIdentifierStart(sql[start]) {
-				i = start + 1
-				for i < len(sql) && isSQLIdentifierPart(sql[i]) {
-					i++
-				}
-				if strings.EqualFold(sql[start:i], name) {
-					return true
-				}
-				continue
-			}
-			i++
-		default:
-			i++
-		}
-	}
-	return false
-}
-
-func sqlExternalPlaceholderIsTableExpression(sql string, placeholderStart int) bool {
-	previous := sqlPreviousIdentifierToken(sql, placeholderStart)
-	return strings.EqualFold(previous, "from") || strings.EqualFold(previous, "join")
-}
-
-func sqlPreviousIdentifierToken(sql string, before int) string {
-	previous := ""
-	for i := 0; i < len(sql) && i < before; {
-		switch {
-		case sql[i] == '\'' || sql[i] == '"':
-			i = skipSQLQuotedString(sql, i, sql[i])
-		case sql[i] == '`':
-			i = skipSQLQuotedIdentifier(sql, i)
-		case strings.HasPrefix(sql[i:], "--"):
-			i = skipSQLLineComment(sql, i)
-		case strings.HasPrefix(sql[i:], "/*"):
-			i = skipSQLBlockComment(sql, i)
-		case isSQLIdentifierStart(sql[i]):
-			start := i
-			i++
-			for i < len(sql) && isSQLIdentifierPart(sql[i]) {
-				i++
-			}
-			if i <= before {
-				previous = sql[start:i]
-			}
-		default:
-			i++
-		}
-	}
-	return previous
-}
-
-func sqlHasStarToken(sql string) bool {
-	for i := 0; i < len(sql); {
-		switch {
-		case sql[i] == '\'' || sql[i] == '"':
-			i = skipSQLQuotedString(sql, i, sql[i])
-		case sql[i] == '`':
-			i = skipSQLQuotedIdentifier(sql, i)
-		case strings.HasPrefix(sql[i:], "--"):
-			i = skipSQLLineComment(sql, i)
-		case strings.HasPrefix(sql[i:], "/*"):
-			i = skipSQLBlockComment(sql, i)
-		case sql[i] == '*':
-			return true
-		default:
-			i++
-		}
-	}
-	return false
-}
-
-func skipSQLQuotedString(sql string, start int, quote byte) int {
-	i := start + 1
-	for i < len(sql) {
-		if sql[i] == quote {
-			if i+1 < len(sql) && sql[i+1] == quote {
-				i += 2
-				continue
-			}
-			return i + 1
-		}
-		i++
-	}
-	return len(sql)
-}
-
-func skipSQLQuotedIdentifier(sql string, start int) int {
-	i := start + 1
-	for i < len(sql) {
-		if sql[i] == '`' {
-			return i + 1
-		}
-		i++
-	}
-	return len(sql)
-}
-
-func skipSQLLineComment(sql string, start int) int {
-	i := start + 2
-	for i < len(sql) && sql[i] != '\n' {
-		i++
-	}
-	return i
-}
-
-func skipSQLBlockComment(sql string, start int) int {
-	i := start + 2
-	for i+1 < len(sql) {
-		if sql[i] == '*' && sql[i+1] == '/' {
-			return i + 2
-		}
-		i++
-	}
-	return len(sql)
-}
-
-func isSQLIdentifierStart(ch byte) bool {
-	return ch == '_' || ('A' <= ch && ch <= 'Z') || ('a' <= ch && ch <= 'z')
-}
-
-func isSQLIdentifierPart(ch byte) bool {
-	return isSQLIdentifierStart(ch) || ('0' <= ch && ch <= '9')
 }
 
 func readCodegenDDL(schema QueryCodegenSchema, baseDir string) (string, string, error) {
