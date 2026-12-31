@@ -104,6 +104,11 @@ func TestSelectStarOnlyExpandsItsSources(t *testing.T) {
 		omitted []string
 	}{
 		{"FROM ds.Target a |> JOIN ds.Other b USING(Id) |> SELECT b.*", []string{"Other.Ignored"}},
+		{"SELECT Target.* FROM UNNEST(ARRAY(SELECT AS STRUCT * FROM ds.Target)), ds.Other AS Target", []string{"Other.Ignored"}},
+		{"FROM ds.Other AS Target |> EXTEND (SELECT AS STRUCT * FROM ds.Target LIMIT 1) AS s |> SELECT Target.*", []string{"Other.Ignored"}},
+		{"FROM ds.Target |> PIVOT(COUNT(*) FOR Id IN (1,2)) AS p |> CROSS JOIN ds.Other |> SELECT p.*", []string{"Target.Ignored"}},
+		{"FROM ds.Target |> UNPIVOT (v FOR label IN (v1,v2)) AS p |> CROSS JOIN ds.Other |> SELECT p.*", []string{"Target.Ignored"}},
+		{"FROM ds.Target |> PIVOT(COUNT(*) FOR Id IN (1,2)) |> AS p |> CROSS JOIN ds.Other |> SELECT p.*", []string{"Target.Ignored"}},
 		{"SELECT a.* FROM ds.Target a JOIN ds.Other b USING(Id)", []string{"Target.Ignored"}},
 		{"SELECT b.* EXCEPT (Secret) FROM ds.Target a CROSS JOIN ds.Other b", []string{"Other.Ignored"}},
 		{"SELECT * REPLACE (1 AS Id) FROM ds.Target a JOIN ds.Other b USING(Id)", []string{"Other.Ignored", "Target.Ignored"}},

@@ -344,12 +344,14 @@ func (s *Statement) walk(node googlesql.ASTNode, sql string, ctes scope) ([]sour
 			inputs = append(inputs, refs...)
 		case *googlesql.ASTPipeAggregate:
 			inputs = refs
-		case *googlesql.ASTPipeAs:
-			alias, e := op.Alias()
+		case *googlesql.ASTPipeAs, *googlesql.ASTPipePivot, *googlesql.ASTPipeUnpivot:
+			alias, e := pipeAlias(op)
 			if e != nil {
 				return nil, e
 			}
-			inputs, err = asAlias(inputs, alias)
+			if alias != nil {
+				inputs, err = asAlias(inputs, alias)
+			}
 		default:
 			inputs = append(inputs, refs...)
 		}
@@ -398,6 +400,9 @@ func (s *Statement) walk(node googlesql.ASTNode, sql string, ctes scope) ([]sour
 		if err != nil || modifier == googlesql.ASTExpressionSubqueryEnums_ModifierExists {
 			return nil, err
 		}
+		// The resulting value can carry an expanded struct across the
+		// boundary, but its inner range names are out of scope there.
+		return asAlias(inputs, nil)
 	case *googlesql.ASTSelect:
 		expanded, err := project(n, inputs)
 		return append(expanded, selected...), err
@@ -414,6 +419,28 @@ func (s *Statement) walk(node googlesql.ASTNode, sql string, ctes scope) ([]sour
 		return asAlias(inputs, outputAlias)
 	}
 	return inputs, nil
+}
+
+// Pipe PIVOT and UNPIVOT attach the alias to the inner clause, while
+// their input rows belong to the enclosing pipe sequence.
+func pipeAlias(op googlesql.ASTNode) (*googlesql.ASTAlias, error) {
+	switch n := op.(type) {
+	case *googlesql.ASTPipeAs:
+		return n.Alias()
+	case *googlesql.ASTPipePivot:
+		clause, err := n.PivotClause()
+		if err != nil || clause == nil {
+			return nil, err
+		}
+		return clause.OutputAlias()
+	case *googlesql.ASTPipeUnpivot:
+		clause, err := n.UnpivotClause()
+		if err != nil || clause == nil {
+			return nil, err
+		}
+		return clause.OutputAlias()
+	}
+	return nil, nil
 }
 
 func asAlias(inputs []source, alias *googlesql.ASTAlias) ([]source, error) {
