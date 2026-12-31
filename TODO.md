@@ -31,11 +31,10 @@ architecture.
   that records warnings instead of failing on unknown but likely irrelevant
   DDL.
 - [ ] **Consolidate SQL scanning on parser-backed or shared lexical logic.**
-  The repo still contains multiple hand-rolled scanners for table-reference
-  detection, star detection, optional-parameter markers, BigQuery
-  `EXTERNAL_QUERY`, string literal unescaping, and developer probes. Replace
-  substring/prefix heuristics with memefish, GoogleSQL resolved AST data, or a
-  single quote/comment-aware scanner package with focused tests.
+  Review the remaining optional-parameter markers, BigQuery `EXTERNAL_QUERY`
+  handling, string literal unescaping, and developer probes. Reuse the
+  frontend or a shared lexer where practical, with focused tests for source
+  offsets, comments, and literal decoding.
 - [ ] **Trim and stabilize the root public API surface.** Before freezing any
   root API, reduce constructor proliferation around analyzer/options, document
   or avoid catalog-constructor mutation, and move generator/report policy types
